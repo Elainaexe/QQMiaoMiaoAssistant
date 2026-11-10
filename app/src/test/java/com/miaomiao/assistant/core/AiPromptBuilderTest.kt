@@ -9,6 +9,18 @@ class AiPromptBuilderTest {
             AiConversationPolicy.lengthPlan("medium").instruction,
             AiConversationPolicy.Context(history, false, "按需承接"), emptyList(), recent)
 
+    @Test fun mediumBanterIsActuallyAggressiveAndHeavyIsNotJustTheSameSwitch() {
+        val light = AiPromptBuilder.banterInstruction(0)
+        val medium = AiPromptBuilder.banterInstruction(1)
+        val heavy = AiPromptBuilder.banterInstruction(2)
+        assertTrue(medium.contains("怼天怼地"))
+        assertTrue(medium.contains("行吧"))
+        assertTrue(medium.contains("不认领"))
+        assertTrue(heavy.contains("几乎每轮"))
+        assertFalse(light.contains("几乎每轮"))
+        assertNotEquals(medium, heavy)
+    }
+
     @Test fun finalUserMessageIsOnlyTheActualIncomingTextAndNicknameIsMetadata() {
         val messages = AiPromptBuilder.messages(prompt(), listOf("user" to "旧来信", "assistant" to "旧回复"), " 在干嘛呀 ")
         assertEquals("system", messages.first().first)

@@ -107,12 +107,12 @@ class MainActivity : Activity() {
     private lateinit var rewritePersonaButton: Button
     private lateinit var homeAiPersonaButton: Button
     private var selectedRewritePersona = "猫娘"
-    private lateinit var cbAiBanter: CheckBox
+    private lateinit var rewriteStyleButton: Button
+    private lateinit var aiBanterGroup: RadioGroup
     private lateinit var cbRewrite: CheckBox
     private lateinit var cbSuffix: CheckBox
     private lateinit var cbEmoji: CheckBox
     private lateinit var cbPhrase: CheckBox
-    private lateinit var rewriteStyleButton: Button
 
     private lateinit var modeGroup: RadioGroup
     private lateinit var cbNight: CheckBox
@@ -440,7 +440,7 @@ class MainActivity : Activity() {
         })
         p.addView(hint("🛡 建议做这两步，防止被系统清掉：\n" +
             "1. 加入电池白名单（选「无限制」）；\n" +
-            "2. 在最近任务里把版应用锁定。\n" +
+            "2. 在最近任务里把本应用锁定。\n" +
             "不做的话，系统可能关掉无障碍 / 通知服务，表现就是「明明显示开着，却一条都不回」。"))
         p.addView(Button(this@MainActivity).apply {
             text = "🔋 去电池优化设置（加入白名单）"
@@ -481,16 +481,16 @@ class MainActivity : Activity() {
         })
 
         // 导航
-        p.addView(sectionTitle("功能设置"))
-        p.addView(navButton("🐱 人设与改写（消息怎么改）", 1))
-        p.addView(navButton("⚙️ 触发方式（改写时机 / 夜间 / 演示）", 2))
-        p.addView(navButton("💬 自动回复（模式 / 范围 / 规则 / AI）", 3))
-        p.addView(navButton("🌙 假息屏测试与 Shizuku", 4))
-        p.addView(navButton("🛡 防打扰与黑名单（回复间隔 / 黑名单）", 5))
-        p.addView(navButton("🧰 工具与数据（导出 / 版地安装 / 须知）", 6))
-        p.addView(navButton("📖 使用教程（功能与操作）", 10))
-        p.addView(navButton("🏆 成就墙", 8))
-        p.addView(navButton("🎁 赞赏与支持（二维码 / QQ 群）", 7))
+        p.addView(sectionTitle("功能设置喵"))
+        p.addView(navButton("🐱 人设与改写喵", 1))
+        p.addView(navButton("⚙️ 触发方式喵", 2))
+        p.addView(navButton("💬 自动回复喵", 3))
+        p.addView(navButton("🌙 假息屏与 Shizuku 喵", 4))
+        p.addView(navButton("🛡 防打扰喵", 5))
+        p.addView(navButton("🧰 工具与数据喵", 6))
+        p.addView(navButton("📖 使用教程喵", 10))
+        p.addView(navButton("🏆 成就墙喵", 8))
+        p.addView(navButton("🎁 赞赏与支持喵", 7))
         return p
     }
 
@@ -503,19 +503,19 @@ class MainActivity : Activity() {
     private fun buildAboutPage(): View {
         val p = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         p.addView(title("老大不要卸载我喵 🐾"))
-        p.addView(hint("卸载后，版机保存的设置和成就记录也会一起清除。"))
+        p.addView(hint("卸载后，本机保存的设置和成就记录也会一起清除。"))
         p.addView(Button(this).apply {
             text = "💾 先导出设置备份"
             isAllCaps = false
             setOnClickListener { exportToFile() }
         })
         p.addView(sectionTitle("隐私与联网"))
-        p.addView(hint("除非你主动启用 AI 并填写服务地址，版应用不会联网发送消息内容；成就只保存在版机。"))
+        p.addView(hint("除非你主动启用 AI 并填写服务地址，本应用不会联网发送消息内容；成就只保存在本机。"))
         val versionName = runCatching {
             @Suppress("DEPRECATION")
             packageManager.getPackageInfo(packageName, 0).versionName ?: "未知"
         }.getOrDefault("未知")
-        p.addView(sectionTitle("版版"))
+        p.addView(sectionTitle("版本"))
         p.addView(hint("QQ喵喵助手 $versionName · 提前内测"))
         p.addView(sectionTitle("卸载"))
         p.addView(Button(this).apply {
@@ -529,7 +529,7 @@ class MainActivity : Activity() {
                 }
             }
         })
-        p.addView(hint("老大不要卸载我喵 🐾（卸载后版地设置会一起清掉）"))
+        p.addView(hint("老大不要卸载我喵 🐾（卸载后本地设置会一起清掉）"))
         return p
     }
 
@@ -539,70 +539,58 @@ class MainActivity : Activity() {
             p.addView(sectionTitle(title))
             p.addView(hint(body))
         }
-        p.addView(sectionTitle("📖 使用教程"))
-        p.addView(hint("适用：标准 QQ 9.3.70 / 9.3.70.41925。版文按当前构建编写；实际构建时间和运行代码标识见处理历史。\n" +
-            "这个助手靠系统的「无障碍服务」读 QQ 屏幕、点 QQ 按钮，不是 QQ 官方接口。QQ 改版或页面节点找不到时，它会停下来，不会猜着乱点。"))
-        section("先看结论：这版到底能做什么",
-            "能：文字改写、规则／AI 自动回复、可选两条气泡、聊天记忆、最多 5 条连续未读合并、QQ 页面采集、悬浮球和假息屏。\n" +
-            "版版不包含 AI 全自动接管：没有主动提议、说说发表、消息转发和随机收藏表情发送；文字自动回复仍由你配置范围并一键启停。\n" +
-            "尚未接通：指定图片／指定收藏表情、媒体转发、文件／语音发送、切换账号、自动登录、运维、好友或群管理。版版不执行发表和转发。")
-        section("一、第一次使用：按这个顺序做",
-            "1. 点首页「① 前往开启无障碍服务」，在系统设置里打开「QQ喵喵助手」。这是唯一必开的权限。\n" +
-            "2. 想用悬浮球、发送时改写或假息屏，再开「悬浮窗」；想后台记录或通知回复，再开「通知使用权」；假息屏还要装 Shizuku。\n" +
-            "3. 想用 AI，进「AI 服务与思考」填写服务地址、模型和密钥，并确认「允许连接 AI 服务」。\n" +
-            "4. 用自动回复，进「💬 自动回复」打开总开关，选回复范围；想后台也回，再到「⚙️ 触发方式」勾选对应方式。\n" +
-            "5. 回首页点「一键启动」。用不顺手就点同一个按钮停止；要立刻禁止发送，点「紧急停止」。\n" +
-            "6. 收不到消息、不知道卡在哪，先点首页「🔍 一键检查」，再看「📜 处理历史」最近几条。")
-        section("二、三种常用玩法，先选一种",
-            "① 只改文字，不自动发：开「开启消息改写」，选人设，再选「自动改写」或「发送时改写」；不要开自动回复总开关，也不用一键启动。你打完字先看一眼，再自己点发送。\n" +
-            "② 让助手自动回复：开自动回复总开关，选范围、规则和 AI 设置，再点一键启动。它只处理允许范围内的未读会话；你在操作手机时它会先让开。\n" +
-            "③ 假息屏挂机：先装 Shizuku 并授权，在「🌙 假息屏测试与 Shizuku」试一次变暗，再到触发方式勾「假息屏」，最后一键启动。只勾假息屏不会回复，必须同时有自动回复和至少一种触发方式。")
-        section("三、权限和开关分别管什么",
-            "【无障碍】读屏、改写输入框、点发送都靠它；不开就全部不工作。覆盖安装后如果突然没反应，去系统设置把它关掉再打开一次。\n" +
-            "【悬浮窗】只负责悬浮球、发送时改写和假息屏变暗；不用这些可以不开。\n" +
-            "【通知使用权】负责后台消息日志、悬浮球「回」提醒和通知触发回复；它和安装时问的「手机通知权限」是两回事，要分别同意。\n" +
-            "【Shizuku】只给假息屏用；不装也能改写和自动回复。\n" +
-            "【电池白名单】可选，但国产系统建议加，并在最近任务里锁定版应用，否则后台容易被清掉。")
-        section("四、AI 回复、群聊和记忆",
-            "1. 回复模式只有两种顺序：规则优先（规则没命中再问 AI）或 AI 优先（AI 用不了再走规则）。「先检查安全项」永远在最前面。\n" +
-            "2. 默认「AI 只用于私聊」。要让 AI 回群，进「群聊与名单」关掉这一项，再选用「只回 @」还是「名单群自由陪聊」；「启用群名单限制」只决定哪些群有资格，不会自动放行。\n" +
-            "3. 会话类型显示「未确认」时，回复范围需要类型，助手会尝试读取聊天设置，返回同一聊天后才确认。失败仍保留未知，可在「会话范围与回复规则 → 指定哪些会话是私聊或群聊」指定。\n" +
-            "4. 多条未读最多合并 5 条，以最后的取消或纠正为准；只使用屏幕上有证据的连续来信，屏外不猜。已确认群聊仍按 @ 和名单走。\n" +
-            "5. 聊天记忆默认每个聊天保存 20 条，可调 4～100 条；新聊天默认不记。关总开关或单个聊天会暂停读写但保留内容，点清空才删除。\n" +
-            "6. 记忆存在版机；启用 AI 时相关上下文会发给你配置的服务。配置导出不含聊天正文，卸载会删除版机记忆。")
-        section("五、版版范围", "保留文字改写、规则和 AI 文字自动回复、聊天记忆及原有工具。版版不提供 AI 主动接管，不会主动提议、发表说说、转发消息或发送随机收藏表情。导入完整版配置也不会开启这些功能。")
-        section("六、QQ 页面采集怎么用",
-            "1. 在工具页点「8 秒后采集 QQ 页面节点」，然后切到 QQ，打开你要采集的菜单、确认页或结果页，保持不动。\n" +
-            "2. 首采后约每 0.9 秒补采，共 3 次；完成后回应用点「选择 / 分享 QQ 采集记录」。最近保留 12 份。\n" +
-            "3. 菜单、转发确认页、发送后的目标聊天、说说发表后的空间动态最好分别采；文件只有几 KB 不代表失败，要对照截图看节点是否真的读到了。\n" +
-            "4. 采集会暂缓托管导航和自动发送，最长约 20 秒；正在回复或准备草稿时等结束再采。")
-        section("七、出问题了先看这里",
-            "1. 不回复：先点「🔍 一键检查」，确认无障碍还活着；再看处理历史里是「找不到未读」「类型不符」「名单跳过」还是 AI 请求失败。\n" +
-            "2. 会话类型认错：手动指定私聊／群聊。显示「未确认」不是故障，但群规则可能不生效。\n" +
-            "3. 群不回：确认群在名单里、AI 群名单限制有没有开、是不是要求 @；不在名单的群会被跳过。\n" +
-            "4. 转发或说说卡住：先在队列看状态。显示「正在请求」「可能已点击」时先去 QQ 看现场，不要连点重试；显示「准备已中断」可以重试。\n" +
-            "5. 换手机或重装：先在「🧰 工具与数据」导出配置，装好再导入；卸载会清掉设置、成就和版机记忆。\n" +
-            "6. 想彻底停：首页「紧急停止」立即停掉所有自动操作；正常收工点「■ 停止助手」即可。\n" +
-            "7. 处理历史保留最近 5000 条，每页 300 条；导出最多 20000 条，按 8 MiB 滚动。")
-        section("八、边界和版版",
-            "· 只保证标准 QQ 9.3.70 / 9.3.70.41925 的主要页面；其它版版可能读不到节点或点错位置，先采集再适配。\n" +
-            "· 指定图片／指定收藏表情、媒体转发、文件、语音、红包、位置、小程序尚未接通；础础版不发送随机收藏，文版 emoji 不等于表情包。\n" +
-            "· 版版不含 AI 全自动接管；不会发表说说、转发消息、随机发送收藏表情，也不会切换账号、登录或管理好友群。\n" +
-            "· 无障碍能读屏幕，自动回复有被腾讯风控的风险；只用于自己的账号和正常聊天，不要群发或骚扰。\n" +
-            "· 设置改完会自动保存；彩蛋默认关闭，成就只保存在版机，不联网、不排名。")
-        section("九、悬浮球和其他",
-            "· 点一下悬浮球：展开控制面板，开始／停止、看当前状态。\n" +
-            "· 拖上边框移动；拖下边框或点面板上的 − / + 缩放；拖到屏幕边缘松手收起。\n" +
-            "· 不想看到它：首页关掉「显示悬浮球」，其它功能不受影响。\n" +
-            "· 新版版在 QQ 群文件发布；下载后用「🧰 工具与数据 → 安装版地安装包」覆盖安装，必须和原来同一个来源。")
+        p.addView(sectionTitle("📖 使用教程喵"))
+        p.addView(hint("标准 QQ 9.3.70 可用喵。靠系统无障碍读屏、点按钮，不是 QQ 官方接口喵；页面认不出会停，不瞎点喵。"))
+        section("这版能做什么",
+            "改写：自动改写 / 发送时改写喵。\n" +
+            "回复：规则或 AI，私聊、群聊、@、最多 5 条未读合并喵。\n" +
+            "还有：聊天记忆、悬浮球、假息屏、页面采集喵。\n" +
+            "不做：主动说说、消息转发、图片/表情/文件/语音自动发送、切号喵。")
+        section("第一次用，按这个来",
+            "1. 首页开「无障碍服务」，这是唯一必开权限喵。\n" +
+            "2. 想用悬浮球、发送时改写或假息屏，再开「悬浮窗」喵。\n" +
+            "3. 想用 AI，进「AI 服务」填地址、模型、密钥，再开「允许联网」喵。\n" +
+            "4. 回首页点「一键启动」；停就再点一次喵。\n" +
+            "5. 卡住先点「一键检查」，再看「处理历史」最近几条喵。")
+        section("三种玩法，先选一种",
+            "只改字：开消息改写，选人设，别开自动回复，自己点发送喵。\n" +
+            "自动回：开自动回复，选范围、规则和 AI，再一键启动喵。\n" +
+            "假息屏：先装 Shizuku，再勾假息屏 + 自动回复 + 至少一种触发方式喵。")
+        section("权限各管什么",
+            "无障碍：读屏、改写、点发送，必开喵。\n" +
+            "悬浮窗：悬浮球、发送时改写、假息屏喵。\n" +
+            "通知使用权：后台记录和通知触发喵。\n" +
+            "Shizuku：假息屏亮度喵；不装也能改写和回复喵。\n" +
+            "电池白名单：防后台被杀，国产系统建议加喵。")
+        section("AI、人格和吐槽",
+            "规则优先：规则没中再问 AI；AI 优先：AI 失败再走规则喵。\n" +
+            "AI 默认只回私聊；要回群，先关「只私聊」，再选只回 @ 或名单群喵。\n" +
+            "吐槽档位：轻微 / 中等 / 大量。中等最像怼天怼地，遇到离谱就顶，认真求助会收火喵。\n" +
+            "自定义改写可存多套，在「人设与改写」里随时切喵。")
+        section("群聊与记忆",
+            "群聊默认不参与，名单和 @ 决定谁能触发喵。\n" +
+            "会话类型显示「未确认」时，可以手动指定私聊或群聊喵。\n" +
+            "记忆每个聊天单独开，默认不记；关掉保留内容，点清空才删喵。")
+        section("出问题先看这里",
+            "不回：看一键检查和历史，确认无障碍、范围、夜间、紧急停止喵。\n" +
+            "群不回：看群名单、@ 设置、AI 群聊开关喵。\n" +
+            "发送时改写没反应：看悬浮窗，确认不是搜索框或转发留言框喵。\n" +
+            "换手机：先在工具页导出配置，装好再导入喵。")
+        section("边界",
+            "只保证 QQ 9.3.70 主要页面喵。\n" +
+            "图片、收藏表情、文件、语音、红包、位置、小程序不自动发喵。\n" +
+            "自动回复有风控风险，只用自己的号、正常聊天喵。\n" +
+            "设置自动保存；成就只在本机，不联网喵。")
+        section("悬浮球",
+            "点一下展开，拖边移动或缩放，拖到屏幕边缘收起喵。\n" +
+            "不想看就在首页关掉，其他功能照常喵。")
         p.addView(Button(this).apply {
-            text = "返回首页"
+            text = "返回首页喵"
             isAllCaps = false
             setOnClickListener { goHome() }
         })
         return p
     }
-
     private fun renderAchievementPage() {
         if (!::achievementPage.isInitialized) return
         achievementPage.removeAllViews()
@@ -615,7 +603,7 @@ class MainActivity : Activity() {
             aiConfigured = com.miaomiao.assistant.core.AiReply.ready(cfg),
             permissionsReady = achievementPermissionsReady()
         )
-        achievementPage.addView(sectionTitle("🏆 成就墙"))
+        achievementPage.addView(sectionTitle("🏆 成就墙喵"))
         achievementPage.addView(hint("已点亮 ${unlocked.size} / ${AchievementCatalog.TOTAL_COUNT}　隐藏成就 ${unlocked.keys.count { id -> AchievementCatalog.all.firstOrNull { it.id == id }?.hidden == true }} / ${AchievementCatalog.HIDDEN_COUNT}"))
         if (unlocked.size >= AchievementCatalog.TOTAL_COUNT) {
             achievementPage.addView(hint("全部点亮，这面墙是你的了喵 🏮"))
@@ -731,7 +719,7 @@ class MainActivity : Activity() {
     // ---------- 页1：人设与改写 ----------
     private fun buildPersonaPage(): View {
         val p = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        p.addView(sectionTitle("人格与消息改写"))
+        p.addView(sectionTitle("人格与消息改写喵"))
         p.addView(checkBox("开启消息改写（无需一键启动）").also { cbRewrite = it })
         rewritePersonaButton = Button(this).apply {
             setOnClickListener {
@@ -744,7 +732,7 @@ class MainActivity : Activity() {
         p.addView(rewritePersonaButton)
         homeAiPersonaButton = Button(this).apply { setOnClickListener { showAiPersonaPicker() } }
         p.addView(homeAiPersonaButton)
-        p.addView(hint("两个选项共用人格库：改写／规则人格用于手动改写和规则回复；AI 人格只用于 AI 生成。AI 可独立选择，也可在「AI 人格、长度与试聊」勾选跟随。部分人格侧重 AI，没有内置改写词表，可自行填写替换规则。"))
+        p.addView(hint("两个槽位共用人格库喵。改写人格管手动改写和规则，AI 人格管生成喵；也能让 AI 跟随改写喵。没内置词表的人格，用自定义方案补喵。"))
         tvPersonaPreview = hint("效果预览：${personaExample(cfg.personaName)}")
         p.addView(tvPersonaPreview)
         p.addView(Button(this).apply {
@@ -763,7 +751,7 @@ class MainActivity : Activity() {
         }
         p.addView(rewriteStyleButton)
         updateRewriteStyleButton()
-        p.addView(hint("替换规则、句末语气词、颜文字和小剧场都收进了上面的「自定义改写方案」。可以保存多套、随时切换；选择「自定义」人设时只套用当前方案，选择其他内置人设时仍叠加当前方案。"))
+        p.addView(hint("替换规则、句末语气词、颜文字和小剧场都收进「自定义改写方案」。可以存多套，随时切换喵。"))
         p.addView(Button(this).apply {
             text = "🧪 测试改写"
             setOnClickListener { testDialog() }
@@ -774,7 +762,7 @@ class MainActivity : Activity() {
     // ---------- 页2：触发方式 ----------
     private fun buildTriggerPage(): View {
         val p = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        p.addView(sectionTitle("触发方式"))
+        p.addView(sectionTitle("触发方式喵"))
         modeGroup = RadioGroup(this)
         listOf(
             "自动改写（推荐）" to AppConfig.MODE_PUNCTUATION,
@@ -848,13 +836,13 @@ class MainActivity : Activity() {
             addView(hint(description))
             replyDetailPages[index] = this
         }
-        val executionPage = detail(11, "执行与后台", "回复如何送出、后台消息记录与可选彩蛋。触发方式在首页的「触发方式」中设置。")
-        val rulesPage = detail(12, "会话范围与回复规则", "规则决定说什么；范围限制决定哪些聊天可以回复。AI 的群聊方式与名单另见「群聊与名单」。")
-        val groupsPage = detail(13, "群聊与名单", "把 AI 和规则的群聊策略放在一起：先选择群聊方式，再配置名单和 @ 识别。")
-        val ratePage = detail(14, "等待、限频与失败处理", "集中管理等待时间、次数限制、失败后暂停和备用话术开关。")
-        val memoryPage = detail(15, "聊天记忆", "临时上下文与跨重启记忆；按聊天选择是否保存。")
-        val servicePage = detail(16, "AI 服务与思考", "填写服务、模型和密钥；选择是否请求思考。不会自动更换你填写的模型。")
-        val personaPage = detail(17, "AI 人格、长度与试聊", "选择继承或独立人格，调整表达长度，在试聊窗口里比较效果。")
+        val executionPage = detail(11, "执行与后台喵", "回复如何送出、后台消息记录与可选彩蛋。触发方式在首页的「触发方式」中设置。")
+        val rulesPage = detail(12, "会话范围与回复规则喵", "规则决定说什么；范围限制决定哪些聊天可以回复。AI 的群聊方式与名单另见「群聊与名单」。")
+        val groupsPage = detail(13, "群聊与名单喵", "把 AI 和规则的群聊策略放在一起：先选择群聊方式，再配置名单和 @ 识别。")
+        val ratePage = detail(14, "等待、限频与失败处理喵", "集中管理等待时间、次数限制、失败后暂停和备用话术开关。")
+        val memoryPage = detail(15, "聊天记忆喵", "临时上下文与跨重启记忆；按聊天选择是否保存。")
+        val servicePage = detail(16, "AI 服务与思考喵", "填写服务、模型和密钥；选择是否请求思考。不会自动更换你填写的模型。")
+        val personaPage = detail(17, "AI 人格、长度与试聊喵", "选择继承或独立人格，调整表达长度，在试聊窗口里比较效果。")
         p = executionPage
         p.addView(TextView(this).apply { text = "执行方式"; setTextColor(Color.DKGRAY); setPadding(0, dp(8), 0, 0) })
         replyChannelGroup = RadioGroup(this)
@@ -978,7 +966,7 @@ class MainActivity : Activity() {
         p.addView(rowEdit("AI 不进这些群（每行一个群名）", "这里的群 AI 绝对不回，优先级最高", 3) { etAiGroupBlacklist = it })
         p.addView(rowEdit("自己的 QQ 昵称", "用来判断群里有没有人 @ 你", 1) { etMyNickname = it })
         p = ratePage
-        p.addView(rowEdit("同群 AI 回复的础础间隔（秒）", "默认 3；与下方防刷屏间隔同时生效，实际取较长值", 1) { etAiGroupCooldown = it })
+        p.addView(rowEdit("同群 AI 回复的基础间隔（秒）", "默认 3；与下方防刷屏间隔同时生效，实际取较长值", 1) { etAiGroupCooldown = it })
         p.addView(rowEdit("AI 回复前至少等几秒", "默认 3；按正文长短略有变化，0=不额外等待", 1) { etAiReplyDelay = it })
         p.addView(rowEdit("AI 在同一个群里，两次回复至少间隔（秒）", "默认 180；只限制 AI，0=不限制", 1) { etAiFloodGuard = it })
         p.addView(rowEdit("每个群每小时最多用几次 AI", "默认 10，0=不限", 1) { etAiGroupMaxHour = it })
@@ -1007,9 +995,9 @@ class MainActivity : Activity() {
         p.addView(hint("只在 24～240 字且有完整句子边界、每条至少 8 字时拆成最多两条；短句、链接、引用和代码不硬拆。每条仍占用发送限额，切会话、改人格、用户接手或来信变化会停下；已发送部分计入一次回复，剩余部分不补发。"))
         p.addView(hint("字数只作参考，不凑字数、不截断。私聊参考近期表达节奏，群聊参考当前页面节奏；随机近六成选极短，约八成选极短或少量。整活人格短闲聊参考私聊 40／群聊 25 字以内，超长时复核；解释、文案和具体求助优先答完整。人格卡优先遵循自己的机制。"))
         p = memoryPage
-        p.addView(sectionTitle("聊天记忆（版地，可选）"))
+        p.addView(sectionTitle("聊天记忆（本地，可选）"))
         p.addView(checkBox("启用聊天记忆总开关").also { cbAiMemory = it })
-        p.addView(hint("每个私聊和群聊可以单独开启，默认都不记忆。私聊保存近期往来和少量明确个人信息；群聊只保存助手实际回复过的近期对话，不建立成员个人档案。未知类型、敏感消息、演示模式和紧急停止不会写入。\n记忆保存在版机；回复时相关上下文会发送给你配置的 AI 服务，配置导出不含聊天正文。"))
+        p.addView(hint("每个私聊和群聊可以单独开启，默认都不记忆。私聊保存近期往来和少量明确个人信息；群聊只保存助手实际回复过的近期对话，不建立成员个人档案。未知类型、敏感消息、演示模式和紧急停止不会写入。\n记忆保存在本机；回复时相关上下文会发送给你配置的 AI 服务，配置导出不含聊天正文。"))
         p.addView(Button(this).apply {
             text = "管理各聊天记忆（逐个开关）"
             setOnClickListener {
@@ -1055,11 +1043,11 @@ class MainActivity : Activity() {
             aiThinkingEffortGroup.addView(RadioButton(this).apply { text = label; tag = value; id = View.generateViewId() })
         }
         p.addView(aiThinkingEffortGroup)
-        p.addView(hint("显式控制目前只适配 DeepSeek 官方地址的 deepseek-chat；其它模型/中转站保持自身行为，不自动改模型。deepseek-reasoner 属于推理模型，关闭请改选聊天模型。是否接受控制取决于服务版版；处理历史会记录请求方式、是否返回推理字段和耗时，不记录思考原文。思考可能增加用量和等待，并不等于更会聊天。"))
+        p.addView(hint("思考控制只适配 DeepSeek 官方 deepseek-chat 喵。其它模型或中转站按自己的行为，不会自动改模型喵。思考会加用量和等待，不等于更会聊喵。"))
         p = personaPage
         p.addView(sectionTitle("AI 人设（可继承首页人设）"))
         p.addView(checkBox("AI 人格跟随改写／规则人格（默认开）").also { cbAiPersonaInheritMain = it })
-        p.addView(hint("开着时：普通 AI 回复跟随首页改写／规则人格。\n关着时：普通 AI 回复用独立选择的内置人格或人格卡。\n接管总开关打开期间，使用接管页的独立人格。"))
+        p.addView(hint("开着：AI 跟改写人格走喵。\n关着：AI 用独立人格或人格卡喵。\n接管开启时用接管人格喵。"))
         aiPersonaStatus = TextView(this).apply {
             textSize = 12f
             setTextColor(Color.rgb(180, 90, 20))
@@ -1073,12 +1061,25 @@ class MainActivity : Activity() {
         }
         p.addView(aiPersonaPresetButton)
         cbAiPersonaInheritMain.setOnCheckedChangeListener { _, _ -> updateAiPersonaStatus() }
-        p.addView(checkBox("允许轻微吐槽与反驳（默认开）").also { cbAiBanter = it })
-        p.addView(hint("日常人格保留一点锋芒，按性格柔和或直接地拆台，认真求助或要求停止玩笑时收起。关掉后保留人格节奏，侧重观察和自嘲。抽象人格各用自己的表达机制，不靠辱骂。"))
-        p.addView(Button(this).apply { text = "我的人格 · 新建 / 编辑 / 导入 / 导出"; setOnClickListener {
+        p.addView(TextView(this).apply { text = "吐槽与反驳档位"; setTextColor(Color.DKGRAY); setPadding(0, dp(8), 0, 0) })
+        aiBanterGroup = RadioGroup(this)
+        listOf(
+            "轻微 · 偶尔拆台，平时顺着聊" to 0,
+            "中等 · 怼天怼地，遇到离谱就顶（推荐）" to 1,
+            "大量 · 几乎每句都找角度顶" to 2
+        ).forEach { (label, level) ->
+            aiBanterGroup.addView(RadioButton(this).apply {
+                text = label
+                tag = level
+                id = View.generateViewId()
+            })
+        }
+        p.addView(aiBanterGroup)
+        p.addView(hint("中等最像谁也不服：先接住，再拆当前这句。遇到离谱、装懂、甩锅、阴阳、命令口气，直接顶回去喵。认真求助或明确叫停时收火。大量更冲，普通闲聊也容易变抬杠喵。"))
+        p.addView(Button(this).apply { text = "我的人格 · 新建 / 编辑喵"; setOnClickListener {
             saveFields(); startActivity(Intent(this@MainActivity, PersonaLibraryActivity::class.java))
         } })
-        p.addView(Button(this).apply { text = "版地表情库 · 导入 / 标签 / 回复形态"; setOnClickListener {
+        p.addView(Button(this).apply { text = "本地表情库 · 导入 / 标签喵"; setOnClickListener {
             saveFields(); startActivity(Intent(this@MainActivity, StickerLibraryActivity::class.java))
         } })
         p.addView(rowEdit("AI 专属补充要求", "例如：回答具体问题，少卖萌，不要固定口头禅", 3) { etAiPromptExtra = it })
@@ -1151,7 +1152,7 @@ class MainActivity : Activity() {
                 tvShizuku.text = r
             }
         })
-        p.addView(hint("详细步骤见首页「Shizuku 使用教程」。安装并启动 Shizuku 后，回到这里授权并测试。只有开启 AI 回复时，版应用才会连接你填写的 AI 服务。"))
+        p.addView(hint("详细步骤见首页「Shizuku 使用教程」。安装并启动 Shizuku 后，回到这里授权并测试。只有开启 AI 回复时，本应用才会连接你填写的 AI 服务。"))
         return p
     }
 
@@ -1193,9 +1194,9 @@ class MainActivity : Activity() {
         val row3 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         row3.addView(Button(this).apply { text = "💾 导出到文件"; textSize = 15f; setOnClickListener { exportToFile() } }, lp(LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         row3.addView(Button(this).apply { text = "♻ 恢复默认设置"; textSize = 15f; setOnClickListener { confirmResetDefaults() } }, lp(LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        row3.addView(Button(this).apply { text = "📦 安装版地安装包"; textSize = 15f; setOnClickListener { localUpdateDialog() } }, lp(LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        row3.addView(Button(this).apply { text = "📦 安装本地安装包"; textSize = 15f; setOnClickListener { localUpdateDialog() } }, lp(LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         p.addView(row3)
-        p.addView(hint("版应用不会自己联网检查更新：新版版发在 QQ 群文件里。下载后放进手机的「下载」目录，再用「📦 安装版地安装包」覆盖安装。\n覆盖安装必须和原来同一个来源，否则系统会拒绝安装。"))
+        p.addView(hint("本应用不会自己联网检查更新：新版本发在 QQ 群文件里。下载后放进手机的「下载」目录，再用「📦 安装本地安装包」覆盖安装。\n覆盖安装必须和原来同一个来源，否则系统会拒绝安装。"))
         p.addView(sectionTitle("使用须知"))
         p.addView(TextView(this).apply {
             text = "\n⚠ 使用须知：\n" +
@@ -1247,12 +1248,12 @@ class MainActivity : Activity() {
         val network = if (::cbAllowNetwork.isInitialized && cbAllowNetwork.isChecked) "允许联网" else "未允许联网"
         autoReplyOverview.text = "当前：$mode · $network · ${PersonaProvider.ai(cfg).name}\n" +
             "模型：${AiEndpoint.modelName(cfg.aiBaseUrl, cfg.aiModel)} · 记忆：${if (cfg.aiMemoryEnabled) "总开关已开" else "关闭"}\n" +
-            "修改设置会自动保存；返回时回到版页。"
+            "修改设置会自动保存；返回时回到本页。"
     }
 
     // ================= 读写字段 =================
 
-    /** 保存时把已清理的文版同步回输入框，避免用户下次打开设置又看到重复空行。 */
+    /** 保存时把已清理的文本同步回输入框，避免用户下次打开设置又看到重复空行。 */
     private fun setTextIfChanged(field: EditText, value: String) {
         if (field.text.toString() == value) return
         field.setText(value)
@@ -1350,7 +1351,12 @@ class MainActivity : Activity() {
         if (::etAiPromptExtra.isInitialized) etAiPromptExtra.setText(cfg.aiPromptExtra)
         if (::cbAiPersonaInheritMain.isInitialized) cbAiPersonaInheritMain.isChecked = cfg.aiPersonaInheritMain
         if (::aiPersonaPresetButton.isInitialized) selectedAiPreset = cfg.aiPersonaPreset
-        if (::cbAiBanter.isInitialized) cbAiBanter.isChecked = cfg.aiBanterEnabled
+        if (::aiBanterGroup.isInitialized) {
+            for (i in 0 until aiBanterGroup.childCount) {
+                val rb = aiBanterGroup.getChildAt(i) as RadioButton
+                if (rb.tag == cfg.aiBanterLevel) { aiBanterGroup.check(rb.id); break }
+            }
+        }
         if (::cbAiMultiBubble.isInitialized) cbAiMultiBubble.isChecked = cfg.aiMultiBubble
         if (::aiPersonaStatus.isInitialized) updateAiPersonaStatus()
         updatePersonaButtons()
@@ -1426,6 +1432,7 @@ class MainActivity : Activity() {
         cfg.enableSuffix = cbSuffix.isChecked
         cfg.enableEmoji = cbEmoji.isChecked
         cfg.enablePhrase = cbPhrase.isChecked
+
 
         cfg.processingMode = checkedValue(modeGroup) ?: cfg.processingMode
         cfg.nightMode = cbNight.isChecked
@@ -1509,7 +1516,12 @@ class MainActivity : Activity() {
         }
         if (::cbAiPersonaInheritMain.isInitialized) cfg.aiPersonaInheritMain = cbAiPersonaInheritMain.isChecked
         if (::aiPersonaPresetButton.isInitialized) cfg.aiPersonaPreset = selectedAiPreset
-        if (::cbAiBanter.isInitialized) cfg.aiBanterEnabled = cbAiBanter.isChecked
+        if (::aiBanterGroup.isInitialized) {
+            for (i in 0 until aiBanterGroup.childCount) {
+                val rb = aiBanterGroup.getChildAt(i) as RadioButton
+                if (rb.isChecked) { cfg.aiBanterLevel = rb.tag as? Int ?: cfg.aiBanterLevel; break }
+            }
+        }
         if (::cbAiMultiBubble.isInitialized) cfg.aiMultiBubble = cbAiMultiBubble.isChecked
         if (::etMyNickname.isInitialized) cfg.myNickname = etMyNickname.text.toString().trim()
         if (::cbSleepStandby.isInitialized) cfg.sleepStandby = cbSleepStandby.isChecked
@@ -1641,10 +1653,10 @@ class MainActivity : Activity() {
         }
     }
 
-    /** 首页唯一运行控制：按配置组合启动/停止，配置版身不因按钮而改变。 */
+    /** 首页唯一运行控制：按配置组合启动/停止，配置本身不因按钮而改变。 */
     private fun toggleAssistant() {
         if (AssistantRuntime.running) {
-            // 只有版次运行真的启动了假息屏，停止时才通知假息屏服务退出。
+            // 只有本次运行真的启动了假息屏，停止时才通知假息屏服务退出。
             // 亮屏托管也调用 stopService 会把历史遗留的待恢复标记重新翻出来，
             // 于是日志看起来像“没开黑屏却在恢复黑屏”。
             val wasFakeScreenOff = AssistantRuntime.settings?.keepScreenOff == true
@@ -1689,7 +1701,7 @@ class MainActivity : Activity() {
     }
 
     /**
-     * 根据版次启动组合检查真正会用到的系统能力。
+     * 根据本次启动组合检查真正会用到的系统能力。
      * 按组合检查硬依赖：改写/回复的无障碍、发送时改写的悬浮窗、
      * 假息屏的悬浮窗与 Shizuku、仅通知触发时的通知使用权。
      */
@@ -1725,7 +1737,7 @@ class MainActivity : Activity() {
         if (needsAutoReply && !cfg.autoReplyEnabled) {
             issues += StartupPermissionIssue(
                 "自动回复总开关",
-                "版次选择了自动回复触发方式，但自动回复总开关目前是关闭的。先打开它，助手才会发送回复。",
+                "本次选择了自动回复触发方式，但自动回复总开关目前是关闭的。先打开它，助手才会发送回复。",
                 blocking = false,
                 open = {
                     showPage(3)
@@ -1749,7 +1761,7 @@ class MainActivity : Activity() {
             issues += StartupPermissionIssue(
                 "通知使用权",
                 if (requirements.notificationAccessBlocking) "当前只有 QQ 通知能触发回复，必须先开启通知使用权才能运行。" else
-                    "你开启了 QQ 通知或后台消息功能，但系统还没允许版应用读取通知；其他触发方式仍可运行。",
+                    "你开启了 QQ 通知或后台消息功能，但系统还没允许本应用读取通知；其他触发方式仍可运行。",
                 blocking = requirements.notificationAccessBlocking,
                 open = { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) }
             )
@@ -1776,7 +1788,7 @@ class MainActivity : Activity() {
         if (decision.keepScreenOff && !Settings.canDrawOverlays(this)) {
             issues += StartupPermissionIssue(
                 "悬浮窗",
-                "假息屏需要悬浮窗来显示遮罩。不开启时假息屏无法启动，为避免启动后看起来像失效，版次先不启动。",
+                "假息屏需要悬浮窗来显示遮罩。不开启时假息屏无法启动，为避免启动后看起来像失效，本次先不启动。",
                 blocking = true,
                 open = { FloatingWindow.openSettings(this) }
             )
@@ -1784,7 +1796,7 @@ class MainActivity : Activity() {
             issues += StartupPermissionIssue(
                 "悬浮窗",
                 if (requirements.overlay) "发送时改写需要悬浮窗来接管发送按钮，请先授权；也可切换为自动改写。" else
-                    "系统还没允许版应用显示悬浮球；自动回复仍可继续运行。",
+                    "系统还没允许本应用显示悬浮球；自动回复仍可继续运行。",
                 blocking = requirements.overlay,
                 open = { FloatingWindow.openSettings(this) }
             )
@@ -1792,7 +1804,7 @@ class MainActivity : Activity() {
         if (requirements.shizuku && !ShizukuBridge.hasShellPower()) {
             issues += StartupPermissionIssue(
                 "Shizuku",
-                "假息屏调暗屏幕需要已启动并授权的 Shizuku（shell 权限）。当前尚未就绪，版次不会启动；也可取消假息屏，使用亮屏托管。",
+                "假息屏调暗屏幕需要已启动并授权的 Shizuku（shell 权限）。当前尚未就绪，本次不会启动；也可取消假息屏，使用亮屏托管。",
                 blocking = true,
                 open = { openShizukuAction() }
             )
@@ -1808,7 +1820,7 @@ class MainActivity : Activity() {
         if (!cfg.batteryReminderDismissed && !isBatteryOptimizationExempt()) {
             issues += StartupPermissionIssue(
                 "电池优化",
-                "系统可能在后台清理助手，导致运行一段时间后不再检查消息。建议把版应用加入电池优化白名单。",
+                "系统可能在后台清理助手，导致运行一段时间后不再检查消息。建议把本应用加入电池优化白名单。",
                 blocking = false,
                 open = { openBatteryOptimizationSettings() },
                 batteryReminder = true
@@ -1826,7 +1838,7 @@ class MainActivity : Activity() {
         // the permission that actually prevents startup first.
         val first = issues.firstOrNull { it.blocking } ?: issues.first()
         val message = buildString {
-            append(if (blocking) "版次还不能启动：\n" else "版次启动有几项能力还没准备好：\n")
+            append(if (blocking) "本次还不能启动：\n" else "本次启动有几项能力还没准备好：\n")
             issues.forEachIndexed { index, issue ->
                 append(index + 1).append(". ").append(issue.title).append("：").append(issue.detail)
                 if (index != issues.lastIndex) append("\n\n")
@@ -1879,9 +1891,9 @@ class MainActivity : Activity() {
         if (fakeOff && !Settings.canDrawOverlays(this)) issues += StartupPermissionIssue(
             "悬浮窗", "假息屏遮罩需要悬浮窗权限。", true, { FloatingWindow.openSettings(this) })
         if (fakeOff && !ShizukuBridge.hasShellPower()) issues += StartupPermissionIssue(
-            "Shizuku", "假息屏需要启动 Shizuku，并给版应用授权 shell 权限。", true, { openShizukuAction() })
+            "Shizuku", "假息屏需要启动 Shizuku，并给本应用授权 shell 权限。", true, { openShizukuAction() })
         if (notification && !isNotificationAccessEnabled()) issues += StartupPermissionIssue(
-            "通知使用权", "通知回复需要允许版应用读取 QQ 通知。", true,
+            "通知使用权", "通知回复需要允许本应用读取 QQ 通知。", true,
             { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) })
         if (issues.isEmpty()) return
         AlertDialog.Builder(this).setTitle("这个模式还需要权限")
@@ -1897,7 +1909,7 @@ class MainActivity : Activity() {
             showStartupPermissionDialog(blockers) { }
             return
         }
-        // 自动回复总开关由用户选择，一键启动仅开始版次托管。
+        // 自动回复总开关由用户选择，一键启动仅开始本次托管。
         if (cfg.autoReplyEnabled && cfg.replyMode >= 2) {
             cfg.aiEnabled = true
         }
@@ -2002,11 +2014,11 @@ class MainActivity : Activity() {
         val profiles = cfg.rewriteProfiles()
         val active = profiles.firstOrNull { it.id == cfg.activeRewriteProfileId }
         rewriteStyleButton.text = if (active != null)
-            "✍️ 自定义改写方案：${active.name}（${profiles.size} 套）"
+            "✍️ 自定义改写方案：${active.name}（${profiles.size} 套）喵"
         else if (profiles.isEmpty())
-            "✍️ 自定义改写方案：还没有保存（点此新建）"
+            "✍️ 自定义改写方案：还没存（点我新建）喵"
         else
-            "✍️ 自定义改写方案：未启用（${profiles.size} 套，点此选择）"
+            "✍️ 自定义改写方案：未启用（${profiles.size} 套，点我选）喵"
     }
 
     private fun updateAiPersonaStatus() {
@@ -2086,7 +2098,7 @@ class MainActivity : Activity() {
         }
         val currentPersona = PersonaProvider.ai(cfg)
         var selectedPersona = currentPersona
-        body.addView(hint("版窗口可切换人格对照同一句来信，不修改托管人格。保留最多 6 轮，切换人格/语境或关闭即丢弃。每次点生成会访问已配置 AI，可能含重写用量；不读取真实聊天、不发送 QQ、不写入档案或成就。试聊结果会记入处理历史，方便导出比较。"))
+        body.addView(hint("本窗口可切换人格对照同一句来信，不修改托管人格。保留最多 6 轮，切换人格/语境或关闭即丢弃。每次点生成会访问已配置 AI，可能含重写用量；不读取真实聊天、不发送 QQ、不写入档案或成就。试聊结果会记入处理历史，方便导出比较。"))
         val turns = mutableListOf<ChatMemoryMessage>()
         var latestExample: Pair<PersonaProvider.AiPersona, com.miaomiao.assistant.core.AiVoiceExample>? = null
         val incoming = EditText(this).apply {
@@ -2109,7 +2121,7 @@ class MainActivity : Activity() {
             adoptPersonaExample(pair.first, pair.second)
         }
         val transcript = StringBuilder()
-        val personaButton = Button(this).apply { text = "版窗口人格：${selectedPersona.name}" }
+        val personaButton = Button(this).apply { text = "本窗口人格：${selectedPersona.name}" }
         body.addView(personaButton, 1)
         personaButton.setOnClickListener {
             AlertDialog.Builder(this).setTitle("选择试聊人格（不改托管设置）")
@@ -2118,7 +2130,7 @@ class MainActivity : Activity() {
                         selectedPersona = persona
                         turns.clear()
                         transcript.clear()
-                        personaButton.text = "版窗口人格：${selectedPersona.name}"
+                        personaButton.text = "本窗口人格：${selectedPersona.name}"
                         result.text = "已切换人格，试聊上下文已清空"
                         latestExample = null; adopt.isEnabled = false
                     }
@@ -2237,7 +2249,7 @@ class MainActivity : Activity() {
         val selected = profiles.count { it.enabled }
         val messages = profiles.sumOf { it.messages.size }
         aiMemoryStatus.text = "当前：${if (cfg.aiMemoryEnabled) "总开关已开启" else "总开关已关闭，暂停所有记忆读写"}\n" +
-            "已选择 $selected 个聊天 · 版机共保存 $messages 条往来\n" +
+            "已选择 $selected 个聊天 · 本机共保存 $messages 条往来\n" +
             "${if (cfg.aiMemoryEnabled && selected == 0) "尚未为任何聊天启用持久记忆；当前只参考临时上下文，重启会丢失。请点管理按钮勾选聊天。" else if (selected == 0) "点上面的管理按钮，为需要的聊天单独开启记忆。" else "关闭开关会保留内容，清空才删除内容。"}"
     }
 

@@ -17,12 +17,20 @@ object AiPromptBuilder {
             "user" to "请重写上面的待修稿，仍然回复原来那条来信。修复：$hint 保持所选人格，只输出替换后的正文。"
         )
 
+    /** 三档吐槽：中等是默认的“怼天怼地”，大量更冲，轻微只偶尔拆台。 */
+    fun banterInstruction(level: Int): String = when (level.coerceIn(0, 2)) {
+        0 -> "吐槽档位=轻微：平时以接住为主，只有遇到特别离谱的说法才轻轻拆一句；不每轮找茬，不连续顶同一件事，真实难受时先认真接住。\n"
+        1 -> "吐槽档位=中等（推荐，怼天怼地）：默认先接住当前这句，再拆一个具体点；遇到离谱逻辑、装懂、甩锅、阴阳、命令口气、双标或熟人挑衅，直接短句顶回去，不顺着附和。不要用「行吧」「你说得对」「我认了」「算了」收尾，不认领对方贴的废物/杂鱼/臭鱼标签；可以不解释自己为什么顶，顶完就停。对方认真求助或明确叫停时收火。\n"
+        else -> "吐槽档位=大量：几乎每轮都要找一个角度顶回去，允许反问、冷嘲、拆台和连续追击；先接住再压一句，不认输、不道歉式收尾、不认领辱骂标签。普通闲聊也可以挑一个点抬杠，但不要攻击家人、外貌、身份、疾病或现实处境，不威胁；认真求助或明确叫停时收火。\n"
+    }
+
     fun system(
         persona: PersonaProvider.AiPersona,
         assistantName: String,
         inherited: Boolean,
         banter: Boolean = true,
-        capabilityInstruction: String = AiCapabilityPolicy.instruction
+        capabilityInstruction: String = AiCapabilityPolicy.instruction,
+        banterLevel: Int = if (banter) 1 else 0
     ): String = buildString {
         append("你正在替用户回复 QQ 消息，以第一人称参与聊天。\n")
         append(capabilityInstruction).append('\n')
@@ -53,8 +61,8 @@ object AiPromptBuilder {
         append("说话机制：").append(persona.voice.mechanism).append('\n')
         append("允许的玩笑靶子：").append(persona.targets.sortedBy { it.ordinal }.joinToString("、") { it.instruction }).append("。不要扩展为贬低发言人。\n")
         if (!persona.serious && !persona.customized) {
-            if (banter && !persona.theatrical && persona.group in setOf(AiPersonaGroup.NATURAL, AiPersonaGroup.ROLE)) append("日常人格也要有一点锋芒：遇到离谱逻辑、甩锅、夸大或熟人打趣时，可以轻轻拆台、反驳或吐槽一个具体点，不一味附和。温柔人格柔中带刺，简洁人格一针见血，猫系或软萌也可以软软地顶一句。不主动找茬、不每轮硬怼，真实难受时先认真接住。\n")
-            if (!banter) append("本次关闭吐槽与反驳式整活：保留人格节奏，改用轻松观察、自嘲或具体回答，不向对方发起嘲弄。\n")
+            if (banter) append(banterInstruction(banterLevel))
+            else append("本次关闭吐槽与反驳式整活：保留人格节奏，改用轻松观察、自嘲或具体回答，不向对方发起嘲弄。\n")
         }
         if (!playful && !persona.customized) {
             append("节奏：不是每轮都要有笑点、冷知识或新话题。对方吐槽先站在那件事里反应；短确认可以就此停住。不要为了显得有趣硬讲笑话，也不要用哈哈+认错+换话题连续救场。\n")
@@ -94,7 +102,8 @@ object AiPromptBuilder {
     fun brief(persona: PersonaProvider.AiPersona, contact: String, isGroup: Boolean, lengthInstruction: String,
               context: AiConversationPolicy.Context, facts: List<ChatMemoryFact>, recentSelf: List<String>,
               incoming: String = "", localTime: String = "", register: AiRegisterPolicy.Plan? = null,
-              groupRhythm: AiGroupRhythm.Snapshot? = null, banter: Boolean = true): String = buildString {
+              groupRhythm: AiGroupRhythm.Snapshot? = null, banter: Boolean = true,
+              banterLevel: Int = if (banter) 1 else 0): String = buildString {
         val playful = persona.theatrical && !persona.serious && !persona.customized
         append("【应用提供的当轮说明，仅本轮有效】\n")
         if (isGroup) {
@@ -110,6 +119,7 @@ object AiPromptBuilder {
         if (playful) append("追问可以服务角色的包袱，但不要用选话题/要不要听来拖延真正内容。\n")
         else if (!persona.customized || persona.serious) append(AiConversationPolicy.askInstruction(persona.askRate, recentSelf)).append('\n')
         if (incoming.isNotBlank()) append("本轮接话动作：").append(AiChatStylePolicy.turn(incoming, context.messages, persona.takeIf { banter }).instruction).append('\n')
+        if (banter && banterLevel >= 1) append("本轮别软：先接住，再顶当前这句的具体点；不写认输、认领标签或「行吧」式收尾喵。\n")
         val characterHint = if (banter) AiBigfishBehavior.instruction(persona, incoming, recentSelf, context.messages) else ""
         if (characterHint.isNotBlank()) append(characterHint).append('\n')
         if (incoming.isNotBlank()) {

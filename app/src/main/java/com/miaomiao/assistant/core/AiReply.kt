@@ -137,8 +137,8 @@ object AiReply {
             persona.stickerHabit != 0 && !AiChatStylePolicy.seriousRequest(user)
         val prompt = AiPromptBuilder.system(persona, cfg.assistantName,
             cfg.aiPersonaInheritMain && (preview || !cfg.proactiveEnabled) && !(preview && previewPersona != null),
-            cfg.aiBanterEnabled, AiCapabilityPolicy.instruction(cfg, favoriteAvailable))
-        val brief = AiPromptBuilder.brief(persona, chat, isGroup == true, length.instruction, context, facts, recentSelf, user, localTime, register, groupRhythm, cfg.aiBanterEnabled) +
+            cfg.aiBanterEnabled, AiCapabilityPolicy.instruction(cfg, favoriteAvailable), cfg.aiBanterLevel)
+        val brief = AiPromptBuilder.brief(persona, chat, isGroup == true, length.instruction, context, facts, recentSelf, user, localTime, register, groupRhythm, cfg.aiBanterEnabled, cfg.aiBanterLevel) +
             if (MessageDescriptionParser.mediaPreview(user) == MessageDescriptionParser.MediaPreview.STICKER) "\n本条是表情消息，方括号内只是表情名称，不是对方报告的事实。看不到图片，不把感冒了之类的表情名当成对方真的生病；根据当下语境接一个反应。" else ""
         val originalMessages = AiPromptBuilder.messages(prompt, shortHistory, user, brief, burst)
         val label = "${if (preview) "试聊" else if (isGroup == true) "群聊" else "私聊"} · $chat"

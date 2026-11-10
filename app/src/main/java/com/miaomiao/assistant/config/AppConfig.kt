@@ -152,6 +152,7 @@ class AppConfig(context: Context) {
         /** 普通 AI 的独立人格名称／ID；关闭继承时使用，兼容人格卡。 */
         const val KEY_AI_PERSONA_PRESET = "ai_persona_preset"
         const val KEY_AI_BANTER = "ai_banter_enabled"
+        const val KEY_AI_BANTER_LEVEL = "ai_banter_level"
         // 主动总开关和动作默认关闭；当前仅模拟评估，执行器等待真机节点。
         const val KEY_PROACTIVE_ENABLED = "proactive_enabled"
         const val KEY_PROACTIVE_POST_ENABLED = "proactive_post_enabled"
@@ -796,9 +797,18 @@ class AppConfig(context: Context) {
     var aiPersonaInheritMain: Boolean
         get() = sp.getBoolean(KEY_AI_PERSONA_INHERIT_MAIN, true)
         set(v) = sp.edit().putBoolean(KEY_AI_PERSONA_INHERIT_MAIN, v).apply()
+    /** 0 轻微，1 中等（推荐，怼天怼地），2 大量。默认中等，不再用“开了跟没开一样”的布尔值。 */
+    var aiBanterLevel: Int
+        get() = sp.getInt(KEY_AI_BANTER_LEVEL,
+            if (sp.getBoolean(KEY_AI_BANTER, true)) 1 else 0).coerceIn(0, 2)
+        set(v) {
+            val level = v.coerceIn(0, 2)
+            sp.edit().putInt(KEY_AI_BANTER_LEVEL, level).putBoolean(KEY_AI_BANTER, level > 0).apply()
+        }
+
     var aiBanterEnabled: Boolean
-        get() = sp.getBoolean(KEY_AI_BANTER, true)
-        set(v) = sp.edit().putBoolean(KEY_AI_BANTER, v).apply()
+        get() = aiBanterLevel > 0
+        set(v) { aiBanterLevel = if (v) 1 else 0 }
 
     // ---------- AI 主动行为 ----------
     var aiMultiBubble: Boolean
@@ -1168,6 +1178,7 @@ class AppConfig(context: Context) {
         put(KEY_AI_PERSONA_INHERIT_MAIN, aiPersonaInheritMain)
         put(KEY_AI_PERSONA_PRESET, aiPersonaPreset)
         put(KEY_AI_BANTER, aiBanterEnabled)
+        put(KEY_AI_BANTER_LEVEL, aiBanterLevel)
         put(KEY_PROACTIVE_ENABLED, proactiveEnabled)
         put(KEY_PROACTIVE_POST_ENABLED, proactivePostEnabled)
         put(KEY_PROACTIVE_FORWARD_ENABLED, proactiveForwardEnabled)
@@ -1329,7 +1340,8 @@ class AppConfig(context: Context) {
         aiPromptExtra = o.optString(KEY_AI_PROMPT_EXTRA, aiPromptExtra)
         aiPersonaInheritMain = o.optBoolean(KEY_AI_PERSONA_INHERIT_MAIN, aiPersonaInheritMain)
         aiPersonaPreset = o.optString(KEY_AI_PERSONA_PRESET, aiPersonaPreset)
-        aiBanterEnabled = o.optBoolean(KEY_AI_BANTER, aiBanterEnabled)
+        aiBanterLevel = if (o.has(KEY_AI_BANTER_LEVEL)) o.optInt(KEY_AI_BANTER_LEVEL, aiBanterLevel)
+        else if (o.optBoolean(KEY_AI_BANTER, aiBanterEnabled)) 1 else 0
         proactiveEnabled = o.optBoolean(KEY_PROACTIVE_ENABLED, proactiveEnabled)
         proactivePostEnabled = o.optBoolean(KEY_PROACTIVE_POST_ENABLED, proactivePostEnabled)
         proactiveForwardEnabled = o.optBoolean(KEY_PROACTIVE_FORWARD_ENABLED, proactiveForwardEnabled)

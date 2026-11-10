@@ -26,11 +26,11 @@ class SharedPersonaTest {
     }
     @Test fun eachOrdinaryPersonaGetsOptionalMildBanterButSeriousModeDoesNot() {
         for (profile in PersonaCatalog.all.filter { it.group in setOf(AiPersonaGroup.NATURAL, AiPersonaGroup.ROLE) && !it.ai.theatrical }) {
-            assertTrue(AiPromptBuilder.system(profile.ai, "", false).contains("日常人格也要有一点锋芒"))
-            assertFalse(AiPromptBuilder.system(profile.ai, "", false, false).contains("日常人格也要有一点锋芒"))
+            assertTrue(AiPromptBuilder.system(profile.ai, "", false).contains("吐槽档位=中等"))
+            assertFalse(AiPromptBuilder.system(profile.ai, "", false, false).contains("吐槽档位=中等"))
             val serious = AiPersonaCatalog.forIncoming(profile.ai, "我现在很难受，认真回答")
             assertTrue(serious.serious)
-            assertFalse(AiPromptBuilder.system(serious, "", false).contains("日常人格也要有一点锋芒"))
+            assertFalse(AiPromptBuilder.system(serious, "", false).contains("吐槽档位=中等"))
         }
     }
     @Test fun targetedPersonaMechanismsDoNotCollapseIntoSameVoice() {
