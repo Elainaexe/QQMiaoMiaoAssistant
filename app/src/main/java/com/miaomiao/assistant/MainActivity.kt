@@ -765,8 +765,8 @@ class MainActivity : Activity() {
         p.addView(sectionTitle("触发方式喵"))
         modeGroup = RadioGroup(this)
         listOf(
-            "自动改写（推荐）" to AppConfig.MODE_PUNCTUATION,
-            "发送时改写（照常打字，发送即改）" to AppConfig.MODE_SEND
+            "自动改写" to AppConfig.MODE_PUNCTUATION,
+            "发送时改写" to AppConfig.MODE_SEND
         ).forEach { (label, value) ->
             modeGroup.addView(RadioButton(this).apply { text = label; tag = value; id = View.generateViewId() })
         }
@@ -778,8 +778,8 @@ class MainActivity : Activity() {
             }
         }
         p.addView(hint(
-            "· 自动改写（推荐）：打完字停顿一下，输入框会自动变成当前人设的风格，直接点发送即可（最稳）\n" +
-                "· 发送时改写：照常打字、输入框保持原样，点发送的那一刻才自动替换并发出（需悬浮窗权限）"
+            "· 自动改写：打完字停一下，输入框自动变成当前人设，直接点发送喵。\n" +
+                "· 发送时改写：照常打字，点发送那一下才替换，需要悬浮窗喵。"
         ))
         p.addView(checkBox("夜间模式（这段时间内不改写、不回复）").also { cbNight = it })
         val nightRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }

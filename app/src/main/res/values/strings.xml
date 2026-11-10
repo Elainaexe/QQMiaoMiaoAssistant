@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">QQ喵喵助手</string>
-    <string name="accessibility_service_label">QQ喵喵助手（改写、文字自动回复）</string>
-    <string name="notification_listener_label">QQ喵喵助手（QQ 消息通知）</string>
+    <string name="accessibility_service_label">QQ喵喵助手</string>
+    <string name="notification_listener_label">QQ喵喵助手通知</string>
     <string name="shortcut_about_short">老大不要卸载我喵</string>
     <string name="shortcut_about_long">老大不要卸载我喵（先看看再决定）</string>
     <string name="shortcut_toggle_short">一键启动</string>

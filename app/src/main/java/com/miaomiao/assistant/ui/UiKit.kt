@@ -156,8 +156,8 @@ fun checkedValue(group: RadioGroup): String? {
 
 /** 把配置值映射成 RadioButton 的显示文字 */
 fun labelOf(value: String): String = when (value) {
-    AppConfig.MODE_PUNCTUATION -> "自动改写（推荐）"
-    AppConfig.MODE_SEND -> "发送时改写（照常打字，发送即改）"
+    AppConfig.MODE_PUNCTUATION -> "自动改写"
+    AppConfig.MODE_SEND -> "发送时改写"
     AppConfig.SCOPE_ALL -> "私聊和群聊都回复"
     AppConfig.SCOPE_PRIVATE -> "只回复私聊"
     AppConfig.SCOPE_GROUP -> "只回复群聊"
@@ -166,7 +166,9 @@ fun labelOf(value: String): String = when (value) {
 
 /** labelOf 的逆映射：显示文字 → 配置值 */
 fun valueOf(label: String): String = when (label) {
+    "自动改写" -> AppConfig.MODE_PUNCTUATION
     "自动改写（推荐）" -> AppConfig.MODE_PUNCTUATION
+    "发送时改写" -> AppConfig.MODE_SEND
     "发送时改写（照常打字，发送即改）" -> AppConfig.MODE_SEND
     "全部消息（推荐）" -> AppConfig.SCOPE_ALL
     "仅私聊（实验）" -> AppConfig.SCOPE_PRIVATE
