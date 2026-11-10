@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 主题图标（Android 13+ 取色图标）用：保留原来的猫猫轮廓，避免用照片当单色图标变成一块色块 -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 两只耳朵（外耳） -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M40,52 L45,26 L60,50 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M68,52 L63,26 L48,50 Z" />
+    <!-- 脸 -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M54,62 m-19,0 a19,19 0 1,1 38,0 a19,19 0 1,1 -38,0" />
+    <!-- 胡须 -->
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.6"
+        android:pathData="M29,60 L41,59 M29,65 L41,63" />
+    <path
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="1.6"
+        android:pathData="M79,60 L67,59 M79,65 L67,63" />
+</vector>

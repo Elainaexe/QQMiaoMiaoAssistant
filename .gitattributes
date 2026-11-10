@@ -1,0 +1,26 @@
+# 换行符策略
+#
+# 为什么需要这个文件：仓库里现在提交了 Gradle wrapper，而 CI（ubuntu-latest）执行的是 `./gradlew`。
+# 如果 gradlew 被检出成 CRLF，它第一行 shebang 会变成 "#!/bin/sh\r"，
+# Linux 上直接报 `bad interpreter: No such file or directory` —— 一个很难联想到换行符的失败。
+# 这里显式把 shell 脚本钉成 LF、批处理钉成 CRLF，避免依赖各人机器上的 core.autocrlf 设置。
+
+* text=auto
+
+# shell 脚本必须 LF（Linux/CI 直接执行）
+gradlew text eol=lf
+*.sh    text eol=lf
+
+# Windows 批处理必须 CRLF
+*.bat   text eol=crlf
+
+# 二进制文件：禁止任何换行符转换
+*.jar      binary
+*.apk      binary
+*.aab      binary
+*.keystore binary
+*.jks      binary
+*.png      binary
+*.jpg      binary
+*.ttf      binary
+*.webp     binary

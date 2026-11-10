@@ -1,0 +1,150 @@
+package com.miaomiao.assistant.core
+
+/** Reads one captured QQ page, including the visibility override for our black overlay. */
+object ChatPageReader {
+    data class Bounds(val left: Int, val top: Int, val right: Int, val bottom: Int) {
+        fun isOnScreen(width: Int, height: Int): Boolean =
+            left >= 0 && top >= 0 && right > left && bottom > top && right <= width && bottom <= height
+    }
+
+    data class Node(
+        val bounds: Bounds,
+        val text: String = "",
+        val description: String = "",
+        val visible: Boolean = true,
+        val editable: Boolean = false,
+        val leaf: Boolean = true,
+        val resourceId: String = "",
+        val className: String = "",
+        val clickable: Boolean = false,
+        val parentIndex: Int = -1
+    )
+
+    data class Environment(
+        val ownOverlayAttached: Boolean = false,
+        val qqForeground: Boolean = false,
+        val qqRoot: Boolean = false
+    )
+
+    data class Result(
+        val title: String,
+        val latestText: String,
+        val allTexts: List<String>,
+        val bubbles: List<UnreadMessageSelector.Bubble>,
+        val typeNodes: List<ChatTypeClassifier.Node>,
+        val inputBarTop: Int,
+        val usedOverlayBounds: Boolean,
+        val visibleContentNodes: Int,
+        val contentNodes: Int
+    )
+
+    private val uiLabels = setOf(
+        "消息", "联系人", "动态", "设置", "搜索", "更多", "取消", "关闭",
+        "清除", "置顶", "在线", "退出", "添加", "发送", "拍照", "视频", "语音"
+    )
+    private val headerNoise = setOf(
+        "返回", "在线", "离线", "群聊", "私聊", "更多", "设置", "聊天信息", "好友", "搜索",
+        "听筒模式", "扬声器模式", "语音通话", "视频通话"
+    )
+    private val pureNumber = Regex("^\\d{1,6}$")
+    private val backDescription = Regex("^返回(?:消息|会话)?(?:未读\\s*\\d+)?$")
+    private val headerControlIds = setOf("ivTitleBtnLeft", "ivTitleBtnRight")
+
+    /** QQ can report the whole application window one screen-width to the left
+     * for a short period after returning from a settings Activity while our
+     * overlay is attached. Restore that uniform translation before applying
+     * on-screen bounds checks. */
+    fun normalizeForWindow(nodes: List<Node>, width: Int): List<Node> {
+        if (width <= 0) return nodes
+        val occupied = nodes.filter { it.text.isNotBlank() || it.description.isNotBlank() }
+        if (occupied.isEmpty()) return nodes
+        val minLeft = occupied.minOf { it.bounds.left }
+        val maxRight = occupied.maxOf { it.bounds.right }
+        val shift = when {
+            maxRight <= 0 && minLeft < 0 -> width
+            minLeft >= width && maxRight > width -> -width
+            else -> 0
+        }
+        if (shift == 0) return nodes
+        return nodes.map { n ->
+            n.copy(bounds = n.bounds.copy(
+                left = n.bounds.left + shift,
+                right = n.bounds.right + shift
+            ))
+        }
+    }
+
+    fun read(nodes: List<Node>, width: Int, height: Int, environment: Environment = Environment()): Result? {
+        if (QqProfilePolicy.detect(nodes, width, height, hasChatInput = true, hasBottomNavigation = true,
+                allowOverlayBounds = environment.ownOverlayAttached && environment.qqForeground && environment.qqRoot) != null) return null
+        if (QqAnnouncementPolicy.detect(nodes, width, height,
+                environment.ownOverlayAttached && environment.qqForeground && environment.qqRoot) != null) return null
+        val inputs = nodes.filter {
+            it.editable && it.bounds.isOnScreen(width, height) && it.bounds.top >= height / 5
+        }
+        val inputTop = inputs.minOfOrNull { it.bounds.top } ?: return null
+        val content = nodes.filter {
+            !it.editable && it.bounds.isOnScreen(width, height) &&
+                (it.text.isNotBlank() || it.description.isNotBlank()) &&
+                (it.bounds.bottom <= height / 10 ||
+                    (it.bounds.top >= height / 5 && it.bounds.bottom <= inputTop))
+        }
+        val visibleContent = content.count { it.visible }
+        // A single hidden label on an otherwise visible page is never rescued.
+        val overlayBounds = environment.ownOverlayAttached && environment.qqForeground && environment.qqRoot &&
+            content.isNotEmpty() && visibleContent == 0 && inputs.none { it.visible }
+        val typeNodes = nodes.filterNot { it.editable }.filter {
+            it.text.isNotBlank() || it.description.isNotBlank()
+        }.map {
+            ChatTypeClassifier.Node(it.text, it.description, it.bounds.top, it.bounds.bottom,
+                it.bounds.isOnScreen(width, height) && (it.visible || overlayBounds))
+        }
+        var title = ""
+        var titleScore = Int.MIN_VALUE
+        var latest = ""
+        var latestTop = Int.MIN_VALUE
+        val allTexts = mutableListOf<String>()
+        val bubbles = mutableListOf<UnreadMessageSelector.Bubble>()
+        val readable = content.filter { it.visible || overlayBounds }
+        for (node in readable.filter { it.bounds.bottom <= height / 10 }) {
+            if (node.resourceId.substringAfterLast('/') in headerControlIds) continue
+            val text = node.text.trim()
+            val rawTitle = if (text.isNotEmpty()) text else MessageDescriptionParser.titleText(node.description)
+            if (text.isEmpty() && rawTitle.matches(backDescription)) continue
+            val name = ChatTypeClassifier.headerChatName(rawTitle)
+            if (name.isEmpty() || name.matches(pureNumber) || RowAnalyzer.parseMemberCount(name) >= 0 ||
+                name in headerNoise || MessageDescriptionParser.isChatUiText(name) ||
+                !MessageDescriptionParser.isReliableChatTitle(name)) continue
+            val score = (if (node.resourceId.contains("title", true)) 100 else 0) +
+                (if (name.length in 2..24) 10 else 0) - node.bounds.top / 100
+            if (score > titleScore) {
+                titleScore = score
+                title = name
+            }
+        }
+        val bodyNodes = readable.filter { it.bounds.top >= height / 5 && it.bounds.bottom <= inputTop }
+        fun bodyText(node: Node) = node.text.trim().ifEmpty { MessageDescriptionParser.messageText(node.description) }
+        val receipts = bodyNodes.filter { MessageDescriptionParser.isAutomaticReceipt(bodyText(it)) }
+        for (node in bodyNodes) {
+            val text = bodyText(node)
+            val receiptText = MessageDescriptionParser.isAutomaticReceipt(text)
+            // 卡片内部可能另有 icon/查看详情节点，不能让这些子节点成为最新来信。
+            if (!receiptText && receipts.any { receipt ->
+                    node.bounds.left >= receipt.bounds.left && node.bounds.right <= receipt.bounds.right &&
+                    node.bounds.top >= receipt.bounds.top && node.bounds.bottom <= receipt.bounds.bottom }) continue
+            if (text.isEmpty() || text in uiLabels || MessageDescriptionParser.isChatUiText(text)) continue
+            // 最新位置仍保留回执证据，选择器会拒绝它。直接删除会错误地回退并重答更早的气泡。
+            if (node.bounds.top > latestTop) {
+                latestTop = node.bounds.top
+                latest = text
+            }
+            if (receiptText) continue
+            if (text !in allTexts) allTexts.add(text)
+            if (node.leaf) bubbles.add(UnreadMessageSelector.Bubble(
+                text, node.bounds.top, node.bounds.left, node.bounds.right
+            ))
+        }
+        return Result(title, latest, allTexts, bubbles, typeNodes, inputTop,
+            overlayBounds, visibleContent, content.size)
+    }
+}

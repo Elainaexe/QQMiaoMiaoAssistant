@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="miaomiao_primary">#FFFFC9A3</color>
+    <color name="miaomiao_primary_dark">#FFFFA27A</color>
+    <color name="miaomiao_bg">#FFFFFBF7</color>
+    <color name="miaomiao_text">#FF4A3B32</color>
+    <color name="miaomiao_muted">#FF9B8B80</color>
+    <color name="white">#FFFFFFFF</color>
+    <color name="black">#FF000000</color>
+    <color name="ic_launcher_background">#FFEFF0F2</color>
+</resources>

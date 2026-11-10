@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  无障碍服务在系统范围接收窗口和用户交互事件，用于在用户操作手机时暂停托管。
+  QQ 消息与输入框的自动化仍由服务代码按 QQ 包名过滤处理。
+  窗口内容变化用于自动回复检测新消息；点击、长按、滚动、触摸和文本变化用于接管检测。
+  标志 = 默认 | 上报视图ID（能找到 id/input、id/send_btn）| 可检索交互窗口 | 包含不重要视图
+  canPerformGestures = 允许 dispatchGesture 注入**真实触摸**：
+    QQ 的会话行是全宽可点 ViewGroup，但 ACTION_CLICK 返回 true 却毫无反应（自定义触摸处理），
+    只有真实触摸才点得进去，所以这是"点不开会话"的最终兜底手段。
+-->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowsChanged|typeViewTextChanged|typeViewClicked|typeViewLongClicked|typeViewScrolled|typeWindowContentChanged|typeTouchInteractionStart|typeTouchInteractionEnd"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagDefault|flagReportViewIds|flagRetrieveInteractiveWindows|flagIncludeNotImportantViews"
+    android:canRetrieveWindowContent="true"
+    android:canPerformGestures="true"
+    android:canTakeScreenshot="true"
+    android:notificationTimeout="50" />

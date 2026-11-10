@@ -1,0 +1,51 @@
+# Gradle
+.gradle/
+build/
+app/build/
+
+# —— 本地构建缓存：绝不能提交 ——
+# 为了不污染 C:\Users\<用户>\.gradle，命令行构建常把 GRADLE_USER_HOME 指到工作区里的目录。
+# 这些目录动辄上万个文件（实测 .gradle-home 有 9413 个），一旦误提交会把仓库彻底搞脏，
+# 而且里面是机器相关的二进制缓存，对别人毫无用处。
+.gradle-home/
+.ghVerify/
+.gradle-*/
+.tmp-gradle/
+
+# Android SDK 本机状态（AVD 配置、adb 密钥等，属于本机私有数据，可能含私钥）
+.android/
+
+# Android Studio / IDE
+.idea/
+*.iml
+captures/
+.externalNativeBuild/
+.cxx/
+
+# 本地配置（含 SDK 路径，不能提交）
+local.properties
+analytics.settings
+
+# 产物
+# 注意：不能只写裸的 *.apk —— 内置的 Shizuku 安装包
+# app/src/main/assets/shizuku-manager.apk 是随包分发的资源，必须纳入版本控制，
+# 否则 clone / CI 出来的包「一键安装 Shizuku（内置）」会直接失败（assets.open 抛异常）。
+*.apk
+*.aab
+!app/src/main/assets/shizuku-manager.apk
+dist/
+
+# 签名密钥（绝不可提交）
+*.keystore
+*.jks
+keystore.properties
+
+# 日志 / 系统
+*.log
+.DS_Store
+Thumbs.db
+
+# Local provenance and verification output; excluded from the source delivery
+SOURCE_SNAPSHOT.json
+.android-home/
+verification/

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Miaomiao" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/miaomiao_primary</item>
+        <item name="colorPrimaryVariant">@color/miaomiao_primary_dark</item>
+        <item name="colorOnPrimary">@color/miaomiao_text</item>
+        <item name="colorSecondary">@color/miaomiao_primary_dark</item>
+        <item name="colorSecondaryVariant">@color/miaomiao_primary_dark</item>
+        <item name="colorOnSecondary">@color/white</item>
+        <item name="android:windowBackground">@color/miaomiao_bg</item>
+        <item name="android:statusBarColor">@color/miaomiao_primary</item>
+    </style>
+</resources>

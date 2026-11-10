@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="sharedpref" path="miaomiao_config.xml" />
+        <exclude domain="file" path="miaomiao.log" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="sharedpref" path="miaomiao_config.xml" />
+        <exclude domain="file" path="miaomiao.log" />
+    </device-transfer>
+</data-extraction-rules>

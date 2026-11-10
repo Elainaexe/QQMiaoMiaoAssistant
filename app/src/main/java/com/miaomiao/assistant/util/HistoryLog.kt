@@ -1,0 +1,131 @@
+package com.miaomiao.assistant.util
+
+import android.content.Context
+import com.miaomiao.assistant.config.AppConfig
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import kotlin.collections.ArrayDeque
+
+/**
+ * 处理历史日志：进程内环形缓冲（最多 MAX 条），同时落盘到应用私有目录的小文件，
+ * 方便排查"为什么没回 / 为什么误回"。
+ *
+ * - 内存部分供设置页的"处理历史"弹窗读取；
+ * - 文件部分在重启后会自动加载最近 MAX 条回内存，并可用 adb 拉到本地查看。
+ */
+object HistoryLog {
+
+    private const val MAX = HistoryLogPolicy.MEMORY_ENTRIES
+    private const val LOG_FILE = "miaomiao.log"
+    private const val MAX_FILE_BYTES = HistoryLogPolicy.FILE_HIGH_BYTES
+
+    private val entries = ArrayDeque<String>()
+    private val fmt = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
+
+    private var ctx: Context? = null
+
+    /** 诊断日志开关：由 AppConfig.debugLogs 同步；关闭时 debug() 直接丢弃，保持历史干净 */
+    @Volatile
+    private var debugEnabled = false
+
+    fun setDebugEnabled(v: Boolean) {
+        debugEnabled = v
+    }
+
+    @Synchronized
+    fun init(context: Context) {
+        if (ctx != null) return
+        val app = context.applicationContext
+        ctx = app
+        debugEnabled = runCatching { AppConfig(app).debugLogs }.getOrDefault(false)
+        loadIntoMemory()
+    }
+
+    @Synchronized
+    fun add(msg: String) {
+        val line = "[${fmt.format(Date())}] ${HistoryLogPolicy.line(msg)}"
+        entries.addLast(line)
+        while (entries.size > MAX) entries.removeFirst()
+        appendToFile(line)
+    }
+
+    /**
+     * 诊断日志（吸附球定位、跳过原因、通知三态自检等）：
+     * 只在设置页打开「调试日志」时记录，避免正常使用期间刷屏、也省掉落盘开销。
+     */
+    fun debug(msg: String) {
+        if (debugEnabled) add(msg)
+    }
+
+    @Synchronized
+    fun list(): List<String> = entries.toList()
+
+    @Synchronized
+    fun clear() {
+        entries.clear()
+        ctx?.let { logFile(it).delete() }
+    }
+
+    /** 日志文件绝对路径（排查用，可 adb pull） */
+    fun filePath(): String? = ctx?.let { logFile(it).absolutePath }
+
+    /** 读取日志文件的全部行（跨重启排查用） */
+    @Synchronized fun persisted(): List<String> {
+        val c = ctx ?: return emptyList()
+        val f = logFile(c)
+        if (!f.exists()) return emptyList()
+        return runCatching { f.useLines(Charsets.UTF_8) { HistoryLogPolicy.tail(it, maxBytes = MAX_FILE_BYTES) } }.getOrDefault(emptyList())
+    }
+
+    /** 导出完整落盘日志到可分享的应用私有文件，并返回文件对象。 */
+    @Synchronized
+    fun exportText(context: Context): File {
+        val dir = File(context.applicationContext.filesDir, "exports").apply { mkdirs() }
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
+        val out = File(dir, "miaomiao_history_$stamp.txt")
+        val lines = persisted()
+        out.writeText(
+            buildString {
+                append("QQ 助手处理历史\n")
+                append("导出时间：").append(stamp).append("\n\n")
+                append("留存范围：最近至多 ${HistoryLogPolicy.DISK_ENTRIES} 条，文件按 8 MiB 上限滚动；界面保留最近 $MAX 条。\n\n")
+                if (lines.isEmpty()) append("（暂无记录）\n") else append(lines.joinToString("\n")).append('\n')
+            },
+            Charsets.UTF_8
+        )
+        return out
+    }
+
+    private fun logFile(c: Context): File = File(c.filesDir, LOG_FILE)
+
+    private fun loadIntoMemory() {
+        val c = ctx ?: return
+        val f = logFile(c)
+        if (!f.exists()) return
+        val lines = runCatching { f.useLines(Charsets.UTF_8) { HistoryLogPolicy.tail(it, MAX, MAX_FILE_BYTES) } }.getOrDefault(emptyList())
+        if (lines.isEmpty()) return
+        val recent = lines
+        recent.forEach { entries.addLast(it) }
+    }
+
+    private fun appendToFile(line: String) {
+        val c = ctx ?: return
+        val f = logFile(c)
+        runCatching {
+            f.appendText(line + "\n")
+            if (f.length() > MAX_FILE_BYTES) trimFile(f)
+        }
+    }
+
+    private fun trimFile(f: File) {
+        val keep = runCatching { f.useLines(Charsets.UTF_8) { HistoryLogPolicy.tail(it) } }.getOrNull() ?: return
+        // 用临时文件替换，避免写一半导致旧文件被截空；失败时保留原文件。
+        val temp = File(f.parentFile, "${f.name}.tmp")
+        runCatching {
+            temp.writeText(keep.joinToString("\n", postfix = if (keep.isEmpty()) "" else "\n"), Charsets.UTF_8)
+            check(temp.renameTo(f))
+        }.onFailure { temp.delete() }
+    }
+}

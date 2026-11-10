@@ -1,0 +1,171 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- 悬浮球快捷开关需要悬浮窗权限 -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- 常驻服务通知（Android 13+ 需要运行时授权） -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Shizuku：免 root 的 adb-shell 级能力（预留，未接入自动行为） -->
+    <uses-permission android:name="moe.shizuku.manager.permission.API_V23" />
+    <!-- 一键安装内置 Shizuku APK：Android 8+ 需要「安装未知应用」运行时授权 -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- 前台服务基础权限：Android 9+ 必须声明（普通权限，自动授予） -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <!-- 假息屏前台服务用 specialUse 类型，Android 14+ 必须声明（普通权限，自动授予） -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <!-- AI/LLM 云端回复等可选项的联网能力：权限在此声明，实际是否使用由「允许联网」开关决定（默认关） -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- 开机自愈：假息屏残留的压黑，在开机后补恢复亮度 -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- 息屏挂机：压黑期间持部分唤醒锁，防止 Doze 冻结定时任务 -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- 可选的后台保活权限，仅在用户手动选择时请求。 -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!--
+      包可见性声明（Android 11+ / targetSdk 30+ 必须写）。
+
+      为什么必须写：从 Android 11 起，应用默认"看不见"其它已安装的包，
+      PackageManager.getLaunchIntentForPackage() 对未声明可见性的包**一律返回 null**。
+      本应用 targetSdk = 34，之前没有这段声明，于是即使手机上装了 QQ，
+      息屏挂机也会报「找不到已安装的 QQ 启动入口」而完全无法工作。
+      这里必须与 QQAccessibilityService.QQ_PACKAGES 保持一致。
+    -->
+    <queries>
+        <package android:name="com.tencent.mobileqq" />
+        <package android:name="com.tencent.mobileqqi" />
+        <package android:name="com.tencent.tim" />
+        <package android:name="com.tencent.qqlite" />
+        <!--
+          Shizuku 应用本体。同样受包可见性限制，不声明的话
+          SettingsShizuku 里的 getLaunchIntentForPackage 会返回 null，
+          于是"打开 Shizuku 去配对"会退化成"以为没装 → 走重新安装流程"。
+          注意：应用包名是 moe.shizuku.privileged.api；
+          moe.shizuku.manager 只是它内部的类名前缀（如 moe.shizuku.manager.MainActivity），不是包名。
+        -->
+        <package android:name="moe.shizuku.privileged.api" />
+        <package android:name="moe.shizuku.manager" />
+        <package android:name="com.miHoYo.Yuanshen" />
+        <package android:name="com.miHoYo.GenshinImpact" />
+        <package android:name="com.miHoYo.hkrpg" />
+        <package android:name="com.HoYoverse.hkrpgoversea" />
+        <package android:name="com.miHoYo.Nap" />
+        <package android:name="com.HoYoverse.Nap" />
+        <package android:name="com.kurogame.wutheringwaves" />
+        <package android:name="com.kurogame.wutheringwaves.global" />
+        <package android:name="com.hottagames.nte" />
+        <package android:name="com.hotta.nte" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.HOME" />
+        </intent>
+        <!-- 允许读取前台游戏的应用名与系统游戏分类，用于新游戏的启动提醒兜底。 -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <application
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Miaomiao">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <meta-data
+                android:name="android.app.shortcuts"
+                android:resource="@xml/shortcuts" />
+        </activity>
+
+        <!-- Shizuku 独立教程页（分机型详细步骤） -->
+        <activity android:name=".PersonaLibraryActivity" android:exported="false" />
+        <activity android:name=".RewriteProfileActivity" android:exported="false" />
+        <activity android:name=".StickerLibraryActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+            </intent-filter>
+        </activity>
+        <activity
+            android:name=".ShizukuGuideActivity"
+            android:exported="false" />
+
+        <!-- 核心：无障碍服务（QQ 消息改写 / 自动回复都靠它） -->
+        <service
+            android:name=".service.QQAccessibilityService"
+            android:exported="true"
+            android:label="@string/accessibility_service_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <!-- 后台自动回复：监听 QQ 通知栏消息（需用户在系统里开启「通知使用权」） -->
+        <service
+            android:name=".service.QQNotificationListener"
+            android:exported="false"
+            android:label="@string/notification_listener_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- 假息屏服务（E）：前台服务 + 黑罩 + Shizuku 压亮度 0；需悬浮窗权限 -->
+        <service
+            android:name=".service.FakeScreenOffService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="假息屏（模拟息屏）亮度控制遮罩" />
+        </service>
+
+        <!-- 开机自愈：开机后若发现假息屏残留压黑，补恢复亮度 -->
+        <receiver
+            android:name=".service.BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- 把内置 Shizuku APK 暴露给系统安装器 -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- Shizuku binder 接收 Provider：必须手动声明（库自带 manifest 只给了 meta-data）。
+             缺少它，Shizuku 服务无法把 binder 推给本 App，导致授权/测试按钮静默失效 -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+    </application>
+
+</manifest>
