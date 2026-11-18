@@ -48,7 +48,7 @@ object AiRegisterPolicy {
 
     fun plan(persona: PersonaProvider.AiPersona, incoming: String, history: List<ChatMemoryMessage>,
              isGroup: Boolean?, mode: String = "short", now: Long = System.currentTimeMillis(),
-             groupRhythm: AiGroupRhythm.Snapshot? = null): Plan {
+             groupRhythm: AiGroupRhythm.Snapshot? = null, banterLevel: Int = BanterPolicy.LIGHT): Plan {
         if (persona.theatrical && !persona.serious && !AiChatStylePolicy.needsDetail(incoming, history)) {
             val limit = if (isGroup == true) minOf(25, groupRhythm?.let { ceil(it.p90Chars * 1.5).toInt().coerceAtLeast(12) } ?: 25) else 40
             return Plan("整活也要紧凑：普通闲聊参考 $limit 字以内，保留角色机制，抓一个反差就收住，不给自己的梗写注释。", limit, limit)
@@ -66,9 +66,15 @@ object AiRegisterPolicy {
         val reference = (peer?.medianChars ?: groupRhythm?.takeIf { isGroup == true }?.medianChars)
             ?.let { ceil(it * 1.5).toInt().coerceIn(8, 28) } ?: base
         val target = minOf(base, maxOf(reference, currentChars.coerceAtMost(28)))
+        // 大量档要装得下“否认→拆漏洞→冷收尾”，否则模型只能写半句防守。
+        val budget = when {
+            banterLevel >= BanterPolicy.HEAVY -> minOf(target + 12, 35)
+            banterLevel == BanterPolicy.NORMAL -> minOf(target + 5, 30)
+            else -> target
+        }
         val brief = buildString {
             append("表达节奏：围绕当前最值得回应的一个点说完就停，不固定拼接应答、建议、总结和反问。短句、半句都可以，不用为完整而多补一句。")
-            append("这轮普通闲聊参考不超过 $target 字，是表达目标而非截断线；问题有必要内容就说全。")
+            append("这轮普通闲聊参考不超过 $budget 字，是表达目标而非截断线；问题有必要内容就说全。")
             append("不要习惯性用逗号拼接两三个意思；一句通常至多一个逗号，也可以自然断开或省略停顿，不机械删标点。")
             peer?.let {
                 append("当前私聊近期来信 ${it.samples} 条：字数中位 ${it.medianChars}，P90 ${it.p90Chars}；仅参考表达节奏，不模仿身份、情绪或事实。")
@@ -77,18 +83,20 @@ object AiRegisterPolicy {
                 if (it.emojiRate == 0.0) append("这轮以文字为主，不额外装饰 emoji；角色语气词仍可自然使用。")
             }
         }
-        return Plan(brief, target, maxOf(24, target * 2), peer)
+        return Plan(brief, budget, maxOf(24, budget * 2), peer)
     }
 
     /** 标点只是疑似堆话的线索，交给重写；不删逗号、不截掉后半句，也不硬判整条不可用。 */
-    fun issues(answer: String, plan: Plan): List<AiChatStylePolicy.Issue> {
+    fun issues(answer: String, plan: Plan, banterLevel: Int = BanterPolicy.LIGHT): List<AiChatStylePolicy.Issue> {
         val above = plan.reviewAboveChars ?: return emptyList()
         val size = chars(answer)
+        val commaLimit = if (banterLevel >= BanterPolicy.HEAVY) 3 else 2
+        val terminalLimit = if (banterLevel >= BanterPolicy.HEAVY) 4 else 3
         return buildList {
             if (size > above) add(AiChatStylePolicy.Issue("chat_overexplained",
                 "这轮是短闲聊，删掉重复铺垫和总结，参考 ${plan.targetChars} 字留住真正回应的内容；不要机械截断，也不能只剩嗯或那就好。", weight = 3))
-            if (size >= 18 && (commas(answer) >= 2 || answer.count { it in "。；;！!？?" } >= 3))
-                add(AiChatStylePolicy.Issue("clause_piling", "检查是否把确认、建议、预测和总结串在一起。保留一个有内容的反应，必要的条件、转折和数字完整保留，不靠删除标点掩盖堆话。", weight = 3))
+            if (size >= 18 && (commas(answer) >= commaLimit || answer.count { it in "。；;！!？?" } >= terminalLimit))
+                add(AiChatStylePolicy.Issue("clause_piling", "检查是否把确认、建议、预测和总结串在一起。保留一个有内容的反应，必要的条件、转折和数字完整保留，不靠删除标点掩盖堆话。", weight = if (banterLevel >= BanterPolicy.HEAVY) 1 else 3))
         }
     }
 }

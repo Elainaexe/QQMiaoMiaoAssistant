@@ -14,7 +14,7 @@ import java.util.Date
 
 /**
  * AI 优先 / 规则未命中时调用 OpenAI 兼容的 /chat/completions。
- * AI 正文不再通过消息改写引擎加工；人格可默认继承首页选择的人设，也可切换到独立内置 AI 人格。
+ * AI 正文不再通过消息改写引擎加工；默认使用独立的蓝色大肥鱼人格，也可主动开启继承改写人格。
  */
 object AiReply {
     private data class SessionTurn(val incoming: String, val reply: String, val at: Long)
@@ -125,7 +125,7 @@ object AiReply {
         val persona = AiPersonaCatalog.forIncoming(selectedPersona, incoming, AiChatStylePolicy.banterPaused(incoming, activeHistory))
         val length = AiConversationPolicy.lengthPlan(cfg.aiReplyLength, persona = persona, incoming = incoming, history = context.messages)
         val groupRhythm = if (!preview && isGroup == true && !persona.customized && !persona.serious) groupRhythms.get(chat, now) else null
-        val register = AiRegisterPolicy.plan(persona, incoming, activeHistory, isGroup, length.mode, now, groupRhythm)
+        val register = AiRegisterPolicy.plan(persona, incoming, activeHistory, isGroup, length.mode, now, groupRhythm, cfg.aiBanterLevel)
         val shortHistory = context.messages.map { it.role to it.text }
         val facts = if (context.currentOnly) emptyList() else memoryContext.facts
         val origin = if (preview) "试聊窗口上下文（不读取真实聊天）" else if (memoryContext.enabled) "本地聊天记忆" else "临时上下文（不跨重启）"
@@ -179,12 +179,12 @@ object AiReply {
             return null
         }
 
-        fun issues(value: String) = AiChatStylePolicy.issues(value, user, persona, context.messages, recentSelf, cfg.aiBanterEnabled) +
+        fun issues(value: String) = AiChatStylePolicy.issues(value, user, persona, context.messages, recentSelf, cfg.aiBanterEnabled, cfg.aiBanterLevel) +
             AiCapabilityPolicy.connectedActionIssues(value, user, cfg.proactiveEnabled && cfg.proactivePostEnabled, cfg.proactiveEnabled && cfg.proactiveForwardEnabled, cfg.proactiveAutoExecute) +
             AiCapabilityPolicy.connectedFavoriteIssues(value, user, favoriteAvailable) +
-            AiRegisterPolicy.issues(value, register)
+            AiRegisterPolicy.issues(value, register, cfg.aiBanterLevel)
         val problems = issues(answer)
-        val contentReview = AiChatStylePolicy.reviewInstruction(persona, user, context.messages, cfg.aiBanterEnabled)
+        val contentReview = AiChatStylePolicy.reviewInstruction(persona, user, context.messages, cfg.aiBanterEnabled, cfg.aiBanterLevel)
         if (problems.isNotEmpty() || contentReview != null) {
             val hint = problems.joinToString(" ") { it.instruction } + contentReview.orEmpty()
             HistoryLog.add("AI回复复核[$label]：${problems.joinToString { it.code }.ifEmpty { "内容与角色二次审稿" }}；${if (requests < 3) "审稿/重写一次" else "请求预算已用完"}")
@@ -201,10 +201,19 @@ object AiReply {
             HistoryLog.add("AI回复复核[$label]：${if (issues(chosen).isEmpty()) "本地检查无已知问题" else "保留较合适的候选，仍有口吻偏差"}")
         }
 
-        val repaired = if (cfg.aiBanterEnabled) AiBigfishBehavior.repair(persona, user, answer, recentSelf, context.messages) else null
+        val repaired = if (cfg.aiBanterEnabled) AiBigfishBehavior.repair(persona, user, answer, recentSelf, context.messages, cfg.aiBanterLevel) else null
         if (repaired != null) {
             answer = repaired
             HistoryLog.add("AI回复复核[$label]：复核后仍认领挑衅，使用短角色反弹兜底")
+        }
+        if (cfg.aiBanterEnabled) {
+            val acts = BanterPolicy.actionCodes(answer)
+            val verdict = when {
+                !BanterPolicy.provoked(user) -> "非挑衅"
+                BanterPolicy.adequate(answer, cfg.aiBanterLevel) -> "合格"
+                else -> "偏软"
+            }
+            HistoryLog.add("AI 吐槽[$label]：档位=${BanterPolicy.label(cfg.aiBanterLevel)}(${cfg.aiBanterLevel})；动作=${acts.size}${acts.joinToString("") { "+$it" }}；判定=$verdict")
         }
         val normalized = comparisonText(answer)
         if (normalized.isNotEmpty() && normalized in builtinReplyTexts) {
@@ -300,6 +309,7 @@ object AiReply {
         } finally {
             con.disconnect()
             val elapsedMs = (System.nanoTime() - started) / 1_000_000L
+            com.miaomiao.assistant.util.DecisionLog.event("ai", label, phase, "HTTP_$resultCode", elapsedMs, usage.total ?: 0)
             // 不写密钥、完整 URL/query、服务错误正文或推理原文。
             HistoryLog.add("AI请求[$label]：阶段=$phase；服务=$host；模型=${plan.model.replace(Regex("[\\r\\n]"), " ").take(80)}；思考控制=${plan.thinkingLabel}；返回推理字段=${if (reasoningPresent) "有" else "无"}；预算依据=${plan.evidenceLabel}；输出额度=${plan.parameters["max_tokens"] ?: "服务默认"}；采样=${if (plan.parameters.containsKey("temperature")) "启用" else "未传"}；${usage.summary()}；耗时=${elapsedMs}ms；HTTP=$resultCode；结束=${finishReason.take(24)}")
         }

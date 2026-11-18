@@ -28,6 +28,7 @@ import com.miaomiao.assistant.core.ReplyScopePolicy
 import com.miaomiao.assistant.core.TextProcessor
 import org.json.JSONObject
 import com.miaomiao.assistant.ui.dp
+import com.miaomiao.assistant.ui.infoText
 import com.miaomiao.assistant.ui.hint
 import com.miaomiao.assistant.ui.compactRepeatedLineBreaks
 import com.miaomiao.assistant.ui.normalizeMultilineLines
@@ -118,7 +119,7 @@ internal fun MainActivity.personaDetailsDialog(name: String) {
         if (p.emojiPool.isNotEmpty()) append("颜文字：${p.emojiPool.joinToString("  ")}\n")
         if (p.phrasePool.isNotEmpty()) append("小剧场文案：${p.phrasePool.joinToString(" / ")}\n")
     }
-    AlertDialog.Builder(this)
+    com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
         .setTitle("人设详情：$name")
         .setMessage(msg)
         .setPositiveButton("关闭", null)
@@ -127,7 +128,7 @@ internal fun MainActivity.personaDetailsDialog(name: String) {
 
 /** 首次启动的风险告知（需明确同意才能继续用） */
 internal fun MainActivity.riskConsentDialog() {
-    AlertDialog.Builder(this)
+    com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
         .setTitle("风险告知（请仔细阅读）")
         .setMessage(
             "本工具会做这些敏感操作：\n" +
@@ -177,7 +178,7 @@ internal fun MainActivity.tutorialDialog() {
         append("想请我喝杯奶茶，可以看看首页「赞赏与支持」。\n\n")
         append("首页「使用教程」页随时可以再看一遍。")
     }
-    AlertDialog.Builder(this)
+    com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
         .setTitle("新手指南")
         .setMessage(msg)
         .setPositiveButton("我明白了", null)
@@ -205,9 +206,9 @@ internal fun MainActivity.testDialog() {
         }
     })
     box.addView(preview)
-    AlertDialog.Builder(this)
+    com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
         .setTitle("测试改写")
-        .setView(box)
+        .setView(com.miaomiao.assistant.ui.SettingsPageStyle.dialogContent(box))
         .setPositiveButton("关闭", null)
         .show()
 }
@@ -239,9 +240,9 @@ internal fun MainActivity.historyDialog() {
     older.setOnClickListener { page++; render() }
     newer.setOnClickListener { page--; render() }
     render()
-    AlertDialog.Builder(this)
+    com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
         .setTitle("处理历史")
-        .setView(body)
+        .setView(com.miaomiao.assistant.ui.SettingsPageStyle.dialogContent(body))
         .setPositiveButton("清空") { _, _ -> HistoryLog.clear() }
         .setNeutralButton("导出为文本") { _, _ ->
             runCatching {
@@ -287,9 +288,9 @@ internal fun MainActivity.exportDialog() {
             Toast.makeText(ctx, "已复制", Toast.LENGTH_SHORT).show()
         }
     })
-    AlertDialog.Builder(this)
+    com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
         .setTitle("导出配置（可复制的文字）")
-        .setView(box)
+        .setView(com.miaomiao.assistant.ui.SettingsPageStyle.dialogContent(box))
         .setPositiveButton("关闭", null)
         .show()
 }
@@ -336,7 +337,7 @@ internal fun MainActivity.chatTypeListDialog() {
         orientation = LinearLayout.VERTICAL
         setPadding(ctx.dp(20), ctx.dp(8), ctx.dp(20), ctx.dp(8))
     }
-    box.addView(TextView(this).apply { text = "群聊（写名字的一部分即可）"; textSize = 13f })
+    box.addView(com.miaomiao.assistant.ui.UiAnnotations.label(TextView(this).apply { text = "群聊（写名字的一部分即可）"; textSize = 13f }))
     box.addView(groupEt)
     box.addView(TextView(this).apply { text = "私聊"; textSize = 13f })
     box.addView(privateEt)
@@ -361,9 +362,9 @@ internal fun MainActivity.chatTypeListDialog() {
         }
     })
     box.addView(HorizontalScrollView(this).apply { addView(memText) })
-    AlertDialog.Builder(this)
+    com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
         .setTitle("🏷 群聊 / 私聊名单")
-        .setView(ScrollView(this).apply { addView(box) })
+        .setView(com.miaomiao.assistant.ui.SettingsPageStyle.dialogContent(ScrollView(this).apply { addView(box) }))
         .setPositiveButton("关闭", null)
         .show()
 }
@@ -485,9 +486,9 @@ internal fun MainActivity.skipListDialog() {
         setPadding(ctx.dp(20), ctx.dp(8), ctx.dp(20), ctx.dp(8))
     }
     box.addView(head)
-    box.addView(TextView(this).apply { text = "— 逐条管理（当前模式会不会跳过）—"; textSize = 13f })
+    box.addView(com.miaomiao.assistant.ui.UiAnnotations.label(TextView(this).apply { text = "— 逐条管理（当前模式会不会跳过）—"; textSize = 13f }))
     box.addView(listBox)
-    box.addView(TextView(this).apply { text = "— 手动加白名单（永不跳过）—"; textSize = 13f })
+    box.addView(com.miaomiao.assistant.ui.UiAnnotations.label(TextView(this).apply { text = "— 手动加白名单（永不跳过）—"; textSize = 13f }))
     box.addView(addEt)
     box.addView(Button(this).apply {
         text = "加入白名单"
@@ -502,12 +503,12 @@ internal fun MainActivity.skipListDialog() {
         text = "打开群聊 / 私聊名单（可批量粘贴）"
         setOnClickListener { chatTypeListDialog() }
     })
-    box.addView(TextView(this).apply { text = "— 这次运行真正跳过的记录 —"; textSize = 13f })
+    box.addView(com.miaomiao.assistant.ui.UiAnnotations.label(TextView(this).apply { text = "— 这次运行真正跳过的记录 —"; textSize = 13f }))
     box.addView(HorizontalScrollView(this).apply { addView(recentTv) })
 
-    AlertDialog.Builder(this)
+    com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
         .setTitle("🚦 跳过名单 / 白名单")
-        .setView(ScrollView(this).apply { addView(box) })
+        .setView(com.miaomiao.assistant.ui.SettingsPageStyle.dialogContent(ScrollView(this).apply { addView(box) }))
         .setPositiveButton("关闭", null)
         .show()
 }
@@ -529,9 +530,9 @@ internal fun MainActivity.importDialog() {
             if (ok) loadFields()
         }
     })
-    AlertDialog.Builder(this)
+    com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
         .setTitle("导入配置")
-        .setView(box)
+        .setView(com.miaomiao.assistant.ui.SettingsPageStyle.dialogContent(box))
         .setPositiveButton("关闭", null)
         .show()
 }
@@ -550,7 +551,7 @@ internal fun MainActivity.replyRulesDialog() {
         container.removeAllViews()
         val rules = cfg.replyRules
         if (rules.isEmpty()) {
-            container.addView(hint("（暂无规则。点下方「新增规则」或「恢复内置默认」。）"))
+            container.addView(infoText("（暂无规则。点下方「新增规则」或「恢复内置默认」。）"))
         }
         rules.forEachIndexed { i, r ->
             val row = LinearLayout(this).apply {
@@ -590,12 +591,12 @@ internal fun MainActivity.replyRulesDialog() {
 
     refresh = { rebuild() }
     rebuild()
-    AlertDialog.Builder(this)
+    com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
         .setTitle("回复规则（共 ${cfg.replyRules.size} 条）")
-        .setView(scroll)
+        .setView(com.miaomiao.assistant.ui.SettingsPageStyle.dialogContent(scroll))
         .setPositiveButton("新增规则") { _, _ -> editReplyRuleDialog(-1, { refresh() }) }
         .setNeutralButton("恢复内置默认") { _, _ ->
-            AlertDialog.Builder(this)
+            com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
                 .setTitle("恢复内置默认")
                 .setMessage("会用它自带的回复内容覆盖你现在所有规则（包括你手动加的），确定？")
                 .setPositiveButton("确定") { _, _ ->
@@ -641,11 +642,11 @@ internal fun MainActivity.editReplyRuleDialog(index: Int, after: () -> Unit) {
     box.addView(etKw)
     box.addView(hint("回复内容：竖线分隔随机取一条；{name} 会变成对方昵称，{time} 会变成当前时间"))
     box.addView(etRep)
-    box.addView(hint("匹配方式："))
+    box.addView(infoText("匹配方式："))
     box.addView(rg)
-    AlertDialog.Builder(this)
+    com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
         .setTitle(if (isNew) "新增回复规则" else "编辑回复规则")
-        .setView(box)
+        .setView(com.miaomiao.assistant.ui.SettingsPageStyle.dialogContent(box))
         .setPositiveButton("保存") { _, _ ->
             val kws = etKw.text.toString().split(",", "，").map { it.trim() }.filter { it.isNotEmpty() }
             val reps = etRep.text.toString().split("|", "｜").map { it.trim() }.filter { it.isNotEmpty() }

@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <full-backup-content>
-    <!-- 本地记忆和密钥存于同一配置文件，不参与 Android 系统备份。 -->
+    <exclude domain="sharedpref" path="assistant_session.xml" />
+    <exclude domain="sharedpref" path="reply_intents.xml" />
     <exclude domain="sharedpref" path="miaomiao_config.xml" />
     <exclude domain="file" path="miaomiao.log" />
+    <exclude domain="file" path="exports/" />
+    <exclude domain="file" path="backup/" />
 </full-backup-content>

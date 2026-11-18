@@ -14,7 +14,7 @@ data class ReplyInput(
     val fallbackEnabled: Boolean = false,
     val fallbackForced: Boolean = false,
     val mode: Int = 0,
-    /** 群聊规则是否通过了额外的白名单/@ 策略。私聊和未启用联动时为 true。 */
+    /** 群聊规则和固定备用话术是否通过名单/@ 策略。私聊和未启用联动时为 true。 */
     val groupRulesAllowed: Boolean = true,
     val groupRulesReason: String? = null
 )
@@ -45,6 +45,10 @@ object ReplyPipeline {
         }
         if (input.mode >= 2 && input.aiReady && input.aiBudgetOk && !input.aiCircuitOpen) {
             return ReplyPlan(ReplySource.AI, "没有匹配到规则，交给 AI 回")
+        }
+        // 名单或 @ 拒绝不能降级成固定备用文字；有没有匹配规则都一样。
+        if (!input.groupRulesAllowed) {
+            return ReplyPlan(ReplySource.NONE, input.groupRulesReason ?: "群聊策略不允许规则与备用话术")
         }
         // 0/1 都是仅规则；未命中时不应伪装成“兜底已开启”。
         if (input.fallbackEnabled && (input.mode >= 2 || input.fallbackForced)) {

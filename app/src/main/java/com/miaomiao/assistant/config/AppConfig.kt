@@ -23,11 +23,26 @@ import java.util.Locale
  * 全部配置的读写入口。规则类数据（自定义词典、回复规则等）用 JSON 序列化存进 SharedPreferences。
  * 每个 setter 立即持久化（apply），服务端和设置页共享同一个存储。
  */
-class AppConfig(context: Context) {
-    val applicationContext: Context = context.applicationContext
+class AppConfig private constructor(context: Context, private val sp: SharedPreferences) {
+    constructor(context: Context) : this(context,
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)) {
+        sanitizeForBasic(sp)
+        // Earlier editions used both preferences and private files for pending work.
+        listOf("proactive_queue.json", "proactive_dispatch.json", "proactive_queue", "proactive_dispatch").forEach {
+            File(applicationContext.filesDir, it).takeIf { file -> file.isFile }?.delete()
+        }
+    }
 
-    private val sp: SharedPreferences =
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    private fun sanitizeForBasic(preferences: SharedPreferences) {
+        val values = preferences.all
+        val allowed = com.miaomiao.assistant.core.BasicEditionPolicy.sanitizeForBasic(values)
+        val keys = values.keys - allowed.keys
+        if (keys.isNotEmpty()) check(preferences.edit().apply { keys.forEach { remove(it) } }.commit())
+    }
+
+    init { ReplyTimingSettings.migrate(sp) }
+
+    val applicationContext: Context = context.applicationContext
 
     companion object {
         const val PREFS_NAME = "miaomiao_config"
@@ -125,7 +140,8 @@ class AppConfig(context: Context) {
         const val KEY_AI_GROUP_FLOOD_GUARD_SEC = "ai_group_flood_guard_sec"
         const val KEY_AI_GROUP_MAX_PER_HOUR = "ai_group_max_per_hour"
         const val KEY_AI_FAIL_THRESHOLD = "ai_fail_threshold"
-        const val KEY_AI_COOLDOWN_MIN = "ai_cooldown_min"
+        const val KEY_AI_COOLDOWN_MIN = "ai_cooldown_min" // 仅兼容旧配置导入
+        const val KEY_AI_COOLDOWN_SEC = "ai_cooldown_sec"
         const val KEY_AI_FALLBACK_TO_TEXT = "ai_fallback_to_text"
         const val KEY_AI_HISTORY_TURNS = "ai_history_turns"
         const val KEY_AI_REPLY_LENGTH = "ai_reply_length"
@@ -147,7 +163,7 @@ class AppConfig(context: Context) {
         const val KEY_AI_PERSONA_TASTES = "ai_persona_tastes"
         const val KEY_AI_PERSONA_SUFFIX = "ai_persona_suffix"
         const val KEY_AI_PROMPT_EXTRA = "ai_prompt_extra"
-        /** AI 人格是否继承首页选择的人设；默认开启。 */
+        /** AI 人格是否继承改写／规则人格；默认关闭。 */
         const val KEY_AI_PERSONA_INHERIT_MAIN = "ai_persona_inherit_main"
         /** 普通 AI 的独立人格名称／ID；关闭继承时使用，兼容人格卡。 */
         const val KEY_AI_PERSONA_PRESET = "ai_persona_preset"
@@ -178,6 +194,7 @@ class AppConfig(context: Context) {
         const val KEY_AUTO_RETURN_QQ_HOME_ONLY = "auto_return_qq_home_only"
 
         // 诊断与排查
+        const val KEY_SHOW_UI_ANNOTATIONS = "show_ui_annotations"
         const val KEY_DEBUG_LOGS = "debug_logs"
         const val KEY_MISCHIEF_ENABLED = "mischief_enabled"
         const val KEY_ACHIEVEMENT_DATA = "achievement_data"
@@ -502,7 +519,7 @@ class AppConfig(context: Context) {
         }
 
     var replyCooldownSec: Int
-        get() = sp.getInt(KEY_REPLY_COOLDOWN, 60)
+        get() = sp.getInt(KEY_REPLY_COOLDOWN, ReplyTimingSettings.REPLY_COOLDOWN_SEC)
         set(v) = sp.edit().putInt(KEY_REPLY_COOLDOWN, v).apply()
 
     var greetingEnabled: Boolean
@@ -530,7 +547,8 @@ class AppConfig(context: Context) {
 
     /** 兜底话术池：按行分隔，随机挑一句回 */
     var fallbackReplies: String
-        get() = sp.getString(KEY_FALLBACK_REPLIES, "喵~ 在听呢\n嗯嗯，我在呀\n主人怎么啦\n喵呜~ 别闹啦\n嗷~ 好嘛好嘛")!!
+        get() = com.miaomiao.assistant.core.FallbackReplyText.normalizeConfigured(
+            sp.getString(KEY_FALLBACK_REPLIES, com.miaomiao.assistant.core.FallbackReplyText.DEFAULT).orEmpty())
         set(v) = sp.edit().putString(KEY_FALLBACK_REPLIES, v).apply()
 
     /** 私聊收到图片/表情时是否允许用兜底话术回复；默认关闭，避免误回未知会话。 */
@@ -550,15 +568,15 @@ class AppConfig(context: Context) {
 
     // ---------- 守护 ----------
     var rateLimitPerMinute: Int
-        get() = sp.getInt(KEY_RATE_LIMIT, 15)
+        get() = sp.getInt(KEY_RATE_LIMIT, ReplyTimingSettings.RATE_PER_MINUTE)
         set(v) = sp.edit().putInt(KEY_RATE_LIMIT, v).apply()
 
     var minDelayMs: Long
-        get() = sp.getLong(KEY_MIN_DELAY, 800L)
+        get() = sp.getLong(KEY_MIN_DELAY, ReplyTimingSettings.MIN_DELAY_MS)
         set(v) = sp.edit().putLong(KEY_MIN_DELAY, v).apply()
 
     var maxDelayMs: Long
-        get() = sp.getLong(KEY_MAX_DELAY, 2500L)
+        get() = sp.getLong(KEY_MAX_DELAY, ReplyTimingSettings.MAX_DELAY_MS)
         set(v) = sp.edit().putLong(KEY_MAX_DELAY, v).apply()
 
     var blacklist: List<String>
@@ -678,23 +696,23 @@ class AppConfig(context: Context) {
         get() = sp.getBoolean(KEY_AI_GROUP_WHITELIST_ONLY, true)
         set(v) = sp.edit().putBoolean(KEY_AI_GROUP_WHITELIST_ONLY, v).apply()
     var aiGroupCooldownSec: Int
-        get() = sp.getInt(KEY_AI_GROUP_COOLDOWN_SEC, 3)
+        get() = sp.getInt(KEY_AI_GROUP_COOLDOWN_SEC, ReplyTimingSettings.GROUP_COOLDOWN_SEC)
         set(v) = sp.edit().putInt(KEY_AI_GROUP_COOLDOWN_SEC, v.coerceAtLeast(0)).apply()
     var aiReplyDelaySec: Int
-        get() = sp.getInt(KEY_AI_REPLY_DELAY_SEC, 3)
+        get() = sp.getInt(KEY_AI_REPLY_DELAY_SEC, ReplyTimingSettings.AI_REPLY_DELAY_SEC)
         set(v) = sp.edit().putInt(KEY_AI_REPLY_DELAY_SEC, v.coerceAtLeast(0)).apply()
     var aiGroupFloodGuardSec: Int
-        get() = sp.getInt(KEY_AI_GROUP_FLOOD_GUARD_SEC, 180)
+        get() = sp.getInt(KEY_AI_GROUP_FLOOD_GUARD_SEC, ReplyTimingSettings.GROUP_FLOOD_GUARD_SEC)
         set(v) = sp.edit().putInt(KEY_AI_GROUP_FLOOD_GUARD_SEC, v.coerceAtLeast(0)).apply()
     var aiGroupMaxPerHour: Int
-        get() = sp.getInt(KEY_AI_GROUP_MAX_PER_HOUR, 10)
+        get() = sp.getInt(KEY_AI_GROUP_MAX_PER_HOUR, ReplyTimingSettings.GROUP_MAX_PER_HOUR)
         set(v) = sp.edit().putInt(KEY_AI_GROUP_MAX_PER_HOUR, v.coerceAtLeast(0)).apply()
     var aiFailThreshold: Int
         get() = sp.getInt(KEY_AI_FAIL_THRESHOLD, 3)
         set(v) = sp.edit().putInt(KEY_AI_FAIL_THRESHOLD, v.coerceAtLeast(1)).apply()
-    var aiCooldownMin: Int
-        get() = sp.getInt(KEY_AI_COOLDOWN_MIN, 15)
-        set(v) = sp.edit().putInt(KEY_AI_COOLDOWN_MIN, v.coerceAtLeast(1)).apply()
+    var aiCooldownSec: Int
+        get() = sp.getInt(KEY_AI_COOLDOWN_SEC, ReplyTimingSettings.AI_FAILURE_PAUSE_SEC)
+        set(v) = sp.edit().putInt(KEY_AI_COOLDOWN_SEC, v.coerceAtLeast(1)).apply()
     var aiFallbackToText: Boolean
         get() = sp.getBoolean(KEY_AI_FALLBACK_TO_TEXT, true)
         set(v) = sp.edit().putBoolean(KEY_AI_FALLBACK_TO_TEXT, v).apply()
@@ -774,7 +792,7 @@ class AppConfig(context: Context) {
             .apply()
     }
     var aiMaxPerHour: Int
-        get() = sp.getInt(KEY_AI_MAX_PER_HOUR, 20)
+        get() = sp.getInt(KEY_AI_MAX_PER_HOUR, ReplyTimingSettings.MAX_PER_HOUR)
         set(v) = sp.edit().putInt(KEY_AI_MAX_PER_HOUR, v.coerceAtLeast(0)).apply()
     var aiPersonaName: String
         get() = sp.getString(KEY_AI_PERSONA_NAME, "") ?: ""
@@ -795,20 +813,25 @@ class AppConfig(context: Context) {
         get() = sp.getString(KEY_AI_PROMPT_EXTRA, "") ?: ""
         set(v) = sp.edit().putString(KEY_AI_PROMPT_EXTRA, v).apply()
     var aiPersonaInheritMain: Boolean
-        get() = sp.getBoolean(KEY_AI_PERSONA_INHERIT_MAIN, true)
+        get() = AiPersonaSettings.inheritMain(sp)
         set(v) = sp.edit().putBoolean(KEY_AI_PERSONA_INHERIT_MAIN, v).apply()
-    /** 0 轻微，1 中等（推荐，怼天怼地），2 大量。默认中等，不再用“开了跟没开一样”的布尔值。 */
+    /** -1 关闭，0 轻微，1 中等（推荐，怼天怼地），2 大量。档位与开关分离，轻微不再等于关闭。 */
     var aiBanterLevel: Int
-        get() = sp.getInt(KEY_AI_BANTER_LEVEL,
-            if (sp.getBoolean(KEY_AI_BANTER, true)) 1 else 0).coerceIn(0, 2)
+        get() {
+            val stored = sp.getInt(KEY_AI_BANTER_LEVEL, Int.MIN_VALUE)
+            if (stored == Int.MIN_VALUE) return if (sp.getBoolean(KEY_AI_BANTER, true)) 1 else -1
+            // 旧版本里 false 与 level=0 等价；无法区分“选轻微”和“关闭”，统一按关闭处理，让用户重选一次。
+            if (!sp.getBoolean(KEY_AI_BANTER, stored >= 0)) return -1
+            return stored.coerceIn(-1, 2)
+        }
         set(v) {
-            val level = v.coerceIn(0, 2)
-            sp.edit().putInt(KEY_AI_BANTER_LEVEL, level).putBoolean(KEY_AI_BANTER, level > 0).apply()
+            val level = v.coerceIn(-1, 2)
+            sp.edit().putInt(KEY_AI_BANTER_LEVEL, level).putBoolean(KEY_AI_BANTER, level >= 0).apply()
         }
 
     var aiBanterEnabled: Boolean
-        get() = aiBanterLevel > 0
-        set(v) { aiBanterLevel = if (v) 1 else 0 }
+        get() = aiBanterLevel >= 0
+        set(v) { aiBanterLevel = if (v) maxOf(0, aiBanterLevel) else -1 }
 
     // ---------- AI 主动行为 ----------
     var aiMultiBubble: Boolean
@@ -870,7 +893,7 @@ class AppConfig(context: Context) {
         set(v) = sp.edit().putBoolean(KEY_PROACTIVE_TARGET_GUARD, v).apply()
     var aiPersonaPreset: String
         get() {
-            val stored = sp.getString(KEY_AI_PERSONA_PRESET, "natural").orEmpty()
+            val stored = AiPersonaSettings.preset(sp)
             if (stored.startsWith("custom:") && customCards().any { it.key == stored }) return stored
             val preset = AiPersonaCatalog.resolve(stored)
             if (stored != preset.id) {
@@ -879,15 +902,20 @@ class AppConfig(context: Context) {
             }
             return preset.id
         }
-        set(v) {
-            if (v.startsWith("custom:") && customCards().any { it.key == v }) {
-                sp.edit().putString(KEY_AI_PERSONA_PRESET, v).apply()
-                return
-            }
-            val preset = AiPersonaCatalog.resolve(v.trim())
-            if (AiPersonaCatalog.find(v.trim()) == null) HistoryLog.add("AI 人格预设已失效，已回退到「${preset.name}」")
-            sp.edit().putString(KEY_AI_PERSONA_PRESET, preset.id).apply()
-        }
+        set(v) = sp.edit().putString(KEY_AI_PERSONA_PRESET, validAiPersonaPreset(v)).apply()
+
+    private fun validAiPersonaPreset(value: String): String {
+        val key = value.trim()
+        if (key.startsWith("custom:") && customCards().any { it.key == key }) return key
+        val preset = AiPersonaCatalog.resolve(key)
+        if (AiPersonaCatalog.find(key) == null) HistoryLog.add("AI 人格预设已失效，已回退到「${preset.name}」")
+        return preset.id
+    }
+
+    /** 选择即保存，使用一次提交同时更新人格与继承，服务不会读到中间状态。 */
+    fun selectAiPersona(value: String) {
+        AiPersonaSettings.selectIndependent(sp, validAiPersonaPreset(value))
+    }
 
     var proactivePersona: String
         get() = sp.getString("proactive_persona", "bigfish").orEmpty().let { key ->
@@ -1002,6 +1030,11 @@ class AppConfig(context: Context) {
         set(v) = sp.edit().putBoolean(KEY_AUTO_RETURN_QQ_HOME_ONLY, v).apply()
 
     /** 诊断日志：吸附球定位、跳过原因等非关键调试信息是否写入历史（默认关，保持历史干净） */
+    /** Optional help only; operational state and editable content are always visible. */
+    var showUiAnnotations: Boolean
+        get() = sp.getBoolean(KEY_SHOW_UI_ANNOTATIONS, true)
+        set(v) = sp.edit().putBoolean(KEY_SHOW_UI_ANNOTATIONS, v).apply()
+
     var debugLogs: Boolean
         get() = sp.getBoolean(KEY_DEBUG_LOGS, false)
         set(v) = sp.edit().putBoolean(KEY_DEBUG_LOGS, v).apply()
@@ -1052,8 +1085,8 @@ class AppConfig(context: Context) {
 
     /**
      * 群聊规则策略。默认跟随 AI 群白名单；0 仍可手动恢复旧行为。
-     * 白名单为空时“跟随白名单”会退化为不限制（见 AutoReplyEngine.groupRulesAllowed），
-     * 否则新装用户的所有群聊规则会被静默掐掉。
+     * 开启 AI 群名单限制且名单为空时，跟随模式下的规则、备用话术和打招呼也不回复群聊，
+     * 关闭名单限制或选择“不限制”可独立运行规则。
      */
     var replyRulesInGroupMode: Int
         get() = sp.getInt(KEY_REPLY_RULES_IN_GROUP_MODE, 1).coerceIn(0, 2)
@@ -1159,7 +1192,7 @@ class AppConfig(context: Context) {
         put(KEY_AI_GROUP_FLOOD_GUARD_SEC, aiGroupFloodGuardSec)
         put(KEY_AI_GROUP_MAX_PER_HOUR, aiGroupMaxPerHour)
         put(KEY_AI_FAIL_THRESHOLD, aiFailThreshold)
-        put(KEY_AI_COOLDOWN_MIN, aiCooldownMin)
+        put(KEY_AI_COOLDOWN_SEC, aiCooldownSec)
         put(KEY_AI_FALLBACK_TO_TEXT, aiFallbackToText)
         put(KEY_AI_HISTORY_TURNS, aiHistoryTurns)
         put(KEY_AI_REPLY_LENGTH, aiReplyLength)
@@ -1193,6 +1226,7 @@ class AppConfig(context: Context) {
         put(KEY_PROACTIVE_SENSITIVE_GUARD, proactiveSensitiveGuard)
         put(KEY_PROACTIVE_TARGET_GUARD, proactiveTargetGuard)
         put(KEY_MY_NICKNAME, myNickname)
+        put(KEY_SHOW_UI_ANNOTATIONS, showUiAnnotations)
         put(KEY_DEBUG_LOGS, debugLogs)
         put(KEY_MISCHIEF_ENABLED, mischiefEnabled)
         put(KEY_ACHIEVEMENT_DATA, JSONObject(achievementDataJson))
@@ -1202,18 +1236,24 @@ class AppConfig(context: Context) {
         put(KEY_PANEL_Y, floatingPanelY)
         put(KEY_PANEL_W, floatingPanelWidth)
         put(KEY_PANEL_H, floatingPanelHeight)
+    }.apply {
+        keys().asSequence().filter(com.miaomiao.assistant.core.BasicEditionPolicy::forbiddenKey).toList().forEach { remove(it) }
     }.toString(2)
 
-    /** 导入设置并兼容旧字段；新增人格库先校验，失败返回 false。 */
-    fun importJson(json: String): Boolean = runCatching {
-        // 卡片预先校验，避免坏卡片在部分配置已经写入后才报错。
-        val cards = JSONObject(json).optJSONArray("ai_custom_cards")?.toString()
+    /** 先在缓冲中完整解析并迁移，成功后一次提交；失败不改动本机设置。 */
+    fun importJson(json: String): Boolean = BufferedPreferences.transaction(sp) { buffer ->
+        AppConfig(applicationContext, buffer).importIntoBuffer(json)
+        sanitizeForBasic(buffer)
+    }
+
+    private fun importIntoBuffer(json: String) {
+        val o = JSONObject(json)
+        val cards = o.optJSONArray("ai_custom_cards")?.toString()
         if (cards != null) customCardsJson = cards
-        val profiles = JSONObject(json).optJSONArray("rewrite_profiles")?.toString()
+        val profiles = o.optJSONArray("rewrite_profiles")?.toString()
         if (profiles != null) rewriteProfilesJson = profiles
-        val activeProfile = JSONObject(json).optString("rewrite_active_profile", "")
-        if (activeProfile.isNotBlank()) activeRewriteProfileId = activeProfile
-        val additions = JSONObject(json)
+        if (o.has(KEY_ACTIVE_REWRITE_PROFILE)) activeRewriteProfileId = o.optString(KEY_ACTIVE_REWRITE_PROFILE, "")
+        val additions = o
         aiMultiBubble = additions.optBoolean("ai_multi_bubble", aiMultiBubble)
         proactiveDraftEnabled = additions.optBoolean("proactive_draft_enabled", proactiveDraftEnabled)
         proactiveAutoExecute = additions.optBoolean("proactive_auto_execute", proactiveAutoExecute)
@@ -1226,7 +1266,6 @@ class AppConfig(context: Context) {
         stickerPrivateForm = additions.optInt("sticker_private_form", stickerPrivateForm)
         stickerGroupForm = additions.optInt("sticker_group_form", stickerGroupForm)
         additions.optJSONObject("sticker_overrides")?.let { stickerOverrides = it.toString() }
-        val o = JSONObject(json)
         ChatMemoryStore.prepare(this)
         masterEnabled = o.optBoolean(KEY_MASTER_ENABLED, masterEnabled)
         personaName = o.optString(KEY_PERSONA, personaName)
@@ -1316,7 +1355,11 @@ class AppConfig(context: Context) {
         aiGroupFloodGuardSec = o.optInt(KEY_AI_GROUP_FLOOD_GUARD_SEC, aiGroupFloodGuardSec)
         aiGroupMaxPerHour = o.optInt(KEY_AI_GROUP_MAX_PER_HOUR, aiGroupMaxPerHour)
         aiFailThreshold = o.optInt(KEY_AI_FAIL_THRESHOLD, aiFailThreshold)
-        aiCooldownMin = o.optInt(KEY_AI_COOLDOWN_MIN, aiCooldownMin)
+        aiCooldownSec = when {
+            o.has(KEY_AI_COOLDOWN_SEC) -> o.optInt(KEY_AI_COOLDOWN_SEC, aiCooldownSec)
+            o.has(KEY_AI_COOLDOWN_MIN) -> ReplyTimingSettings.legacyMinutesToSeconds(o.optInt(KEY_AI_COOLDOWN_MIN, 15))
+            else -> aiCooldownSec
+        }
         aiFallbackToText = o.optBoolean(KEY_AI_FALLBACK_TO_TEXT, aiFallbackToText)
         aiHistoryTurns = o.optInt(KEY_AI_HISTORY_TURNS, aiHistoryTurns)
         aiReplyLength = o.optString(KEY_AI_REPLY_LENGTH, aiReplyLength)
@@ -1340,8 +1383,8 @@ class AppConfig(context: Context) {
         aiPromptExtra = o.optString(KEY_AI_PROMPT_EXTRA, aiPromptExtra)
         aiPersonaInheritMain = o.optBoolean(KEY_AI_PERSONA_INHERIT_MAIN, aiPersonaInheritMain)
         aiPersonaPreset = o.optString(KEY_AI_PERSONA_PRESET, aiPersonaPreset)
-        aiBanterLevel = if (o.has(KEY_AI_BANTER_LEVEL)) o.optInt(KEY_AI_BANTER_LEVEL, aiBanterLevel)
-        else if (o.optBoolean(KEY_AI_BANTER, aiBanterEnabled)) 1 else 0
+        if (o.has(KEY_AI_BANTER_LEVEL)) aiBanterLevel = o.optInt(KEY_AI_BANTER_LEVEL, aiBanterLevel)
+        else if (o.has(KEY_AI_BANTER)) aiBanterLevel = if (o.optBoolean(KEY_AI_BANTER, true)) 1 else -1
         proactiveEnabled = o.optBoolean(KEY_PROACTIVE_ENABLED, proactiveEnabled)
         proactivePostEnabled = o.optBoolean(KEY_PROACTIVE_POST_ENABLED, proactivePostEnabled)
         proactiveForwardEnabled = o.optBoolean(KEY_PROACTIVE_FORWARD_ENABLED, proactiveForwardEnabled)
@@ -1356,6 +1399,7 @@ class AppConfig(context: Context) {
         proactiveSensitiveGuard = o.optBoolean(KEY_PROACTIVE_SENSITIVE_GUARD, proactiveSensitiveGuard)
         proactiveTargetGuard = o.optBoolean(KEY_PROACTIVE_TARGET_GUARD, proactiveTargetGuard)
         myNickname = o.optString(KEY_MY_NICKNAME, myNickname)
+        showUiAnnotations = o.optBoolean(KEY_SHOW_UI_ANNOTATIONS, showUiAnnotations)
         debugLogs = o.optBoolean(KEY_DEBUG_LOGS, debugLogs)
         mischiefEnabled = o.optBoolean(KEY_MISCHIEF_ENABLED, mischiefEnabled)
         o.optJSONObject(KEY_ACHIEVEMENT_DATA)?.let { imported ->
@@ -1372,8 +1416,7 @@ class AppConfig(context: Context) {
             sp.edit().putBoolean("ai_cards_migrated", false).apply()
             migrateLegacyPersona()
         }
-        true
-    }.getOrDefault(false)
+    }
 
     private fun jsonToStringList(a: JSONArray?): List<String> {
         if (a == null) return emptyList()
@@ -1415,7 +1458,8 @@ class AppConfig(context: Context) {
 
     /** 手动导出：写一个带时间戳的备份文件，返回绝对路径 */
     fun exportToFile(context: Context): String {
-        val f = File(backupDir(context), "miaomiao_config_${timestamp()}.json")
+        val dir = File(context.applicationContext.filesDir, "exports").apply { mkdirs() }
+        val f = File(dir, "miaomiao_config_${timestamp()}.json")
         f.writeText(exportJson())
         return f.absolutePath
     }

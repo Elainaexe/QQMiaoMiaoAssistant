@@ -110,38 +110,7 @@ object ProactiveQueue {
 
 /** SharedPreferences commits the small bounded queue atomically; excluded from config exports. */
 object ProactiveQueueStore {
-    private var recovered = false
-    @Synchronized fun items(cfg: AppConfig): List<ProactiveQueue.Item> {
-        val loaded = runCatching { ProactiveQueue.decode(cfg.proactiveQueueJson) }.getOrElse {
-            HistoryLog.add("主动提议队列：读取失败，保留原始数据，停止新提议入队")
-            throw IllegalStateException("提议队列无法读取", it)
-        }
-        val aged = ProactiveQueue.age(loaded, System.currentTimeMillis(), recover = !recovered)
-        if (aged != loaded) {
-            require(cfg.storeProactiveQueue(ProactiveQueue.encode(aged))) { "队列保存失败" }
-            aged.filter { changed -> loaded.firstOrNull { it.id == changed.id } != changed }.forEach {
-                HistoryLog.add("主动提议队列：${it.id.take(8)}；${it.state.label}；${it.note}")
-            }
-        }
-        recovered = true
-        return aged
-    }
-    @Synchronized fun enqueue(cfg: AppConfig, action: ProactivePolicy.Action): Boolean {
-        val old = items(cfg)
-        val updated = ProactiveQueue.add(old, action, System.currentTimeMillis())
-        if (updated == old) {
-            if (old.size >= ProactiveQueue.MAX_ITEMS) HistoryLog.add("主动提议队列：已达40条上限，请归档旧记录；本次未新增")
-            return false
-        }
-        if (!cfg.storeProactiveQueue(ProactiveQueue.encode(updated))) return false
-        old.filter { item -> updated.none { it.id == item.id } }.forEach {
-            HistoryLog.add("主动提议队列：容量整理，移出历史记录=${it.id.take(8)}；${it.state.label}；${it.note}")
-        }
-        return true
-    }
-    @Synchronized fun change(cfg: AppConfig, id: String, expected: ProactiveQueue.State, next: ProactiveQueue.State, note: String): Boolean {
-        val old = items(cfg)
-        val updated = ProactiveQueue.transition(old, id, expected, next, note)
-        return updated != old && cfg.storeProactiveQueue(ProactiveQueue.encode(updated))
-    }
+    fun items(cfg: AppConfig): List<ProactiveQueue.Item> = emptyList()
+    fun enqueue(cfg: AppConfig, action: ProactivePolicy.Action): Boolean = false
+    fun change(cfg: AppConfig, id: String, expected: ProactiveQueue.State, next: ProactiveQueue.State, note: String): Boolean = false
 }

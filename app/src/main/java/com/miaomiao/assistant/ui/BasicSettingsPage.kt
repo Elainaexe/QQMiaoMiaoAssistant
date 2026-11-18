@@ -1,0 +1,65 @@
+package com.miaomiao.assistant.ui
+
+import android.content.Context
+import android.widget.CheckBox
+import android.widget.LinearLayout
+import com.miaomiao.assistant.config.AppConfig
+
+/** General preferences shared verbatim by the full and Basic editions. */
+object BasicSettingsPage {
+    const val PAGE_INDEX = 19
+    data class Controls(val view: LinearLayout, val annotations: CheckBox, val floating: CheckBox,
+                        val mischief: CheckBox, val achievementToast: CheckBox, val hiddenHints: CheckBox,
+                        val debugLogs: CheckBox, val batteryReminder: CheckBox)
+
+    fun build(context: Context): Controls = with(context) {
+        val dashboard = HomeDashboard(this)
+        val page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        page.addView(title("基础设置喵"))
+        val appearance = dashboard.card("界面显示")
+        val annotations = dashboard.toggle("显示功能注释（包含按钮下说明和括号提示）")
+        appearance.addView(annotations)
+        appearance.addView(hint("熟悉功能后可以关闭说明，随时回到这里重新开启。运行状态、错误、教程正文和输入内容会保留。"))
+        val floating = dashboard.toggle("显示悬浮球")
+        appearance.addView(floating)
+        appearance.addView(hint("点悬浮球展开控制面板，拖动边框可移动或缩放。"))
+        page.addView(appearance)
+
+        val extras = dashboard.card("彩蛋与成就")
+        val mischief = dashboard.toggle("开启彩蛋功能（默认关闭）")
+        extras.addView(mischief)
+        extras.addView(hint("助手运行期间可能遇到一些小惊喜，内容留给你自己去发现。开启后可能切后台、拉回 QQ、锁屏；原神启动音频也跟随此开关。"))
+        val achievementToast = dashboard.toggle("成就提示（点亮时弹一句提示）")
+        val hiddenHints = dashboard.toggle("隐藏成就显示谜语")
+        extras.addView(achievementToast)
+        extras.addView(hiddenHints)
+        page.addView(extras)
+
+        page.addView(DisturbanceAudioCard.build(this))
+
+        val maintenance = dashboard.card("运行与排查")
+        val batteryReminder = dashboard.toggle("启动时提醒电池白名单")
+        val debugLogs = dashboard.toggle("记录详细日志（只在排查问题时开启）")
+        maintenance.addView(batteryReminder)
+        maintenance.addView(debugLogs)
+        maintenance.addView(hint("电池白名单的系统设置入口仍在首页权限检查中；页面采集、配置导入导出仍在工具与数据中。"))
+        page.addView(maintenance)
+        Controls(page, annotations, floating, mischief, achievementToast, hiddenHints, debugLogs, batteryReminder)
+    }
+
+    fun load(controls: Controls, cfg: AppConfig) {
+        controls.annotations.setOnCheckedChangeListener(null)
+        controls.annotations.isChecked = cfg.showUiAnnotations
+        controls.annotations.setOnCheckedChangeListener { _, checked ->
+            cfg.showUiAnnotations = checked
+            UiAnnotations.refresh(checked)
+        }
+        controls.batteryReminder.setOnCheckedChangeListener(null)
+        controls.batteryReminder.isChecked = !cfg.batteryReminderDismissed
+        controls.batteryReminder.setOnCheckedChangeListener { _, checked -> cfg.batteryReminderDismissed = !checked }
+        controls.mischief.setOnCheckedChangeListener(null)
+        controls.mischief.isChecked = cfg.mischiefEnabled
+        controls.mischief.setOnCheckedChangeListener { _, checked -> cfg.mischiefEnabled = checked }
+        UiAnnotations.refresh(cfg.showUiAnnotations)
+    }
+}

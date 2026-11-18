@@ -29,7 +29,7 @@ class StickerLibraryActivity : Activity() {
     }
     private fun render() {
         val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(24)) }
-        setContentView(ScrollView(this).apply { addView(body) })
+        setContentView(ScrollView(this).apply { addView(body); post { com.miaomiao.assistant.ui.SettingsPageStyle.page(body) } })
         body.addView(title("本地表情库"))
         body.addView(hint("图片只存本机，不上传 AI。最多 300 张 / 60 MB，单张 2 MB。当前可导入、打标签与模拟选择；图片粘贴与 QQ 面板发送待真机验证，自动回复仍保留文字。"))
         body.addView(checkBox("启用表情选择观察（只记历史，暂不发图）").apply {
@@ -39,16 +39,16 @@ class StickerLibraryActivity : Activity() {
         val forms = arrayOf("文字 + 表情", "只发表情（失败保留文字）", "只发文字")
         fun formButton(group: Boolean) {
             button("${if (group) "群聊" else "私聊"}形态：${forms[if (group) cfg.stickerGroupForm else cfg.stickerPrivateForm]}") {
-                AlertDialog.Builder(this).setItems(forms) { _, n -> if (group) cfg.stickerGroupForm = n else cfg.stickerPrivateForm = n; render() }.show()
+                com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setItems(forms) { _, n -> if (group) cfg.stickerGroupForm = n else cfg.stickerPrivateForm = n; render() }.show()
             }
         }
         formButton(false); formButton(true)
         button("单个会话覆盖形态") {
             val edit = EditText(this).apply { hint = "会话完整名称" }
-            AlertDialog.Builder(this).setTitle("指定会话").setView(edit).setNegativeButton("取消", null).setPositiveButton("下一步") { _, _ ->
+            com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle("指定会话").setView(com.miaomiao.assistant.ui.SettingsPageStyle.dialogContent(edit)).setNegativeButton("取消", null).setPositiveButton("下一步") { _, _ ->
                 val name = edit.text.toString().trim()
-                if (name.isNotEmpty()) AlertDialog.Builder(this).setTitle(name).setItems(arrayOf("私聊", "群聊")) { _, type ->
-                    AlertDialog.Builder(this).setItems(arrayOf("继承类型默认") + forms) { _, n ->
+                if (name.isNotEmpty()) com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle(name).setItems(arrayOf("私聊", "群聊")) { _, type ->
+                    com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setItems(arrayOf("继承类型默认") + forms) { _, n ->
                         val key = "${if (type == 1) "group" else "private"}:$name"
                         val map = runCatching { StructuredJson.obj(cfg.stickerOverrides).toMutableMap() }.getOrDefault(linkedMapOf())
                         if (n == 0) map.remove(key) else map[key] = n - 1
@@ -65,14 +65,14 @@ class StickerLibraryActivity : Activity() {
             val shizuku = runCatching { com.miaomiao.assistant.core.ShizukuBridge.describe() }.getOrDefault("不可用")
             val message = "分享：本应用可接收图片，是否能分享取决于 QQ。\n目录：通过系统选择普通图片目录；Android/data 可能不可选，加密文件不导入。\nShizuku：$shizuku；收藏真实路径未知，暂不遍历读取账号私有目录。\n截图：可先用系统截图裁剪，再从相册导入；内置面板自动裁剪等待节点验证。"
             HistoryLog.add("表情探针：分享接收已注册；SAF目录导入可用；Shizuku=$shizuku；面板自动裁剪未验证")
-            AlertDialog.Builder(this).setTitle("QQ 收藏导入").setMessage(message).setPositiveButton("知道了", null).show()
+            com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle("QQ 收藏导入").setMessage(message).setPositiveButton("知道了", null).show()
         }
         val items = runCatching { StickerStore.items(this) }.getOrElse {
-            body.addView(hint("表情索引读取失败，已保留原文件：${it.message}")); emptyList()
+            body.addView(infoText("表情索引读取失败，已保留原文件：${it.message}")); emptyList()
         }
-        body.addView(hint("${items.size} 张 · ${items.sumOf { it.bytes.toLong() } / 1024} KB。点缩略图编辑标签、启用状态或删除。"))
+        body.addView(infoText("${items.size} 张 · ${items.sumOf { it.bytes.toLong() } / 1024} KB。点缩略图编辑标签、启用状态或删除。"))
         val grid = GridLayout(this).apply { columnCount = 4 }; body.addView(grid)
-        val cellWidth = ((resources.displayMetrics.widthPixels - dp(32)) / 4).coerceAtLeast(dp(48))
+        val cellWidth = ((resources.displayMetrics.widthPixels - dp(64)) / 4).coerceAtLeast(dp(48))
         items.forEach { item ->
             val cell = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
@@ -88,7 +88,7 @@ class StickerLibraryActivity : Activity() {
             }
             image.setImageBitmap(BitmapFactory.decodeFile(file, options))
             cell.addView(image, LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, dp(72)))
-            cell.addView(hint((if (!item.enabled) "已停用 " else "") + item.tags.joinToString(" ").ifBlank { "未分类" } + if (item.animated) " · 动图" else "").apply {
+            cell.addView(infoText((if (!item.enabled) "已停用 " else "") + item.tags.joinToString(" ").ifBlank { "未分类" } + if (item.animated) " · 动图" else "").apply {
                 maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
             })
             cell.setOnClickListener { edit(item) }; grid.addView(cell)
@@ -96,17 +96,17 @@ class StickerLibraryActivity : Activity() {
         button("返回") { finish() }
     }
     private fun edit(item: StickerItem) {
-        AlertDialog.Builder(this).setTitle("管理表情").setItems(arrayOf("编辑标签", if (item.enabled) "停用" else "启用", "删除")) { _, n ->
+        com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle("管理表情").setItems(arrayOf("编辑标签", if (item.enabled) "停用" else "启用", "删除")) { _, n ->
             when (n) {
                 0 -> tag(listOf(item))
                 1 -> { StickerStore.update(this, item.copy(enabled = !item.enabled)); render() }
-                2 -> AlertDialog.Builder(this).setMessage("删除这张表情？").setNegativeButton("取消", null).setPositiveButton("删除") { _, _ -> StickerStore.remove(this, item); render() }.show()
+                2 -> com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setMessage("删除这张表情？").setNegativeButton("取消", null).setPositiveButton("删除") { _, _ -> StickerStore.remove(this, item); render() }.show()
             }
         }.show()
     }
     private fun tag(items: List<StickerItem>) {
         val selected = items.firstOrNull()?.tags.orEmpty().toMutableSet()
-        AlertDialog.Builder(this).setTitle("为 ${items.size} 张设置同一组标签（最多4个）")
+        com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle("为 ${items.size} 张设置同一组标签（最多4个）")
             .setMultiChoiceItems(StickerStore.tags.toTypedArray(), StickerStore.tags.map { it in selected }.toBooleanArray()) { dialog, n, checked ->
                 if (checked && selected.size >= 4) {
                     (dialog as AlertDialog).listView.setItemChecked(n, false); Toast.makeText(this, "最多4个标签", Toast.LENGTH_SHORT).show()
@@ -119,7 +119,7 @@ class StickerLibraryActivity : Activity() {
         if (busy) return
         busy = true; cancelled = false
         val progress = ProgressBar(this).apply { isIndeterminate = false; max = uris.size }
-        val dialog = AlertDialog.Builder(this).setTitle("导入 ${uris.size} 张图片").setView(progress).setNegativeButton("取消") { _, _ -> cancelled = true }.setCancelable(false).create()
+        val dialog = com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle("导入 ${uris.size} 张图片").setView(com.miaomiao.assistant.ui.SettingsPageStyle.dialogContent(progress)).setNegativeButton("取消") { _, _ -> cancelled = true }.setCancelable(false).create()
         dialog.show()
         Thread {
             val imported = linkedMapOf<String, StickerItem>(); var failed = 0

@@ -1,0 +1,64 @@
+package com.miaomiao.assistant.util
+
+import android.content.Context
+import com.miaomiao.assistant.core.StructuredJson
+import com.miaomiao.assistant.core.agent.ActionLedger
+import java.io.File
+
+/** Local replay metadata only: no prompts, message bodies, credentials or media URLs. */
+object DecisionLog {
+    private var dir: File? = null
+    @Synchronized fun init(context: Context) { dir = File(context.noBackupFilesDir, "decisions").apply { mkdirs() } }
+    @Synchronized fun event(source: String, conversation: String, action: String, state: String,
+                            durationMs: Long = 0, tokens: Long = 0, trace: String = "") {
+        runCatching {
+            val folder = dir ?: return
+            val file = File(folder, "events.jsonl")
+            if (file.length() > 2 * 1024 * 1024) {
+                val old = File(folder, "events.previous.jsonl")
+                check(!old.exists() || old.delete()); check(file.renameTo(old))
+            }
+            file.appendText(StructuredJson.encode(mapOf("time" to System.currentTimeMillis(), "source" to source,
+                "conversation" to conversation.take(200), "action" to action.take(100), "state" to state.take(160),
+                "durationMs" to durationMs, "tokens" to tokens, "trace" to trace.take(100))) + "\n")
+        }
+    }
+    @Synchronized fun replay(conversation: String? = null): String {
+        val folder = dir ?: return ""
+        return listOf("events.previous.jsonl", "events.jsonl").flatMap { name ->
+            File(folder, name).takeIf { it.isFile }?.readLines().orEmpty()
+        }.filter { line -> conversation == null || runCatching { StructuredJson.obj(line)["conversation"] == conversation }.getOrDefault(false) }
+            .joinToString("\n")
+    }
+    @Synchronized fun clear() { dir?.listFiles()?.forEach { it.delete() } }
+}
+
+object ActionJournal {
+    private var ledger: ActionLedger? = null
+    @Synchronized fun get(context: Context): ActionLedger = ledger ?: ActionLedger(
+        File(context.noBackupFilesDir, "actions/ledger.jsonl")).also { ledger = it }
+    /** UI occurrence timestamps change on reopen. Reuse a durable lease across those paths for ten minutes. */
+    @Synchronized fun replyIdentity(context: Context, chat: String, text: String, occurrence: String?): String {
+        if (!occurrence.isNullOrBlank() && !occurrence.startsWith("unread:"))
+            return ReplyIdentity.key(chat, text, occurrence)
+        val preferences = context.getSharedPreferences("reply_intents", 0)
+        val now = System.currentTimeMillis()
+        val key = ActionLedger.hash(ReplyIdentity.key(chat, text))
+        val values = org.json.JSONObject(preferences.getString("leases", "{}")!!)
+        val old = values.optJSONObject(key)
+        if (old != null && (now < old.optLong("at") || now - old.optLong("at") < ReplyIdentity.FALLBACK_TTL_MS))
+            return old.getString("id")
+        values.keys().asSequence().toList().filter { item ->
+            now - values.getJSONObject(item).optLong("at") >= ReplyIdentity.FALLBACK_TTL_MS
+        }.forEach(values::remove)
+        check(values.length() < 500) { "待回复实例记录过多" }
+        val identity = java.util.UUID.randomUUID().toString()
+        values.put(key, org.json.JSONObject().put("id", identity).put("at", now))
+        check(preferences.edit().putString("leases", values.toString()).commit()) { "回复实例记录保存失败" }
+        return identity
+    }
+    fun export(context: Context): String = get(context).snapshot(includeArchive = true).joinToString("\n") { e ->
+        StructuredJson.encode(mapOf("id" to e.id, "action" to e.action, "conversation" to e.target,
+            "time" to e.at, "state" to e.state.name, "messageId" to e.messageId))
+    }
+}

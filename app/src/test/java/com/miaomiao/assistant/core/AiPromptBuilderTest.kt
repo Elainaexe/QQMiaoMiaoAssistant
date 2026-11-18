@@ -16,9 +16,26 @@ class AiPromptBuilderTest {
         assertTrue(medium.contains("怼天怼地"))
         assertTrue(medium.contains("行吧"))
         assertTrue(medium.contains("不认领"))
-        assertTrue(heavy.contains("几乎每轮"))
-        assertFalse(light.contains("几乎每轮"))
+        assertTrue(heavy.contains("两到三个动作"))
+        assertTrue(heavy.contains("20–35"))
+        assertFalse(light.contains("两到三个动作"))
         assertNotEquals(medium, heavy)
+    }
+
+    @Test fun banterIntensityDoesNotOverrideSeriousHelpOrCustomPersona() {
+        val natural = AiPersonaCatalog.resolve("natural")
+        val personas = listOf(
+            AiPersonaCatalog.forIncoming(natural, "别开玩笑，认真回答，我现在很难受"),
+            natural.copy(customized = true, style = "温柔回应，不要抬杠")
+        )
+        for (persona in personas) {
+            val brief = AiPromptBuilder.brief(persona, "测试对象", false, "简短回答",
+                AiConversationPolicy.Context(emptyList(), false, "当前消息"), emptyList(), emptyList(),
+                incoming = "请认真帮助我", banter = true, banterLevel = 2)
+            val system = AiPromptBuilder.system(persona, "助手", false, banter = true, banterLevel = 2)
+            assertFalse(brief.contains("本轮别软"))
+            assertFalse(system.contains("吐槽档位=大量"))
+        }
     }
 
     @Test fun finalUserMessageIsOnlyTheActualIncomingTextAndNicknameIsMetadata() {

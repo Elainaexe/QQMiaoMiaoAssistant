@@ -16,10 +16,11 @@ object AchievementTracker {
     private var processInitialized = false
     private var lastCorruptJsonHash: Int? = null
 
-    private data class Data(
+    internal data class Data(
         val stats: AchievementStats,
         val unlocked: Map<String, Long>,
-        val valid: Boolean = true
+        val valid: Boolean = true,
+        val individualStats: Map<String, AchievementStats> = emptyMap()
     )
 
     @Synchronized
@@ -79,19 +80,15 @@ object AchievementTracker {
     fun checkpoint(context: Context, cfg: AppConfig, now: Long = System.currentTimeMillis(), force: Boolean = false) {
         val old = read(cfg)
         if (!old.valid) return
-        val stats = advanceDay(old.stats, now)
-        if (stats.runStartedAt > 0L) {
+        val updated = updateData(old, now) { data ->
+            val stats = data.stats
             val from = stats.lastCheckpointAt.takeIf { it > 0L } ?: stats.runStartedAt
             val elapsed = (now - from).coerceAtLeast(0L)
-            if (force || elapsed >= CHECKPOINT_INTERVAL_MS) {
-                write(cfg, old.copy(stats = stats.copy(
-                    totalRunMs = stats.totalRunMs + elapsed,
-                    lastCheckpointAt = now
-                )))
-            }
-        } else if (stats != old.stats) {
-            write(cfg, old.copy(stats = stats))
+            if (stats.runStartedAt > 0L && (force || elapsed >= CHECKPOINT_INTERVAL_MS))
+                data.copy(stats = stats.copy(totalRunMs = stats.totalRunMs + elapsed, lastCheckpointAt = now))
+            else data
         }
+        if (updated != old) write(cfg, updated)
         refresh(context, cfg, now = now)
     }
 
@@ -205,7 +202,8 @@ object AchievementTracker {
     @Synchronized
     fun recordGenshinLaunch(context: Context, cfg: AppConfig, now: Long = System.currentTimeMillis()) {
         // 前台检测每秒运行一次；已经记录过就不重复写配置和刷新整面成就墙。
-        if (read(cfg).stats.genshinLaunched) return
+        val data = read(cfg)
+        if (data.stats.genshinLaunched && data.individualStats["genshin_start"]?.genshinLaunched != false) return
         update(cfg, now) { it.copy(stats = it.stats.copy(genshinLaunched = true)) }
         refresh(context, cfg, now = now)
     }
@@ -219,14 +217,13 @@ object AchievementTracker {
     ): Map<String, Long> {
         val data = read(cfg)
         if (!data.valid) return emptyMap()
-        val stored = advanceDay(data.stats, now).copy(
-            ballTapTimes = data.stats.ballTapTimes.filter { now - it in 0..TAP_WINDOW_MS },
-            miaoKaomojiSeen = data.stats.miaoKaomojiSeen || cfg.customEmojis.any { it.contains("喵喵喵") }
+        fun refreshStats(stats: AchievementStats) = advanceDay(stats, now).copy(
+            ballTapTimes = stats.ballTapTimes.filter { now - it in 0..TAP_WINDOW_MS },
+            miaoKaomojiSeen = stats.miaoKaomojiSeen || cfg.customEmojis.any { it.contains("喵喵喵") }
         )
-        val effectiveStats = if (stored.runStartedAt > 0L) {
-            val from = stored.lastCheckpointAt.takeIf { it > 0L } ?: stored.runStartedAt
-            stored.copy(totalRunMs = stored.totalRunMs + (now - from).coerceAtLeast(0L))
-        } else stored
+        val stored = refreshStats(data.stats)
+        val storedIndividual = data.individualStats.mapValues { refreshStats(it.value) }
+        val currentStats = effectiveStats(stored, now)
         val inputs = AchievementInputs(
             customKaomojiCount = cfg.customEmojis.size,
             replyRulesCount = AchievementCatalog.customReplyRuleCount(cfg.replyRules),
@@ -239,11 +236,12 @@ object AchievementTracker {
             },
             nowMs = now
         )
-        val newUnlocks = AchievementCatalog.newlyEligible(effectiveStats, inputs, data.unlocked.keys)
+        val newUnlocks = AchievementCatalog.newlyEligible(currentStats, inputs, data.unlocked.keys,
+            storedIndividual.mapValues { effectiveStats(it.value, now) })
         val unlocked = data.unlocked.toMutableMap()
         newUnlocks.forEach { unlocked[it.id] = now }
-        if (stored != data.stats || newUnlocks.isNotEmpty()) {
-            write(cfg, Data(stored, unlocked))
+        if (stored != data.stats || storedIndividual != data.individualStats || newUnlocks.isNotEmpty()) {
+            write(cfg, data.copy(stats = stored, unlocked = unlocked, individualStats = storedIndividual))
         }
         val hadHiddenBefore = data.unlocked.keys.any { id ->
             AchievementCatalog.all.any { it.id == id && it.hidden }
@@ -281,7 +279,10 @@ object AchievementTracker {
     fun stats(cfg: AppConfig, now: Long = System.currentTimeMillis()): AchievementStats {
         val data = read(cfg)
         if (!data.valid) return AchievementStats()
-        val stats = data.stats
+        return effectiveStats(data.stats, now)
+    }
+
+    private fun effectiveStats(stats: AchievementStats, now: Long): AchievementStats {
         if (stats.runStartedAt <= 0L) return stats
         val from = stats.lastCheckpointAt.takeIf { it > 0L } ?: stats.runStartedAt
         return stats.copy(totalRunMs = stats.totalRunMs + (now - from).coerceAtLeast(0L))
@@ -295,6 +296,36 @@ object AchievementTracker {
         cfg.achievementDataJson = emptyDataJson()
     }
 
+    @Synchronized
+    fun reset(cfg: AppConfig, achievementId: String, now: Long = System.currentTimeMillis()): Boolean {
+        val old = read(cfg)
+        if (!old.valid || AchievementCatalog.all.none { it.id == achievementId }) return false
+        write(cfg, resetAchievement(old, achievementId, now))
+        return true
+    }
+
+    /** Independent counters let one achievement start over without erasing shared lifetime totals. */
+    internal fun resetAchievement(data: Data, achievementId: String, now: Long): Data {
+        if (!data.valid || AchievementCatalog.all.none { it.id == achievementId }) return data
+        val running = data.stats.runStartedAt > 0L
+        val fresh = AchievementStats(
+            firstOpenAt = if (achievementId == "zero_for_week") now else 0L,
+            runStartedAt = if (running) now else 0L,
+            lastCheckpointAt = if (running) now else 0L,
+            todayKey = localEpochDay(now)
+        )
+        return data.copy(
+            unlocked = data.unlocked - achievementId,
+            individualStats = data.individualStats + (achievementId to fresh)
+        )
+    }
+
+    @Synchronized
+    fun individualStats(cfg: AppConfig, now: Long = System.currentTimeMillis()): Map<String, AchievementStats> =
+        read(cfg).let { data ->
+            if (data.valid) data.individualStats.mapValues { effectiveStats(it.value, now) } else emptyMap()
+        }
+
     private fun inputs(cfg: AppConfig, permissionsReady: Boolean = false, now: Long = System.currentTimeMillis()) = AchievementInputs(
         customKaomojiCount = cfg.customEmojis.size,
         replyRulesCount = AchievementCatalog.customReplyRuleCount(cfg.replyRules),
@@ -307,15 +338,26 @@ object AchievementTracker {
     private fun update(cfg: AppConfig, now: Long, transform: (Data) -> Data) {
         val old = read(cfg)
         if (!old.valid) return
-        write(cfg, transform(old.copy(stats = advanceDay(old.stats, now))))
+        write(cfg, updateData(old, now, transform))
+    }
+
+    internal fun updateData(old: Data, now: Long, transform: (Data) -> Data): Data {
+        if (!old.valid) return old
+        val updated = transform(old.copy(stats = advanceDay(old.stats, now)))
+        val individual = old.individualStats.mapValues { (_, stats) ->
+            transform(Data(advanceDay(stats, now), old.unlocked)).stats
+        }
+        return updated.copy(individualStats = individual)
     }
 
     private fun recoverPreviousRun(cfg: AppConfig) {
         processInitialized = true
         val old = read(cfg)
-        if (old.stats.runStartedAt <= 0L) return
+        if (!old.valid) return
         val recovered = recoverPreviousRunStats(old.stats)
-        write(cfg, old.copy(stats = recovered))
+        val individual = old.individualStats.mapValues { recoverPreviousRunStats(it.value) }
+        if (recovered != old.stats || individual != old.individualStats)
+            write(cfg, old.copy(stats = recovered, individualStats = individual))
     }
 
     /**
@@ -353,7 +395,12 @@ object AchievementTracker {
             if (AchievementCatalog.all.any { it.id == id }) id to unlockedObject.optLong(id).takeIf { it > 0L }
             else null
         }.mapNotNull { (id, at) -> at?.let { id to it } }.toMap()
-        Data(readStats(statsObject), unlocked)
+        val individualObject = statsObject.optJSONObject("individualStats") ?: JSONObject()
+        val individual = individualObject.keys().asSequence().mapNotNull { id ->
+            if (AchievementCatalog.all.none { it.id == id }) return@mapNotNull null
+            individualObject.optJSONObject(id)?.let { id to readStats(it) }
+        }.toMap()
+        Data(readStats(statsObject), unlocked, individualStats = individual)
     }.getOrElse {
         val hash = cfg.achievementDataJson.hashCode()
         if (lastCorruptJsonHash != hash) {
@@ -389,40 +436,43 @@ object AchievementTracker {
     }
 
     private fun write(cfg: AppConfig, data: Data) {
-        val stats = data.stats
         cfg.achievementDataJson = JSONObject()
-            .put("stats", JSONObject()
-                .put("firstOpenAt", stats.firstOpenAt)
-                .put("startCount", stats.startCount)
-                .put("totalRunMs", stats.totalRunMs)
-                .put("runStartedAt", stats.runStartedAt)
-                .put("lastCheckpointAt", stats.lastCheckpointAt)
-                .put("streakDays", stats.streakDays)
-                .put("lastActiveDay", stats.lastActiveDay)
-                .put("totalReplies", stats.totalReplies)
-                .put("ruleReplies", stats.ruleReplies)
-                .put("aiReplies", stats.aiReplies)
-                .put("sessionReplies", stats.sessionReplies)
-                .put("burstMax", stats.burstMax)
-                .put("takeoverCount", stats.takeoverCount)
-                .put("selfHealCount", stats.selfHealCount)
-                .put("awayStage", stats.awayStage)
-                .put("nightBlocked", stats.nightBlocked)
-                .put("politeReplies", stats.politeReplies)
-                .put("nightVisitor", stats.nightVisitor)
-                .put("personasUsed", JSONArray(stats.personasUsed.toList()))
-                .put("pagesVisited", JSONArray(stats.pagesVisited.toList()))
-                .put("ballTapTimes", JSONArray(stats.ballTapTimes))
-                .put("namedOnce", stats.namedOnce)
-                .put("miaoKaomojiSeen", stats.miaoKaomojiSeen)
-                .put("genshinLaunched", stats.genshinLaunched)
-                .put("fromLauncher", stats.fromLauncher)
-                .put("todayKey", stats.todayKey)
-                .put("todayReplies", stats.todayReplies)
-                .put("quietDayQualified", stats.quietDayQualified))
+            .put("stats", statsJson(data.stats).put("individualStats", JSONObject().apply {
+                data.individualStats.forEach { (id, stats) -> put(id, statsJson(stats)) }
+            }))
             .put("unlocked", JSONObject().apply { data.unlocked.forEach { (id, at) -> put(id, at) } })
             .toString()
     }
+
+    private fun statsJson(stats: AchievementStats): JSONObject = JSONObject()
+        .put("firstOpenAt", stats.firstOpenAt)
+        .put("startCount", stats.startCount)
+        .put("totalRunMs", stats.totalRunMs)
+        .put("runStartedAt", stats.runStartedAt)
+        .put("lastCheckpointAt", stats.lastCheckpointAt)
+        .put("streakDays", stats.streakDays)
+        .put("lastActiveDay", stats.lastActiveDay)
+        .put("totalReplies", stats.totalReplies)
+        .put("ruleReplies", stats.ruleReplies)
+        .put("aiReplies", stats.aiReplies)
+        .put("sessionReplies", stats.sessionReplies)
+        .put("burstMax", stats.burstMax)
+        .put("takeoverCount", stats.takeoverCount)
+        .put("selfHealCount", stats.selfHealCount)
+        .put("awayStage", stats.awayStage)
+        .put("nightBlocked", stats.nightBlocked)
+        .put("politeReplies", stats.politeReplies)
+        .put("nightVisitor", stats.nightVisitor)
+        .put("personasUsed", JSONArray(stats.personasUsed.toList()))
+        .put("pagesVisited", JSONArray(stats.pagesVisited.toList()))
+        .put("ballTapTimes", JSONArray(stats.ballTapTimes))
+        .put("namedOnce", stats.namedOnce)
+        .put("miaoKaomojiSeen", stats.miaoKaomojiSeen)
+        .put("genshinLaunched", stats.genshinLaunched)
+        .put("fromLauncher", stats.fromLauncher)
+        .put("todayKey", stats.todayKey)
+        .put("todayReplies", stats.todayReplies)
+        .put("quietDayQualified", stats.quietDayQualified)
 
     private fun readStats(o: JSONObject) = AchievementStats(
         firstOpenAt = o.optLong("firstOpenAt"),

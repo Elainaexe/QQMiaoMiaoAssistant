@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="author_story_title">作者想说的一些话</string>
+    <string name="author_story_intro">如果你在桂林，刚好想清灰，一定要来看看我的经历喵。</string>
+    <string name="author_story_before_advice">本来一直想清灰，但是奈何没有时间。最近有点时间，就去了解了一下附近的清灰店，发现好多官方店关门有点早，对不上我的时间。于是我就去询问 DeepSeek 有没有关门晚一点的清灰店，DeepSeek 给的建议是：</string>
+    <string name="author_story_discovery">我本来是想去中软现代城三楼的，结果导航到那里迷路了，找不到入口，在那里转了半天。想放弃了，打算回去时，突然发现了这一家：</string>
+    <string name="author_story_cleaning">这家店是 10 月 16 日新开业的，刚好我 11 月 16 日去清灰，又刚好迷路碰上了，很幸运地吃上了开店福利：99 块钱清灰，还换了相变片。老板还打算给我换凝胶，但是我的凝胶状况还挺不错，就没换。甚至我付款的时候，老板的收款码都还没开通，我一时还付不了款。</string>
+    <string name="author_story_owner">老板人相当好，挺年轻的，人没什么架子，从小打 LOL、CF，是一个电脑大手子。清灰技术相当可以，对电脑硬件和不同厂商设计的理解都相当在线。</string>
+    <string name="author_story_upstairs">据老板说，楼上也有清灰店，但是很贵，可能就是 DeepSeek 给我推荐的那个，这点我就没确认了。</string>
+    <string name="author_story_video">24298664691，这是老板的抖音号。我去清灰的那天是 11 月 16 日，他应该会在当天发布我这台电脑的清灰视频，大家可以去看看。</string>
+    <string name="author_story_navigation">听了我的经历，如果你也想去的话，可以导航到“桂林会展国际酒店”，如下图：</string>
+    <string name="author_story_directions">到酒店后，向左走 100 多米就可以看到了。</string>
+    <string name="author_story_closing">以上是我自己的经历，所以分享给大家，并不是我打广告。我只是觉得这家店的体验真的很可以。</string>
+    <string name="author_story_deepseek_description">DeepSeek 推荐关门较晚的桂林电脑清灰店的聊天截图</string>
+    <string name="author_story_shop_description">作者偶遇的锐拓电脑科技门头照片</string>
+    <string name="author_story_hotel_description">用于寻找店铺的桂林会展国际酒店门头照片</string>
+</resources>

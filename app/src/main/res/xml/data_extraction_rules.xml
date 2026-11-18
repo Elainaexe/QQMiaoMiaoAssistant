@@ -1,11 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
+        <exclude domain="sharedpref" path="assistant_session.xml" />
+        <exclude domain="sharedpref" path="reply_intents.xml" />
         <exclude domain="sharedpref" path="miaomiao_config.xml" />
         <exclude domain="file" path="miaomiao.log" />
+        <exclude domain="file" path="exports/" />
+        <exclude domain="file" path="backup/" />
     </cloud-backup>
     <device-transfer>
+        <exclude domain="sharedpref" path="assistant_session.xml" />
+        <exclude domain="sharedpref" path="reply_intents.xml" />
         <exclude domain="sharedpref" path="miaomiao_config.xml" />
         <exclude domain="file" path="miaomiao.log" />
+        <exclude domain="file" path="exports/" />
+        <exclude domain="file" path="backup/" />
     </device-transfer>
 </data-extraction-rules>

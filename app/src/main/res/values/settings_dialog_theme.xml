@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Miaomiao.SettingsDialog" parent="android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#A9472A</item>
+        <item name="android:textColorPrimary">#4A3B32</item>
+        <item name="android:textColorSecondary">#77695F</item>
+        <item name="android:windowBackground">@drawable/settings_dialog_surface</item>
+        <item name="android:backgroundDimAmount">0.32</item>
+        <item name="android:buttonBarButtonStyle">@style/Widget.Miaomiao.SettingsDialogButton</item>
+    </style>
+    <style name="Widget.Miaomiao.SettingsDialogButton" parent="android:style/Widget.Material.Light.Button.Borderless">
+        <item name="android:textColor">#A9472A</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+    </style>
+</resources>

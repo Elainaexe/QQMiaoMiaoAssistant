@@ -40,6 +40,7 @@ object HistoryLog {
         val app = context.applicationContext
         ctx = app
         debugEnabled = runCatching { AppConfig(app).debugLogs }.getOrDefault(false)
+        DecisionLog.init(app)
         loadIntoMemory()
     }
 
@@ -65,6 +66,7 @@ object HistoryLog {
     @Synchronized
     fun clear() {
         entries.clear()
+        DecisionLog.clear()
         ctx?.let { logFile(it).delete() }
     }
 
@@ -92,6 +94,8 @@ object HistoryLog {
                 append("导出时间：").append(stamp).append("\n\n")
                 append("留存范围：最近至多 ${HistoryLogPolicy.DISK_ENTRIES} 条，文件按 8 MiB 上限滚动；界面保留最近 $MAX 条。\n\n")
                 if (lines.isEmpty()) append("（暂无记录）\n") else append(lines.joinToString("\n")).append('\n')
+                append("\n结构化决策回放（JSONL）\n").append(DecisionLog.replay()).append("\n动作账本（JSONL）\n")
+                append(runCatching { ActionJournal.export(context) }.getOrElse { "账本读取失败，原文件已保留" })
             },
             Charsets.UTF_8
         )

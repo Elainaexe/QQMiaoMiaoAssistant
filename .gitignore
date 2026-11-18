@@ -45,6 +45,9 @@ keystore.properties
 .DS_Store
 Thumbs.db
 
+# Local verified AstrBot image and native build inputs
+runtime-inputs/
+
 # Local provenance and verification output; excluded from the source delivery
 SOURCE_SNAPSHOT.json
 .android-home/

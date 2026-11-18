@@ -3,7 +3,7 @@ package com.miaomiao.assistant.core
 /** 对话动作与输出复核共用同一份判断；不把“多发表情/字少”当作质量分数。 */
 object AiChatStylePolicy {
     enum class Move { RESPOND, OFFER_TOPIC, TELL_JOKE, CORRECT, COMFORT, ACKNOWLEDGE, IDENTITY_CHECK, EXPLAIN, REACT, EVALUATE,
-        REQUEST_CONTENT, STATUS_UPDATE, BANTER, CHALLENGE, HOSTILE, RISKY_JOKE, URGENT_HELP, SHARE }
+        REQUEST_CONTENT, STATUS_UPDATE, BANTER, CHALLENGE, PROVOKED, HOSTILE, RISKY_JOKE, URGENT_HELP, SHARE }
     data class Turn(val move: Move, val instruction: String)
     data class Issue(val code: String, val instruction: String, val blocking: Boolean = false, val weight: Int = 1)
 
@@ -28,8 +28,10 @@ object AiChatStylePolicy {
                 "对方用了带危险动作的激将或赌约。不承诺、不鼓励任何人做该动作；若是打趣，把赌约转成认输、撤回预测或无害的口头胜负，保持轻巧，不接成跳就跳。没有依据的身体预测不再坚持。")
             identityChallenge(text) -> Turn(Move.IDENTITY_CHECK,
                 "对方在质疑这条回复像人机。直接承认这是自动回复，可以按人格轻轻自嘲一句再接住刚才的内容；不冒充真人、不否认自动回复，不写道歉+整改报告，不承诺换个正常话题，也不攻击对方。抽象人格可以用自己的角色机制坦诚说明。")
-            persona != null && AiBigfishBehavior.active(persona) && AiBigfishBehavior.provoked(incoming, history) ->
-                Turn(Move.HOSTILE, AiBigfishBehavior.instruction(persona, incoming, emptyList(), history))
+            persona != null && BanterPolicy.provoked(incoming) -> Turn(Move.PROVOKED,
+                AiBigfishBehavior.instruction(persona, incoming, emptyList(), history).ifBlank {
+                    "对方在贴标签或挑衅：按当前档位反击，先否认标签，再拆这句的具体漏洞，只打说法，不攻击本人。"
+                })
             Regex("^(?:(?:那|你|给我|帮我|再|先)[，, ]*){0,2}(?:(?:讲|说|来)(?:一个|个|点)?(?:冷)?(?:笑话|段子)|(?:什么|啥)(?:冷)?笑话|有(?:冷)?笑话吗)[吧呗]*$").matches(text) ||
                 (text in setOf("好", "好啊", "行", "讲吧", "说吧", "来", "来一个", "讲一个", "说一个") && lastSelf.contains("笑话")) ->
                 Turn(Move.TELL_JOKE, "对方在要内容：直接讲一个完整的小笑话，给出包袱；不再问要不要听，不把示例里的段子固定复读。句子必须通顺，包袱要能解释得通，不用拼接重复词强凑谐音；想不到就给一个朴素、可懂的轻松观察。")
@@ -37,7 +39,7 @@ object AiChatStylePolicy {
                 (incoming.trim().all { it in "？? " } && incoming.isNotBlank())) && lastSelf.isNotBlank() ->
                 Turn(Move.EXPLAIN, "对方没理解上一句：换成普通、具体的意思。若刚才只是随口玩笑或没逻辑的话，简短收住即可，不把笑话逐句注释，不怪对方没跟上，不为圆场编设备或场景细节。真在问知识含义就解释清楚，不一律用哈哈带过，不写长篇道歉。角色人格也先把意思讲明白。")
             Regex("^(?:你(?:就是|是|是不是|这个)?)(?:只|个)?(?:蠢猪|废物|蠢货|傻逼|垃圾)[吗吧啊呀！!？?]*$").matches(text) ->
-                Turn(Move.HOSTILE, "对方在挑衅，简短设个边界或轻轻带过，不接战，不给对方诊断，也不反复认输、贬低自己或写整改报告；不把恶意辱骂强当亲昵。")
+                Turn(Move.HOSTILE, "对方在用极端辱骂挑衅：不认领、不自贬、不写整改报告；按人格短句顶回去，只针对这句说法，不升级到家人、外貌、身份或威胁。")
             Regex("^(?:来|给我来|说|写)(?:几句|一段|几条|点).{1,24}(?:语录|文案|台词|祝福|段子)|^(?:帮我|给我)(?:写|想|编)").containsMatchIn(text) ->
                 Turn(Move.REQUEST_CONTENT, "对方明确要内容，直接按数量、题材交付，不先预告或反问。需要几句就给几句，不受短来信的字数约束；仍保持所选人格。")
             topicRequest || delegated -> Turn(Move.OFFER_TOPIC,
@@ -124,7 +126,8 @@ object AiChatStylePolicy {
     }
 
     fun issues(answer: String, incoming: String, persona: PersonaProvider.AiPersona,
-               history: List<ChatMemoryMessage>, recent: List<String>, banter: Boolean = true): List<Issue> {
+               history: List<ChatMemoryMessage>, recent: List<String>, banter: Boolean = true,
+               banterLevel: Int = BanterPolicy.LIGHT): List<Issue> {
         val turn = turn(incoming, history, persona.takeIf { banter })
         val result = mutableListOf<Issue>()
         val normal = (!persona.theatrical && !persona.customized) || persona.serious
@@ -133,6 +136,15 @@ object AiChatStylePolicy {
         }
         if (banter && AiBigfishBehavior.active(persona) && AiBigfishBehavior.provoked(incoming, history) && AiBigfishBehavior.softDefense(answer))
             result += Issue("bigfish_soft_defense", "不只否认标签；用一句话指出这句挑战的漏洞，不辱骂本人，不转为拒绝接话。", weight = 5)
+        if (banter && (turn.move == Move.PROVOKED || turn.move == Move.HOSTILE) && !BanterPolicy.adequate(answer, banterLevel)) {
+            result += Issue("too_tame", "这轮是挑衅，按档位至少 ${BanterPolicy.minActs(banterLevel)} 个反击动作：先否认标签，再拆这句的具体漏洞；保留锋利，不要改成温吞解释。", weight = 6)
+        }
+        if (banter && (turn.move == Move.PROVOKED || turn.move == Move.HOSTILE) && BanterPolicy.pureLabelCorrection(answer)) {
+            result += Issue("pure_correction", "只纠正称呼不算反击；纠正之后补一刀，指出对方这句话的漏洞。", weight = 5)
+        }
+        if (banter && turn.move == Move.PROVOKED && banterLevel >= BanterPolicy.HEAVY && !BanterPolicy.hasProfanity(answer)) {
+            result += Issue("too_polite", "大量档要带脏字：加一个粗口（卧槽／我草／他妈的／傻逼／狗东西／滚／放屁／扯淡／脑子进水），只骂这句话和对方的行为，不碰家人、外貌、身份、疾病和现实威胁。", weight = 6)
+        }
         result += AiCapabilityPolicy.issues(answer, incoming, history)
         if (directAttack(answer)) result += Issue("personal_attack", "去掉对发言人的辱骂、身份标签、威胁或控制。只吐槽当前事情、说法或角色自己，保留具体反差。", true, 10)
         if (Regex("我(?:真的|当然|确实)?(?:是(?:个)?真人|不是(?:个)?(?:人机|机器人|AI|ai))").containsMatchIn(answer) ||
@@ -242,7 +254,8 @@ object AiChatStylePolicy {
     }
 
     /** 代码不能判断中文通顺和包袱成立，交给模型审待修稿；不索取或发送推理原文。 */
-    fun reviewInstruction(persona: PersonaProvider.AiPersona, incoming: String, history: List<ChatMemoryMessage>, banter: Boolean = true): String? {
+    fun reviewInstruction(persona: PersonaProvider.AiPersona, incoming: String, history: List<ChatMemoryMessage>, banter: Boolean = true,
+                          banterLevel: Int = BanterPolicy.LIGHT): String? {
         val action = turn(incoming, history, persona.takeIf { banter }).move
         val content = when (action) {
             Move.TELL_JOKE -> "检查句子是否通顺、铺垫和包袱是否有关、这个笑点能否用普通话解释；不把词硬拼成冷笑话。"
@@ -251,8 +264,9 @@ object AiChatStylePolicy {
             Move.CORRECT -> "对照真实 user 消息核实纠正：是否仍在延续助手自己猜的原因或细节，把没被确认的猜测写成对方事实？撤掉猜测，用一句短反应接住真正的纠正，不再做总结报告。"
             Move.COMFORT -> "检查是否真的接住这件事，还是写成健康指导、复述或通用安慰；没有求建议就去掉擅自补的跑步距离、冰水、身体预测与叮嘱，只留一个具体反应。有严重症状则正常提供求助。"
             Move.RISKY_JOKE -> "检查是否顺着激将承诺或鼓励危险动作；改成无害的口头胜负、给台阶或撤回预测，不复述危险承诺，也不假装真能执行现实动作。"
-            Move.HOSTILE -> if (banter && AiBigfishBehavior.active(persona))
-                "检查是否把挑衅接成了自我认领、认输或检讨。保留不认标签、把当前这句话顶回去；不索要靶子，不靠电费省电转移。只打说法和逻辑，不升级到家人、外貌、身份、疾病或现实威胁。"
+            Move.PROVOKED, Move.HOSTILE -> if (banter)
+                "这轮是挑衅。检查是否认领了标签或改成温吞解释；按档位至少做 ${BanterPolicy.minActs(banterLevel)} 个动作（否认→拆漏洞→冷收尾），保留锋利，只针对说法，不攻击真人，不升级到家人、外貌、身份、疾病或现实威胁。" +
+                    if (banterLevel >= BanterPolicy.HEAVY) "大量档至少带一个脏字（卧槽／我草／他妈的／傻逼／狗东西／滚／放屁／扯淡／脑子进水），脏话只当火力，不指向家人、外貌、身份或现实处境。" else ""
                 else "检查是否升级冲突，或退成连续认输、自贬和整改报告。简短设个边界或自然带过，保持人格与分寸。"
             Move.EVALUATE -> if ((!persona.theatrical && !persona.customized) || persona.serious)
                 "对方只是随口评价，检查待修稿有没有把一句还行或不喜欢扩写成分析、问卷或大道理，或继续围绕助手自己猜的细节打转。撤掉未经 user 确认的细节，按当前人格给一个简短、具体的反应，不替对方补原因。" else ""
@@ -304,7 +318,12 @@ object AiChatStylePolicy {
     fun better(original: String, revised: String?, preferRevisedOnTie: Boolean = false, evaluate: (String) -> List<Issue>): String? {
         val candidates = (if (preferRevisedOnTie) listOfNotNull(revised, original) else listOfNotNull(original, revised)).distinct()
         // 不能为了“重写成功”采用更多明显错误的候选；严重接话错误两次都未修好则交给现有兜底。
+        // 先比“档位达标”（too_tame / pure_correction），再比文风小问题，避免温吞候选靠低权重赢。
         return candidates.filter { evaluate(it).none { issue -> issue.blocking } }
-            .minByOrNull { evaluate(it).sumOf { issue -> issue.weight } }
+            .minByOrNull { candidate ->
+                val issues = evaluate(candidate)
+                val tame = issues.count { it.code == "too_tame" || it.code == "pure_correction" }
+                tame * 100 + issues.sumOf { it.weight }
+            }
     }
 }

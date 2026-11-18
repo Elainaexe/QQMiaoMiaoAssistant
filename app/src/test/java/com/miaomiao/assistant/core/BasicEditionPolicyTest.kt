@@ -4,6 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BasicEditionPolicyTest {
+    @Test fun fullEditionNumericsTextQueuesAndFutureFlagsAreStrippedTogether() {
+        val imported = StructuredJson.obj("""{"proactive_enabled":true,"proactive_post_interval_min":5,
+            "proactive_persona":"bigfish","proactive_queue_json":"old work","proactive_new_future_flag":true,
+            "bridge_token":"private","astrbot_path":"old","ai_enabled":true,"reply_cooldown":3}""")
+        val clean = BasicEditionPolicy.sanitizeForBasic(imported)
+        assertEquals(setOf("ai_enabled", "reply_cooldown"), clean.keys)
+        assertEquals(7, imported.size - clean.size)
+    }
+
     @Test fun importedOrPersistedFullEditionFlagsCannotEnableAutonomousActions() {
         val imported = StructuredJson.obj("""{"proactive_enabled":true,"proactive_post_enabled":true,
             "proactive_forward_enabled":true,"proactive_quote_today":true,"proactive_draft_enabled":true,

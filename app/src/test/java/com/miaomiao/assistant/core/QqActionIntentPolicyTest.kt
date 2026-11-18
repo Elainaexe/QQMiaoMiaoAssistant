@@ -57,4 +57,12 @@ class QqActionIntentPolicyTest {
         assertFalse(ChatTypeProbe.needed(true, true, true))
         assertFalse(ChatTypeProbe.needed(null, false, false))
     }
+
+    @Test fun privateOnlyAiRequiresTypeProbeEvenWhenReplyScopeAllowsAllChats() {
+        assertTrue(ChatTypeProbe.needed(null, scopeRequiresType = false, actionsNeedType = false,
+            aiRequiresPrivateType = true))
+        assertFalse(ChatTypeProbe.needed(false, false, false, aiRequiresPrivateType = true))
+        assertFalse(ChatTypeProbe.needed(true, false, false, aiRequiresPrivateType = true))
+        assertFalse(ChatTypeProbe.needed(null, false, false, aiRequiresPrivateType = false))
+    }
 }

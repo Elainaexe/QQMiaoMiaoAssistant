@@ -12,13 +12,28 @@ if (-not (Test-Path $ks)) {
 }
 
 $gradlew = Join-Path $root "gradlew.bat"
-if (Test-Path $gradlew) {
-    & $gradlew -p $root assembleRelease
-} else {
-    Write-Host "[*] 未找到 gradlew，改用系统 gradle 命令..."
-    & gradle -p $root assembleRelease
+if (-not (Test-Path -LiteralPath $gradlew)) {
+    throw "缺少 gradlew.bat，无法使用项目指定的 Gradle 版本。"
+}
+& $gradlew -p $root assembleRelease
+if ($LASTEXITCODE -ne 0) {
+    throw "Release 构建失败（退出码 $LASTEXITCODE），未复制任何 APK。"
+}
+
+$releaseDir = Join-Path $root "app\build\outputs\apk\release"
+$metadata = Get-Content -LiteralPath (Join-Path $releaseDir "output-metadata.json") -Raw | ConvertFrom-Json
+if ($metadata.variantName -ne "release" -or @($metadata.elements).Count -ne 1) {
+    throw "Release 产物信息不符合预期，未复制任何 APK。"
+}
+$outputName = $metadata.elements[0].outputFile
+if ([IO.Path]::GetFileName($outputName) -ne $outputName -or $outputName -notmatch '\.apk$' -or $outputName -match 'unsigned') {
+    throw "没有生成正式签名 APK，请检查 keystore.properties。"
+}
+$apk = Join-Path $releaseDir $outputName
+if (-not (Test-Path -LiteralPath $apk -PathType Leaf)) {
+    throw "构建输出的 APK 不存在，未复制任何文件。"
 }
 
 New-Item -ItemType Directory -Force -Path (Join-Path $root "dist") | Out-Null
-Get-ChildItem "$root\app\build\outputs\apk\release\*.apk" | Copy-Item -Destination (Join-Path $root "dist")
+Copy-Item -LiteralPath $apk -Destination (Join-Path $root "dist")
 Write-Host "[√] 打包完成，正式 APK 在 dist/ 目录"

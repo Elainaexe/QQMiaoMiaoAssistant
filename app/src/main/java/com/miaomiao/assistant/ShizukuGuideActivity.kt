@@ -105,7 +105,7 @@ class ShizukuGuideActivity : Activity() {
             setOnClickListener { finish() }
         })
 
-        setContentView(ScrollView(this).apply { addView(root) })
+        setContentView(ScrollView(this).apply { addView(root); post { com.miaomiao.assistant.ui.SettingsPageStyle.page(root) } })
     }
 
     // ---- UI 工具 ----
@@ -117,7 +117,7 @@ class ShizukuGuideActivity : Activity() {
         setTextColor(Color.parseColor("#4A3B32"))
     }
 
-    private fun section(text: String): TextView = TextView(this).apply {
+    private fun section(text: String): TextView = com.miaomiao.assistant.ui.SettingsHeading(this, pageTitle = false).apply {
         this.text = text
         textSize = 16f
         typeface = Typeface.DEFAULT_BOLD

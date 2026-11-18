@@ -108,7 +108,7 @@ internal fun MainActivity.diagnoseDialog() {
         appendLine("后台记消息：${if (cfg.backgroundReplyEnabled) "已开启" else "未开启"}")
     }.trim()
 
-    AlertDialog.Builder(this)
+    com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
         .setTitle("🔍 一键检查一下")
         .setMessage(report)
         .setPositiveButton("复制结果") { _, _ ->
@@ -136,14 +136,14 @@ internal fun MainActivity.selfTestDialog() {
         hint = "输入要测试的消息，如：在吗"
         setText("在吗")
     }
-    AlertDialog.Builder(this)
+    com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
         .setTitle("🧪 模拟来消息（只测匹配，不真发）")
-        .setView(et)
+        .setView(com.miaomiao.assistant.ui.UiAnnotations.watch(et))
         .setPositiveButton("测试") { _, _ ->
             val txt = et.text.toString().trim()
             HistoryLog.add("试了一条来消息: ${txt.take(30)}")
             val result = AutoReplyEngine.dryRun(cfg, txt)
-            AlertDialog.Builder(this)
+            com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
                 .setTitle("测试结果")
                 .setMessage(result)
                 .setPositiveButton("好", null)
@@ -209,7 +209,7 @@ internal fun MainActivity.shareLatestQqNodeProbe() {
     val archives = QqNodeProbe.history(this)
     if (archives.isNotEmpty()) {
         val format = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.getDefault())
-        AlertDialog.Builder(this).setTitle("选择 QQ 页面采集记录（最近 12 次）")
+        com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle("选择 QQ 页面采集记录（最近 12 次）")
             .setItems(archives.map { "${format.format(java.util.Date(it.lastModified()))} · ${it.length() / 1024} KB" }.toTypedArray()) { _, index ->
                 shareQqProbeFile(archives[index])
             }.setNegativeButton("取消", null).show()
@@ -280,7 +280,7 @@ internal fun MainActivity.installBundledShizuku() {
     // 未安装：先确认「安装未知应用」权限（Android 8+ 才有该运行时授权）
     val canInstall = Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()
     if (!canInstall) {
-        AlertDialog.Builder(this)
+        com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
             .setTitle("需要开启「安装未知应用」")
             .setMessage("本 App 内置了官方 Shizuku 安装包（无需联网下载）。\n\n下一步将带你到系统设置，请打开「允许安装未知应用」开关，返回本 App 再点一次本按钮即可安装。\n\n装好后跟着教程：打开 Shizuku → 通过无线调试启动（配对）→ 回来点授权 → 看到「权限正常」就成功了。")
             .setPositiveButton("去开启") { _, _ -> openUnknownAppSources() }
@@ -343,7 +343,7 @@ internal fun MainActivity.localUpdateDialog() {
 
     if (candidates.isEmpty()) {
         HistoryLog.add("本地更新：Download 里没找到本 App 的安装包（当前 $curStr）")
-        AlertDialog.Builder(this)
+        com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
             .setTitle("没找到本地更新包")
             .setMessage("把新版本安装包放到手机的「Download/下载」目录，\n再点这里就能覆盖升级。\n\n当前版本：$curStr")
             .setPositiveButton("好", null)
@@ -358,7 +358,7 @@ internal fun MainActivity.localUpdateDialog() {
         append("\n将安装最新：v").append(newest.second).append("（").append(newest.third).append("）")
     }
     HistoryLog.add("本地更新：找到 ${candidates.size} 个安装包，最新 v${newest.second}(${newest.third})")
-    AlertDialog.Builder(this)
+    com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
         .setTitle("本地覆盖更新")
         .setMessage(msg)
         .setPositiveButton("安装") { _, _ ->

@@ -2,11 +2,10 @@ package com.miaomiao.assistant.core
 
 /** Edition constraints apply to stored values, imported configuration and future defaults. */
 object BasicEditionPolicy {
-    private val disabledFlags = setOf(
-        "proactive_enabled", "proactive_post_enabled", "proactive_forward_enabled",
-        "proactive_quote_today", "proactive_draft_enabled", "proactive_auto_execute",
-        "proactive_favorite_enabled", "proactive_idle_trigger", "proactive_timer_trigger"
-    )
+    fun forbiddenKey(key: String): Boolean = key.startsWith("proactive_") || key.startsWith("bridge_") || key.startsWith("astrbot_")
 
-    fun booleanSetting(key: String, requested: Boolean): Boolean = key !in disabledFlags && requested
+    /** Remove the whole family, including settings introduced by future full-edition releases. */
+    fun sanitizeForBasic(values: Map<String, *>): Map<String, *> = values.filterKeys { !forbiddenKey(it) }
+
+    fun booleanSetting(key: String, requested: Boolean): Boolean = !forbiddenKey(key) && requested
 }

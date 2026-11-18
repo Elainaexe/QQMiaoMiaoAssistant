@@ -3,9 +3,10 @@ package com.miaomiao.assistant.core
 /** A settings result belongs to a chat only after returning to that same chat. */
 class ChatTypeProbe(val target: String, val startedAt: Long) {
     companion object {
-        /** Full-scope replies still need a known type before contributing action context. */
-        fun needed(isGroup: Boolean?, scopeRequiresType: Boolean, actionsNeedType: Boolean): Boolean =
-            isGroup == null && (scopeRequiresType || actionsNeedType)
+        /** Action context and private-only AI also require type proof when reply scope allows all chats. */
+        fun needed(isGroup: Boolean?, scopeRequiresType: Boolean, actionsNeedType: Boolean,
+                   aiRequiresPrivateType: Boolean = false): Boolean =
+            isGroup == null && (scopeRequiresType || actionsNeedType || aiRequiresPrivateType)
     }
     enum class Page { CHAT, SETTINGS, LIST, OTHER }
     enum class Action { WAIT, TAP_SETTINGS, BACK, CONFIRMED, FAILED }

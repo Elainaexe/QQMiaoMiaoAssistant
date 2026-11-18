@@ -355,6 +355,7 @@ class QQAccessibilityService : AccessibilityService() {
     private var mischiefReturnedToQq = false
     private var mischiefStage = 0
     private var lastMischiefGamePackage = ""
+    private val genshinLaunchCue by lazy { GenshinLaunchCue(this, mainHandler) }
     private var lastBallUpdate = 0L
     private var lastSendDebugKey = ""
     /** 发送时改写按钮的隐藏原因，避免每次无障碍事件都刷同一行日志。 */
@@ -702,6 +703,7 @@ class QQAccessibilityService : AccessibilityService() {
         val cfg = config()
         val hideReason = when {
             isNodeProbeActive() -> "正在采集 QQ 页面"
+            isReplyPending() -> "正在自动回复"
             momentDraftRunner.blocksAutomation() || forwardRunner.busy || favoriteRunner.busy -> "正在执行 QQ 动作"
             cfg.processingMode != AppConfig.MODE_SEND -> "非发送时改写模式"
             !cfg.masterEnabled -> "消息改写已关闭"
@@ -863,7 +865,7 @@ class QQAccessibilityService : AccessibilityService() {
      */
     fun writeAndSend(text: String, expectedChat: String, continuation: com.miaomiao.assistant.core.AiBubblePolicy.Continuation? = null,
                      runId: Long = AssistantRuntime.generation,
-                     expectedPersona: PersonaProvider.AiPersona? = null, onResult: ((Boolean) -> Unit)? = null) {
+                     expectedPersona: PersonaProvider.AiPersona? = null, actionIdentity: String = "", onResult: ((Boolean) -> Unit)? = null) {
         // 以前这两处是静默 return：回复被丢掉时日志里什么都不留，排查时只能看到"消息检测到了但没回"，
         // 完全不知道是「正忙」还是「被限频/夜间/急停挡住」。现在都留痕。
         if (!AssistantRuntime.running || isNodeProbeActive()) {
@@ -907,7 +909,7 @@ class QQAccessibilityService : AccessibilityService() {
         }
 
         processing = true
-        fillAndSend(text, expectedChat, onResult, 0, continuation, runId, expectedPersona)
+        fillAndSend(text, expectedChat, onResult, 0, continuation, runId, expectedPersona, actionIdentity)
     }
 
     private fun sendBlockReason(root: AccessibilityNodeInfo, expectedChat: String, text: String,
@@ -951,7 +953,7 @@ class QQAccessibilityService : AccessibilityService() {
      */
     private fun fillAndSend(text: String, expectedChat: String, onResult: ((Boolean) -> Unit)?, attempt: Int,
                             continuation: com.miaomiao.assistant.core.AiBubblePolicy.Continuation?, runId: Long,
-                            expectedPersona: PersonaProvider.AiPersona?) {
+                            expectedPersona: PersonaProvider.AiPersona?, actionIdentity: String) {
         mainHandler.postDelayed(fill@{
             // 只有"真的把点击发送延后执行"了，才由那个延迟任务负责解除"回复中"；
             // 其余所有失败路径都在下面的 finally 里解除。handedOff = 已交给下一轮重试，也不解除。
@@ -991,7 +993,7 @@ class QQAccessibilityService : AccessibilityService() {
                         HistoryLog.add("自动回复：没找到输入框，已点一次底部输入条，0.6 秒后重试")
                         // 注意：**不解除"回复中"标记**，否则挂机以为发送结束了，会立刻离开会话页
                         handedOff = true
-                        fillAndSend(text, expectedChat, onResult, 1, continuation, runId, expectedPersona)
+                        fillAndSend(text, expectedChat, onResult, 1, continuation, runId, expectedPersona, actionIdentity)
                         return@fill
                     }
                 }
@@ -1025,6 +1027,8 @@ class QQAccessibilityService : AccessibilityService() {
                 sendClickScheduled = true
                 mainHandler.postDelayed(click@{
                     var sent = false
+                    var actionTicket: com.miaomiao.assistant.core.agent.ActionLedger.Entry? = null
+                    var clickReturned = false
                     var currentRoot: AccessibilityNodeInfo? = null
                     var send: AccessibilityNodeInfo? = null
                     try {
@@ -1071,9 +1075,25 @@ class QQAccessibilityService : AccessibilityService() {
                                 return@click
                             }
                             markSelfAction()
+                            if (!EditionAgent.reserveAction(this, expectedChat)) {
+                                HistoryLog.add("自动回复取消：达到动作预算或处于失败退避")
+                                return@click
+                            }
+                            val journal = com.miaomiao.assistant.util.ActionJournal.get(this)
+                            actionTicket = journal.begin("ui_text_reply", expectedChat, text + "|" + actionIdentity, identity = actionIdentity)
+                            if (actionTicket == null) {
+                                HistoryLog.add("自动回复取消：相同回复已有派发记录或结果未知，请先检查 QQ")
+                                return@click
+                            }
+                            com.miaomiao.assistant.util.DecisionLog.event("accessibility", expectedChat, "text_reply", "DISPATCHING", trace = actionTicket!!.id)
                             sent = send.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                            clickReturned = true
+                            journal.finish(actionTicket!!.id, if (sent) com.miaomiao.assistant.core.agent.ActionLedger.State.UNKNOWN
+                                else com.miaomiao.assistant.core.agent.ActionLedger.State.FAILED)
+                            com.miaomiao.assistant.util.DecisionLog.event("accessibility", expectedChat, "text_reply",
+                                if (sent) "UNKNOWN_CLICKED" else "FAILED", trace = actionTicket!!.id)
                             if (sent) {
-                                HistoryLog.add("自动回复已发送[$expectedChat]: $text")
+                                HistoryLog.add("自动回复已点击发送[$expectedChat]（无服务器回执，请核对 QQ）: $text")
                                 // 只有点击发送成功后才进入自消息缓存；写入输入框但未发出的草稿不能挡住来信。
                                 AssistantSentMessageCache.record(expectedChat, text)
                                 // 只有真发出去了才计入限频额度，否则失败的那次也占额度
@@ -1083,6 +1103,13 @@ class QQAccessibilityService : AccessibilityService() {
                             }
                         }
                     } catch (t: Throwable) {
+                        actionTicket?.let { ticket ->
+                            runCatching { com.miaomiao.assistant.util.ActionJournal.get(this).finish(ticket.id,
+                                com.miaomiao.assistant.core.agent.ActionLedger.State.UNKNOWN) }
+                            com.miaomiao.assistant.util.DecisionLog.event("accessibility", expectedChat, "text_reply", "UNKNOWN", trace = ticket.id)
+                            // A returned successful click still consumes the normal in-process reply watermark.
+                            if (!clickReturned) sent = false
+                        }
                         HistoryLog.add("自动回复失败：发送时出错（${t.javaClass.simpleName}）")
                     } finally {
                         send?.recycle()
@@ -1868,35 +1895,12 @@ class QQAccessibilityService : AccessibilityService() {
             if (n.isEditable && isChatInputLike(n, root)) return n
             n.recycle()
         }
-        // 2) 宽匹配：资源 ID 里带 input/edit/aio/reply 的可编辑节点。
-        //    QQ 各版本的资源 ID 命名非常乱（input / aio_input / et_input / chat_input / reply_edit…），
-        //    只靠 INPUT_IDS 那 5 个硬编码名字经常一个都命中不了 —— 实测用户日志里
-        //    "找不到输入框"出现了好几轮，回复从头到尾没发出去过，所以这里必须放宽。
-        val queue = ArrayDeque<AccessibilityNodeInfo>()
-        queue.addLast(root)
-        while (queue.isNotEmpty()) {
-            val n = queue.removeFirst()
+        // QQ 版本间 ID 不固定。一次遍历同时保留宽匹配和普通可编辑候选，避免整页扫描两遍。
+        return findRankedNode(root) { n ->
+            if (!n.isEditable || !isChatInputLike(n, root)) return@findRankedNode null
             val vid = n.viewIdResourceName?.lowercase().orEmpty()
-            if (n.isEditable && isChatInputLike(n, root) &&
-                (vid.contains("input") || vid.contains("edit") || vid.contains("aio") || vid.contains("reply"))
-            ) {
-                return n
-            }
-            for (i in 0 until n.childCount) {
-                n.getChild(i)?.let { queue.addLast(it) }
-            }
+            if (vid.contains("input") || vid.contains("edit") || vid.contains("aio") || vid.contains("reply")) 0 else 1
         }
-        // 3) 兜底：任意可编辑节点里，取第一个满足「聊天输入框」条件的
-        val q2 = ArrayDeque<AccessibilityNodeInfo>()
-        q2.addLast(root)
-        while (q2.isNotEmpty()) {
-            val n = q2.removeFirst()
-            if (n.isEditable && isChatInputLike(n, root)) return n
-            for (i in 0 until n.childCount) {
-                n.getChild(i)?.let { q2.addLast(it) }
-            }
-        }
-        return null
     }
 
     /** 搜索框特征：资源 ID / 描述里带 search、keyword，提示文字或描述写着「搜索」 */
@@ -2052,47 +2056,57 @@ class QQAccessibilityService : AccessibilityService() {
         return r.top >= (windowHeight(root) * 0.20f).toInt()
     }
 
-    /** 广度优先按资源 ID 找节点 */
+    /** 让 QQ 的节点提供器直接按 ID 查找，缺失 ID 不再触发每个 ID 一次整页遍历。 */
     private fun findNodeById(root: AccessibilityNodeInfo, id: String): AccessibilityNodeInfo? {
-        val queue = ArrayDeque<AccessibilityNodeInfo>()
-        queue.addLast(root)
-        while (queue.isNotEmpty()) {
-            val n = queue.removeFirst()
-            if (n.viewIdResourceName == id) return n
-            for (i in 0 until n.childCount) {
-                n.getChild(i)?.let { queue.addLast(it) }
-            }
-        }
-        return null
+        val matches = root.findAccessibilityNodeInfosByViewId(id)
+        val first = matches.firstOrNull()
+        matches.drop(1).forEach { it.recycle() }
+        return first
     }
 
-    
+    /** 一次遍历按优先级选择节点；返回独立节点，所有临时节点都在提前返回时回收。 */
+    private fun findRankedNode(root: AccessibilityNodeInfo, rank: (AccessibilityNodeInfo) -> Int?): AccessibilityNodeInfo? {
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.addLast(root)
+        var best: AccessibilityNodeInfo? = null
+        var bestRank = Int.MAX_VALUE
+        try {
+            while (queue.isNotEmpty()) {
+                val n = queue.removeFirst()
+                try {
+                    val score = rank(n)
+                    if (score != null && score < bestRank) {
+                        best?.recycle()
+                        best = AccessibilityNodeInfo.obtain(n)
+                        bestRank = score
+                        if (score == 0) return best
+                    }
+                    for (i in 0 until n.childCount) n.getChild(i)?.let { queue.addLast(it) }
+                } finally {
+                    if (n !== root) n.recycle()
+                }
+            }
+            return best
+        } catch (e: Exception) {
+            best?.recycle()
+            throw e
+        } finally {
+            while (queue.isNotEmpty()) queue.removeFirst().let { if (it !== root) it.recycle() }
+        }
+    }
 
     /** 找发送按钮（发送时改写吸附球 + 点击发送共用）；先精确 ID，再优先"可点击"的发送节点，最后退回任意含 send/文案"发送"的节点 */
     private fun findSendNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         for (id in SEND_IDS) {
             findNodeById(root, id)?.let { return it }
         }
-        findSendLike(root, clickableOnly = true)?.let { return it }
-        return findSendLike(root, clickableOnly = false)
-    }
-
-    /** 兜底：找"发送"按钮（viewId 含 send 或文字/描述为"发送"；clickableOnly=true 时只认可点击的按钮容器） */
-    private fun findSendLike(root: AccessibilityNodeInfo, clickableOnly: Boolean): AccessibilityNodeInfo? {
-        val queue = ArrayDeque<AccessibilityNodeInfo>()
-        queue.addLast(root)
-        while (queue.isNotEmpty()) {
-            val n = queue.removeFirst()
+        return findRankedNode(root) { n ->
             val vid = n.viewIdResourceName.orEmpty()
             val text = n.text?.toString().orEmpty()
             val desc = n.contentDescription?.toString().orEmpty()
             val isSend = vid.contains("send") || text == "发送" || desc == "发送"
-            if (isSend && (!clickableOnly || n.isClickable)) return n
-            for (i in 0 until n.childCount) {
-                n.getChild(i)?.let { queue.addLast(it) }
-            }
+            if (!isSend) null else if (n.isClickable) 0 else 1
         }
-        return null
     }
 
     /** 供息屏挂机心跳取当前窗口根节点（调用方负责 recycle） */
@@ -2172,6 +2186,8 @@ class QQAccessibilityService : AccessibilityService() {
     }
 
     /** 首页一键启动：清空列表基线并启动心跳。亮屏运行也需要它。 */
+    fun ensureAssistantPilot() { if (!sleepPilotRunning) startAssistantPilot() }
+
     fun startAssistantPilot() {
         AchievementTracker.startRun(this, config())
         // A new run starts with a clean handoff state; activity from the previous
@@ -2207,7 +2223,7 @@ class QQAccessibilityService : AccessibilityService() {
         )
         HistoryLog.add("运行版本=QQ喵喵助手（不含 AI 全自动接管）；AI主动接管／说说／转发／随机收藏=不可用；保留改写、规则和AI文字自动回复")
         val packageInfo = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull()
-        HistoryLog.add("运行代码标识=20261110-no-ai-takeover；构建时间=${com.miaomiao.assistant.BuildConfig.BUILD_TIME_MS}；firstInstallTime=${packageInfo?.firstInstallTime ?: 0}；lastUpdateTime=${packageInfo?.lastUpdateTime ?: 0}；QQ 节点采集=连续3次/多窗口/保留12份；未读处理=最多5条合并；页面恢复=语义返回/拉起/暂停，最多2次")
+        HistoryLog.add("运行代码标识=20261118-banter-profanity；构建时间=${com.miaomiao.assistant.BuildConfig.BUILD_TIME_MS}；firstInstallTime=${packageInfo?.firstInstallTime ?: 0}；lastUpdateTime=${packageInfo?.lastUpdateTime ?: 0}；QQ 节点采集=连续3次/多窗口/保留12份；未读处理=最多5条合并；页面恢复=语义返回/拉起/暂停，最多2次")
         // 启动时记录一次 Shizuku 的真实 shell 能力，便于区分“未安装/未授权”和“已授权但
         // 不是 shell uid”。后续亮度恢复、BACK、拉起 QQ 的失败不必再靠猜。
         HistoryLog.add("自动回复·Shizuku 检查：${ShizukuBridge.describe().replace('\n', '；')}")
@@ -2217,6 +2233,7 @@ class QQAccessibilityService : AccessibilityService() {
 
     /** 离开提醒不依赖 QQ 列表扫描心跳，因此单独运行；内部会严格检查当前启动组合。 */
     fun startMischiefMonitor() {
+        genshinLaunchCue.cancel()
         mainHandler.removeCallbacks(mischiefRunnable)
         // 新一轮托管从当前前台游戏重新开始识别，避免上一次停止时的包名记忆吞掉提示。
         lastMischiefGamePackage = ""
@@ -2224,6 +2241,7 @@ class QQAccessibilityService : AccessibilityService() {
     }
 
     private fun stopMischiefMonitor(reset: Boolean = true) {
+        genshinLaunchCue.cancel()
         mainHandler.removeCallbacks(mischiefRunnable)
         if (reset) resetMischiefSession()
     }
@@ -2237,8 +2255,8 @@ class QQAccessibilityService : AccessibilityService() {
     private fun mischiefTick() {
         try {
             val cfg = config()
+            if (!AssistantRuntime.running) genshinLaunchCue.cancel()
             if (isNodeProbeActive()) return
-            // Basic edition retains the existing optional extras, without AI action scheduling.
             if (AssistantRuntime.running) {
                 AchievementTracker.checkpoint(this, cfg)
                 val activePackage = foregroundApplicationPackage()
@@ -2248,26 +2266,35 @@ class QQAccessibilityService : AccessibilityService() {
                 val activeGame = if (activePackage.isNotBlank() && activePackage != packageName) {
                     gameAnnouncement(activePackage, activeGameLabel)
                 } else null
-                // 原神成就只依赖真实前台包名/应用名，不依赖是否能生成启动提示。
-                // 某些系统会暂时拿不到应用分类或应用名，但包名仍足以确认原神。
-                if (activePackage.isNotBlank() &&
-                    GamePackageMatcher.isGenshin(activePackage, activeGameLabel)
-                ) {
-                    AchievementTracker.recordGenshinLaunch(this, cfg)
-                }
+                val genshin = activePackage.isNotBlank() && GamePackageMatcher.isGenshin(activePackage, activeGameLabel)
+                val canAnnounce = cfg.mischiefEnabled && cfg.autoReplyEnabled && !cfg.emergencyStop && !cfg.silentMode
+                if (!canAnnounce) genshinLaunchCue.cancel()
                 if (activeGame != null && activePackage != lastMischiefGamePackage) {
                     lastMischiefGamePackage = activePackage
-                    // 游戏启动提示只是通知和 Toast，不会导航或打断列表扫描，
-                    // 因此不能被“找新消息/scanList”模式挡住。
-                    if (cfg.mischiefEnabled && cfg.autoReplyEnabled && !cfg.emergencyStop && !cfg.silentMode) {
-                        // 每个游戏都有即时文字提示，不依赖是否刚好解锁了成就或通知权限。
-                        Toast.makeText(this, activeGame, Toast.LENGTH_LONG).show()
-                        postMischiefNotification(5000 + activePackage.hashCode().and(0x3ff), activeGame)
-                        HistoryLog.add("离开提醒彩蛋：检测到游戏前台 $activePackage，已显示启动提示")
+                    if (canAnnounce) {
+                        val runId = AssistantRuntime.generation
+                        val showAnnouncement = {
+                            if (genshin) AchievementTracker.recordGenshinLaunch(this, cfg)
+                            Toast.makeText(this, activeGame, Toast.LENGTH_LONG).show()
+                            postMischiefNotification(5000 + activePackage.hashCode().and(0x3ff), activeGame)
+                            HistoryLog.add("离开提醒彩蛋：检测到游戏前台 $activePackage，已显示启动提示")
+                        }
+                        if (genshin) {
+                            genshinLaunchCue.play(allowed = {
+                                AssistantRuntime.running && AssistantRuntime.generation == runId &&
+                                    cfg.mischiefEnabled && cfg.autoReplyEnabled && !cfg.emergencyStop && !cfg.silentMode
+                            }, announce = showAnnouncement)
+                        } else {
+                            genshinLaunchCue.cancel()
+                            showAnnouncement()
+                        }
                     }
                 } else if (activeGame == null) {
                     lastMischiefGamePackage = ""
+                    genshinLaunchCue.cancel()
                 }
+                // Keep the original achievement conditions, but don't let its first Toast precede the audio.
+                if (genshin && !genshinLaunchCue.announcementPending) AchievementTracker.recordGenshinLaunch(this, cfg)
             }
             val decision = AssistantRuntime.decision
             if (!AssistantRuntime.running || !cfg.mischiefEnabled || !cfg.autoReplyEnabled ||

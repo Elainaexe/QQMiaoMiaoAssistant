@@ -20,7 +20,7 @@ fun Activity.showPersonaChoices(title: String, choices: List<Pair<String, String
         setPadding(dp(12), dp(8), dp(12), dp(8))
     }
     val scroll = ScrollView(this).apply { addView(content) }
-    val dialog = AlertDialog.Builder(this).setTitle(title).setView(scroll)
+    val dialog = com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle(title).setView(com.miaomiao.assistant.ui.SettingsPageStyle.dialogContent(scroll))
         .setNegativeButton("取消", null).create()
     val rows = choices.mapIndexed { index, (name, description) ->
         LinearLayout(this).apply {

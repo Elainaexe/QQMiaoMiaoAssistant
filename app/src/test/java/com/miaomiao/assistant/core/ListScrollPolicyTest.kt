@@ -1,9 +1,66 @@
 package com.miaomiao.assistant.core
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ListScrollPolicyTest {
+    @Test fun shortListRequiresCompleteCollectionEvidenceInsteadOfFilteredChatCount() {
+        val rows = listOf(
+            ListScrollPolicy.Item(0, 160, 280), ListScrollPolicy.Item(1, 280, 400),
+            ListScrollPolicy.Item(2, 400, 520)
+        )
+        assertTrue(ListScrollPolicy.fitsViewport(3, rows, 160, 1500))
+        assertFalse(ListScrollPolicy.fitsViewport(20, rows, 160, 1500))
+        assertFalse(ListScrollPolicy.fitsViewport(3, rows.drop(1), 160, 1500))
+        assertFalse(ListScrollPolicy.fitsViewport(3, rows.map { it.copy(index = it.index + 5) }, 160, 1500))
+        assertFalse(ListScrollPolicy.fitsViewport(3, rows.map { it.copy(index = 0) }, 160, 1500))
+    }
+
+    @Test fun clippedOrInvalidRowsCannotProveListFitsOneScreen() {
+        val row = ListScrollPolicy.Item(0, 160, 520)
+        assertFalse(ListScrollPolicy.fitsViewport(1, listOf(row), 170, 1500))
+        assertFalse(ListScrollPolicy.fitsViewport(1, listOf(row), 160, 500))
+        assertFalse(ListScrollPolicy.fitsViewport(1, listOf(row.copy(bottom = 160)), 160, 1500))
+        assertFalse(ListScrollPolicy.fitsViewport(0, emptyList(), 160, 1500))
+        assertFalse(ListScrollPolicy.fitsViewport(1, listOf(row), 1500, 160))
+    }
+
+    @Test fun bothBoundariesOnSameViewportPauseGesturesForOneMinute() {
+        val idle = ListScrollPolicy.IdleViewport()
+        assertFalse(idle.boundary("short-list", true, 1000))
+        assertFalse(idle.pausesScrolling("short-list", 1500))
+        assertTrue(idle.boundary("short-list", false, 2000))
+        assertTrue(idle.pausesScrolling("short-list", 61999))
+        assertFalse(idle.pausesScrolling("short-list", 62000))
+    }
+
+    @Test fun differentTopAndBottomAreNotAShortListAndViewportChangesReleaseHold() {
+        val idle = ListScrollPolicy.IdleViewport()
+        idle.boundary("bottom", true, 1000)
+        assertFalse(idle.boundary("top", false, 2000))
+        assertFalse(idle.pausesScrolling("top", 3000))
+        idle.hold("top", 4000)
+        assertTrue(idle.pausesScrolling("top", 5000))
+        assertFalse(idle.pausesScrolling("new-row", 6000))
+        assertFalse(idle.pausesScrolling("top", 7000))
+        idle.hold("top", 8000)
+        idle.reset()
+        assertFalse(idle.pausesScrolling("top", 9000))
+        assertFalse(idle.boundary("top", false, 10000))
+    }
+
+    @Test fun temporarilyUnreadableViewportReleasesPendingScrollAfterFiveSeconds() {
+        val boundary = ListScrollPolicy.BoundaryConfirmation()
+        assertEquals(ListScrollPolicy.Outcome.WAIT, boundary.observe("a", "a", 1000, 2500, true, true, false))
+        assertEquals(ListScrollPolicy.Outcome.WAIT, boundary.observe("a", "", 1000, 5999, true, true, false))
+        assertEquals(ListScrollPolicy.Outcome.UNOBSERVABLE, boundary.observe("a", "", 1000, 6000, true, true, false))
+        // Missing snapshots are not evidence for either edge on the next attempt.
+        assertEquals(ListScrollPolicy.Outcome.WAIT, boundary.observe("a", "a", 7000, 8500, true, true, false))
+        assertEquals(ListScrollPolicy.Outcome.BOTTOM, boundary.observe("a", "a", 7000, 9000, true, true, false))
+    }
+
     @Test fun fullWindowListDoesNotStartOnTitleOrBottomTabsFromLatestTrace() {
         val range = ListScrollPolicy.gestureRange(0, 2344, 0, 2344)!!
         org.junit.Assert.assertTrue(range.top > 235)

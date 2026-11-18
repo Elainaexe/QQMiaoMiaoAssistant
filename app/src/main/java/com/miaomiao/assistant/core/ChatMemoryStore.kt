@@ -87,6 +87,19 @@ object ChatMemoryStore {
         HistoryLog.add("聊天记忆[${conversation.label}]：已保存 ${next.messages.size} 条往来、${next.facts.size} 条长期信息")
     }
 
+    /** Only selected memories may ingest observed history; no fact extraction from historical snippets. */
+    @Synchronized fun appendObserved(cfg: AppConfig, conversation: ChatMemoryConversation, message: ChatMemoryMessage) {
+        if (!cfg.aiMemoryEnabled || cfg.silentMode || cfg.emergencyStop || message.role !in setOf("user", "assistant") ||
+            message.at <= 0 || !ChatMemoryPolicy.safeText(message.text)) return
+        prepare(cfg)
+        val profiles = readProfiles(cfg)
+        val old = profiles[conversation.key]?.takeIf { it.enabled } ?: return
+        if (old.messages.any { it.role == message.role && it.text == message.text && kotlin.math.abs(it.at - message.at) < 60_000 }) return
+        profiles[conversation.key] = old.copy(messages = (old.messages + message.copy(text = ChatMemoryPolicy.clean(message.text)))
+            .sortedBy { it.at }.takeLast(ChatMemoryPolicy.capacity(old.maxMessages)), updatedAt = System.currentTimeMillis())
+        writeProfiles(cfg, profiles)
+    }
+
     /** 各聊天的选择独立于总开关；暂停总开关不删除勾选或正文。 */
     @Synchronized
     fun isSelected(cfg: AppConfig, conversation: ChatMemoryConversation): Boolean {

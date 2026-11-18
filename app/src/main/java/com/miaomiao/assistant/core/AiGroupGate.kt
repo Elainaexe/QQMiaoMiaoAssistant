@@ -15,23 +15,25 @@ class AiGroupGate {
         now: Long,
         cooldownSec: Int,
         floodGuardSec: Int,
-        maxPerHour: Int
+        maxPerHour: Int,
+        rateKey: String = chat
     ): Decision {
         val name = clean(chat)
         if (name.isEmpty()) return Decision(false, "群名为空")
-        if (matches(name, blacklist)) return Decision(false, "这个群在 AI 黑名单里")
+        val blocked = blacklistDecision(name, blacklist)
+        if (!blocked.allowed) return blocked
         if (whitelistOnly) {
             val matched = matchEntry(name, whitelist)
             if (matched == null) return Decision(false, "AI 群名单里没有「$name」")
             val kind = if (clean(matched) == name) "完全一样" else "开头一样"
-            val limit = cooldownAllows(name, now, cooldownSec, floodGuardSec, maxPerHour)
+            val limit = cooldownAllows(clean(rateKey), now, cooldownSec, floodGuardSec, maxPerHour)
             return if (limit.first) {
                 Decision(true, "在群名单里（$kind：${matched.trim()}）")
             } else {
                 Decision(false, limit.second)
             }
         }
-        val limit = cooldownAllows(name, now, cooldownSec, floodGuardSec, maxPerHour)
+        val limit = cooldownAllows(clean(rateKey), now, cooldownSec, floodGuardSec, maxPerHour)
         if (!limit.first) return Decision(false, limit.second)
         return Decision(true, "群聊设置允许")
     }
@@ -56,6 +58,10 @@ class AiGroupGate {
         val kind = if (clean(matched) == name) "完全一样" else "开头一样"
         return Decision(true, "在群名单里（$kind：${matched.trim()}）")
     }
+
+    fun blacklistDecision(chat: String, blacklist: List<String>): Decision =
+        if (matches(clean(chat), blacklist)) Decision(false, "这个群在 AI 黑名单里")
+        else Decision(true, "没有命中 AI 群黑名单")
 
     private fun cooldownAllows(
         name: String, now: Long, cooldownSec: Int, floodGuardSec: Int, maxPerHour: Int
@@ -92,10 +98,14 @@ class AiGroupGate {
         lastReplyAt[name] = now
         val times = replyTimes.getOrPut(name) { ArrayDeque() }
         times.addLast(now)
-        while (times.size > 100) times.removeFirst()
+        while (times.isNotEmpty() && now - times.first() >= 60 * 60_000L) times.removeFirst()
     }
 
-    private fun matches(name: String, entries: List<String>): Boolean = matchEntry(name, entries) != null
+    // 黑名单命中任意候选都应拒绝；白名单才要求前缀能唯一识别。
+    private fun matches(name: String, entries: List<String>): Boolean = entries.any {
+        val candidate = clean(it)
+        candidate.isNotEmpty() && (name.startsWith(candidate) || candidate.startsWith(name))
+    }
 
     private fun clean(value: String): String = value.replace("\u200B", "").replace("\u200C", "").replace("\u200D", "").trim()
 }

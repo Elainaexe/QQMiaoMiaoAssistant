@@ -19,10 +19,10 @@ class PersonaLibraryActivity : Activity() {
         super.onCreate(state); cfg = AppConfig(this); cfg.migrateLegacyPersona(); list()
     }
     private fun content(title: String): LinearLayout = LinearLayout(this).apply {
-        orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(16), dp(20), dp(24))
+        orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(16), dp(16), dp(32))
         addView(this@PersonaLibraryActivity.title(title))
         val column = this
-        setContentView(ScrollView(this@PersonaLibraryActivity).apply { addView(column) })
+        setContentView(ScrollView(this@PersonaLibraryActivity).apply { addView(column); post { com.miaomiao.assistant.ui.SettingsPageStyle.page(column) } })
     }
     private fun button(body: LinearLayout, text: String, action: () -> Unit) = body.addView(Button(this).apply {
         this.text = text; setOnClickListener { action() }
@@ -33,7 +33,7 @@ class PersonaLibraryActivity : Activity() {
         body.addView(hint("最多 20 张卡；选择 AI 回复或全自动接管时可各用一张。角色关系只影响语气，不代表真实关系。"))
         cfg.customCards().forEach { card ->
             button(body, "${card.name}${if (cfg.aiPersonaPreset == card.key) " · AI 使用中" else ""}\n${card.role}\n${card.examples.size} 组示例") {
-                AlertDialog.Builder(this).setTitle(card.name).setItems(arrayOf("用于 AI 回复", "用于全自动接管", "编辑", "复制", "导出", "删除")) { _, which ->
+                com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle(card.name).setItems(arrayOf("用于 AI 回复", "用于全自动接管", "编辑", "复制", "导出", "删除")) { _, which ->
                     when (which) {
                         0 -> { cfg.aiPersonaPreset = card.key; cfg.aiPersonaInheritMain = false; list() }
                         1 -> { cfg.proactivePersona = card.key; list() }
@@ -42,7 +42,7 @@ class PersonaLibraryActivity : Activity() {
                         4 -> { pendingExport = StructuredJson.encode(card.toMap()); startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                             addCategory(Intent.CATEGORY_OPENABLE); type = "application/json"; putExtra(Intent.EXTRA_TITLE, card.name + ".json")
                         }, 21) }
-                        5 -> AlertDialog.Builder(this).setTitle("删除「${card.name}」？").setMessage("正在使用此卡的槽位会回到默认人格。")
+                        5 -> com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle("删除「${card.name}」？").setMessage("正在使用此卡的槽位会回到默认人格。")
                             .setNegativeButton("取消", null).setPositiveButton("删除") { _, _ ->
                                 if (cfg.aiPersonaPreset == card.key) cfg.aiPersonaPreset = "natural"
                                 if (cfg.proactivePersona == card.key) cfg.proactivePersona = "bigfish"
@@ -55,7 +55,7 @@ class PersonaLibraryActivity : Activity() {
         }
         button(body, "新建 · 从内置人格派生") {
             val choices = AiPersonaCatalog.all.filter { it.id != "custom" }
-            AlertDialog.Builder(this).setTitle("选择底稿").setItems(choices.map { it.name }.toTypedArray()) { _, index ->
+            com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle("选择底稿").setItems(choices.map { it.name }.toTypedArray()) { _, index ->
                 val base = choices[index]
                 edit(CustomPersonaCard.derive(base, CustomPersonaLibrary.uniqueName(base.name, cfg.customCards())))
             }.show()
@@ -65,7 +65,7 @@ class PersonaLibraryActivity : Activity() {
             addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"
         }, 22) }
         button(body, "查看旧版字段（只读）") {
-            AlertDialog.Builder(this).setTitle("迁移前的设置").setMessage(listOf(cfg.aiPersonaName, cfg.aiPersonaDesc, cfg.aiPersonaStyle, cfg.aiPersonaSuffix, cfg.aiPersonaTastes).joinToString("\n")).setPositiveButton("关闭", null).show()
+            com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle("迁移前的设置").setMessage(listOf(cfg.aiPersonaName, cfg.aiPersonaDesc, cfg.aiPersonaStyle, cfg.aiPersonaSuffix, cfg.aiPersonaTastes).joinToString("\n")).setPositiveButton("关闭", null).show()
         }
         button(body, "返回") { finish() }
     }
@@ -79,6 +79,7 @@ class PersonaLibraryActivity : Activity() {
         fun section(label: String, fill: (LinearLayout) -> Unit) {
             val inner = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; visibility = android.view.View.GONE }
             button(body, "$label ▾") { inner.visibility = if (inner.visibility == android.view.View.GONE) android.view.View.VISIBLE else android.view.View.GONE }
+            body.getChildAt(body.childCount - 1).setTag(com.miaomiao.assistant.R.id.settings_section_start, true)
             fill(inner); body.addView(inner)
         }
         lateinit var save: Button
@@ -97,11 +98,11 @@ class PersonaLibraryActivity : Activity() {
             val groups = listOf(AiPersonaGroup.NATURAL, AiPersonaGroup.PLAYFUL, AiPersonaGroup.SHARP, AiPersonaGroup.ROLE)
             val typeButton = Button(this).apply { text = "表达类型：${register.label}" }
             p.addView(typeButton); typeButton.setOnClickListener {
-                AlertDialog.Builder(this).setItems(groups.map { it.label }.toTypedArray()) { _, n -> register = groups[n]; typeButton.text = "表达类型：${register.label}"; dirty = true }.show()
+                com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setItems(groups.map { it.label }.toTypedArray()) { _, n -> register = groups[n]; typeButton.text = "表达类型：${register.label}"; dirty = true }.show()
             }
             val relationships = arrayOf("陌生", "熟人", "朋友", "暧昧")
             val relationButton = Button(this).apply { text = "关系语气：$relation" }; p.addView(relationButton)
-            relationButton.setOnClickListener { AlertDialog.Builder(this).setItems(relationships) { _, n -> relation = relationships[n]; relationButton.text = "关系语气：$relation"; dirty = true }.show() }
+            relationButton.setOnClickListener { com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setItems(relationships) { _, n -> relation = relationships[n]; relationButton.text = "关系语气：$relation"; dirty = true }.show() }
         }
         section("示例对话 · 最多 3 组") { p -> repeat(3) { n ->
             field(p, "in$n", "示例 ${n + 1} 来信（最多 40 字）", card.examples.getOrNull(n)?.incoming.orEmpty(), 2)
@@ -115,7 +116,7 @@ class PersonaLibraryActivity : Activity() {
         }
         section("高级") { p ->
             val hb = Button(this).apply { text = "表情习惯：$habit（0 不用～3 较多）" }; p.addView(hb)
-            hb.setOnClickListener { AlertDialog.Builder(this).setItems(arrayOf("0 不用", "1 偶尔", "2 适量", "3 较多")) { _, n -> habit = n; hb.text = "表情习惯：$habit"; dirty = true }.show() }
+            hb.setOnClickListener { com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setItems(arrayOf("0 不用", "1 偶尔", "2 适量", "3 较多")) { _, n -> habit = n; hb.text = "表情习惯：$habit"; dirty = true }.show() }
             p.addView(hint("派生底稿：${card.deriveFrom.ifBlank { "空白" }}。保存后可回到 AI 人格页连续试聊并采纳为示例。"))
         }
         fields.values.forEach { field -> field.addTextChangedListener(object : android.text.TextWatcher {
@@ -141,7 +142,7 @@ class PersonaLibraryActivity : Activity() {
         dirty = false
     }
     private fun leaveEditor() {
-        if (!dirty) list() else AlertDialog.Builder(this).setMessage("有未保存的修改，放弃吗？").setNegativeButton("继续编辑", null).setPositiveButton("放弃") { _, _ -> list() }.show()
+        if (!dirty) list() else com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setMessage("有未保存的修改，放弃吗？").setNegativeButton("继续编辑", null).setPositiveButton("放弃") { _, _ -> list() }.show()
     }
     @Deprecated("Deprecated in Java") override fun onBackPressed() { if (editing != null) leaveEditor() else super.onBackPressed() }
     @Deprecated("Deprecated in Java") override fun onActivityResult(request: Int, result: Int, data: Intent?) {

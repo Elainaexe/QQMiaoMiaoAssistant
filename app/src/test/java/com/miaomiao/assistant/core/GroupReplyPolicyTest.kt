@@ -1,0 +1,64 @@
+package com.miaomiao.assistant.core
+
+import org.junit.Assert.*
+import org.junit.Test
+
+class GroupReplyPolicyTest {
+    private fun check(chat: String = "名单外的群", isGroup: Boolean? = true, mode: Int = 1,
+                      only: Boolean = true, whitelist: List<String> = listOf("测试群"),
+                      blacklist: List<String> = emptyList(), mentioned: Boolean = false) =
+        GroupReplyPolicy.check(chat, isGroup, mode, only, whitelist, blacklist, mentioned)
+
+    @Test fun latestLogGroupsCannotFallThroughToFixedTextOnTheirFirstVisit() {
+        for (chat in listOf("圣巢总部", "渊渊专属卡丘猫咖", "程序设计交流", "galgame茶话会")) {
+            val policy = check(chat)
+            assertFalse(policy.allowed)
+            for (mode in 2..3) {
+                val plan = ReplyPipeline.decide(ReplyInput(ruleMatched = false, aiReady = false,
+                    aiReason = "AI 群名单未命中", fallbackEnabled = true, mode = mode,
+                    groupRulesAllowed = policy.allowed, groupRulesReason = policy.reason))
+                assertEquals(chat, ReplySource.NONE, plan.source)
+                assertEquals(policy.reason, plan.reason)
+            }
+        }
+    }
+
+    @Test fun emptyRestrictedListBlocksLocalGroupRepliesToo() {
+        assertFalse(check(whitelist = emptyList()).allowed)
+        assertFalse(check(whitelist = listOf(" ", "\u200B")).allowed)
+        assertTrue(check(only = false, whitelist = emptyList()).allowed)
+    }
+
+    @Test fun allowedGroupStillRepliesAndAtModeNeedsMentionEvidence() {
+        assertTrue(check("测试群").allowed)
+        assertFalse(check("测试群", mode = 2).allowed)
+        assertTrue(check("测试群", mode = 2, mentioned = true).allowed)
+        assertFalse(check(mentioned = true).allowed)
+    }
+
+    @Test fun blacklistWinsEvenWhenWhitelistMatchesAndBlacklistPrefixesOverlap() {
+        assertFalse(check("测试群", blacklist = listOf("测", "测试")).allowed)
+        assertFalse(check("测试", whitelist = listOf("测试"), blacklist = listOf("测试群一", "测试群二")).allowed)
+    }
+
+    @Test fun privateChatsAndExplicitIndependentRulesKeepTheirBehaviour() {
+        assertTrue(check(isGroup = false).allowed)
+        assertTrue(check(mode = 0).allowed)
+        assertFalse(check(isGroup = null).allowed)
+    }
+
+    @Test fun updatedSettingsCanRevokeAnAlreadyPreparedReply() {
+        assertTrue(check("测试群").allowed)
+        assertFalse(check("测试群", whitelist = listOf("另一个群")).allowed)
+        assertFalse(check("测试群", mode = 2, mentioned = false).allowed)
+        assertFalse(check("测试群", blacklist = listOf("测试群")).allowed)
+    }
+
+    @Test fun switchingFromCatToBigfishKeepsTheNewPersonaAboveHistoricalVoice() {
+        val persona = PersonaCatalog.selectedAi("猫娘", "bigfish", false).ai
+        val system = AiPromptBuilder.system(persona, "", false)
+        assertTrue(system.contains("人格：蓝色大肥鱼"))
+        assertTrue(system.contains("使用独立 AI 人格"))
+        assertTrue(system.contains("不继承旧人格的自称、称呼或语气"))
+    }
+}

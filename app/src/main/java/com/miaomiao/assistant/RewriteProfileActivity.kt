@@ -14,6 +14,7 @@ import com.miaomiao.assistant.config.AppConfig
 import com.miaomiao.assistant.core.AchievementTracker
 import com.miaomiao.assistant.core.RewriteProfile
 import com.miaomiao.assistant.core.RewriteProfileLibrary
+import com.miaomiao.assistant.ui.infoText
 import com.miaomiao.assistant.ui.hint
 import com.miaomiao.assistant.ui.normalizeMultilineInput
 import com.miaomiao.assistant.ui.normalizeMultilineLines
@@ -40,10 +41,10 @@ class RewriteProfileActivity : Activity() {
     private fun content(pageTitle: String): LinearLayout {
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(16), dp(20), dp(24))
+            setPadding(dp(16), dp(16), dp(16), dp(32))
             addView(this@RewriteProfileActivity.title(pageTitle))
         }
-        setContentView(ScrollView(this).apply { addView(column) })
+        setContentView(ScrollView(this).apply { addView(column); post { com.miaomiao.assistant.ui.SettingsPageStyle.page(column) } })
         return column
     }
 
@@ -61,7 +62,7 @@ class RewriteProfileActivity : Activity() {
         val activeId = cfg.activeRewriteProfileId
         val body = content("自定义改写方案")
         body.addView(hint("这里保存整套自定义内容，可以存多套、随时切换。选择人设里的「自定义」时，只套用当前方案；其他内置人设仍使用各自词表，并叠加当前方案。"))
-        body.addView(hint("当前共 ${profiles.size}/${RewriteProfileLibrary.MAX_PROFILES} 套。方案只保存在本机，会随设置导出；聊天正文不会写入方案。"))
+        body.addView(infoText("当前共 ${profiles.size}/${RewriteProfileLibrary.MAX_PROFILES} 套。方案只保存在本机，会随设置导出；聊天正文不会写入方案。"))
 
         if (profiles.isEmpty()) {
             body.addView(sectionTitle("还没有保存过方案"))
@@ -96,7 +97,7 @@ class RewriteProfileActivity : Activity() {
     private fun showProfileMenu(profile: RewriteProfile, active: Boolean) {
         val actions = if (active) arrayOf("编辑", "复制", "删除")
         else arrayOf("使用这套", "编辑", "复制", "删除")
-        AlertDialog.Builder(this).setTitle(profile.name).setItems(actions) { _, which ->
+        com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle(profile.name).setItems(actions) { _, which ->
             val action = actions[which]
             when (action) {
                 "使用这套" -> use(profile)
@@ -118,7 +119,7 @@ class RewriteProfileActivity : Activity() {
 
     private fun confirmDelete(profile: RewriteProfile, active: Boolean) {
         val message = if (active) "这是当前使用中的方案。删除后不会清空已经生效的自定义内容，但下次不能再切回这套。" else "删除后无法恢复。"
-        AlertDialog.Builder(this).setTitle("删除「${profile.name}」？").setMessage(message)
+        com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle("删除「${profile.name}」？").setMessage(message)
             .setNegativeButton("取消", null)
             .setPositiveButton("删除") { _, _ ->
                 cfg.deleteRewriteProfile(profile.id)
@@ -201,7 +202,7 @@ class RewriteProfileActivity : Activity() {
 
     private fun leaveEditor() {
         if (!dirty) list()
-        else AlertDialog.Builder(this).setMessage("有未保存的修改，放弃吗？")
+        else com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setMessage("有未保存的修改，放弃吗？")
             .setNegativeButton("继续编辑", null)
             .setPositiveButton("放弃") { _, _ -> list() }.show()
     }

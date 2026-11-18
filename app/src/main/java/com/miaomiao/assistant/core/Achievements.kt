@@ -230,7 +230,8 @@ object AchievementCatalog {
     fun newlyEligible(
         stats: AchievementStats,
         inputs: AchievementInputs,
-        unlockedIds: Set<String>
+        unlockedIds: Set<String>,
+        individualStats: Map<String, AchievementStats> = emptyMap()
     ): List<Achievement> {
         val working = unlockedIds.toMutableSet()
         val newly = mutableListOf<Achievement>()
@@ -242,7 +243,7 @@ object AchievementCatalog {
             }
             val p = progress(
                 achievement.id,
-                stats,
+                individualStats[achievement.id] ?: stats,
                 inputs.copy(todayUnlockedCount = todayCount, hiddenUnlockedCount = hiddenCount),
                 working.size
             )

@@ -23,32 +23,35 @@ import com.miaomiao.assistant.config.AppConfig
 
 fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
 
-fun Context.title(text: String): TextView = TextView(this).apply {
+fun Context.title(text: String): TextView = SettingsHeading(this, pageTitle = true).apply {
     this.text = text
     textSize = 22f
     typeface = Typeface.DEFAULT_BOLD
     setTextColor(Color.parseColor("#4A3B32"))
 }
 
-fun Context.sectionTitle(text: String): TextView = TextView(this).apply {
+fun Context.sectionTitle(text: String): TextView = UiAnnotations.label(SettingsHeading(this, pageTitle = false).apply {
     this.text = text
     textSize = 16f
     typeface = Typeface.DEFAULT_BOLD
     setTextColor(Color.parseColor("#FF8A65"))
     setPadding(0, dp(18), 0, dp(4))
-}
+})
 
-fun Context.checkBox(text: String): CheckBox = CheckBox(this).apply {
+fun Context.checkBox(text: String): CheckBox = UiAnnotations.label(CheckBox(this).apply {
     this.text = text
     textSize = 14f
-}
+})
 
-fun Context.hint(text: String): TextView = TextView(this).apply {
+/** Explanations are optional; use infoText for state, warnings, previews and user content. */
+fun Context.hint(text: String): TextView = UiAnnotations.description(infoText(text))
+
+fun Context.infoText(text: String): TextView = UiAnnotations.content(TextView(this).apply {
     this.text = text
     textSize = 12f
     setTextColor(Color.parseColor("#9B8B80"))
     setPadding(0, dp(4), 0, dp(4))
-}
+})
 
 /**
  * 清理设置页中的多行输入：统一换行符、去掉每行首尾空白，并删除空白行。
@@ -115,18 +118,14 @@ fun Context.rowEdit(label: String, hint: String, lines: Int, out: (EditText) -> 
         orientation = LinearLayout.VERTICAL
         setPadding(0, dp(6), 0, dp(6))
     }
-    row.addView(TextView(this).apply {
+    row.addView(UiAnnotations.label(TextView(this).apply {
         text = label
         textSize = 13f
         setTextColor(Color.parseColor("#4A3B32"))
-    })
+    }))
     row.addView(et)
     if (lines > 1) {
-        row.addView(TextView(this).apply {
-            text = "连续空行会自动合并；保存时会去掉空行和每行前后的空格。"
-            textSize = 11f
-            setTextColor(Color.parseColor("#9B8B80"))
-        })
+        row.addView(this.hint("连续空行会自动合并；保存时会去掉空行和每行前后的空格。"))
     }
     return row
 }

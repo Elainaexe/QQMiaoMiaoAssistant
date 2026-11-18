@@ -76,6 +76,10 @@ import com.miaomiao.assistant.core.TextProcessor
 import com.miaomiao.assistant.service.QQAccessibilityService
 import com.miaomiao.assistant.service.FakeScreenOffService
 import com.miaomiao.assistant.util.QqSignal
+import com.miaomiao.assistant.ui.BasicSettingsPage
+import com.miaomiao.assistant.ui.infoText
+import com.miaomiao.assistant.ui.SettingsPageStyle
+import com.miaomiao.assistant.ui.HomeDashboard
 import com.miaomiao.assistant.ui.FloatingWindow
 import com.miaomiao.assistant.ui.checkBox
 import com.miaomiao.assistant.ui.checkedValue
@@ -102,6 +106,7 @@ class MainActivity : Activity() {
 
     private lateinit var statusText: TextView
     private lateinit var startupSummaryText: TextView
+    private lateinit var statusDetailsText: TextView
     private lateinit var tvPersonaPreview: TextView
 
     private lateinit var rewritePersonaButton: Button
@@ -161,7 +166,7 @@ class MainActivity : Activity() {
     private lateinit var cbAiPersonaInheritMain: CheckBox
     private lateinit var cbAiMultiBubble: CheckBox
     private lateinit var aiPersonaPresetButton: Button
-    private var selectedAiPreset = "natural"
+    private var selectedAiPreset = "bigfish"
     private var aiPreviewRunning = false
     private lateinit var aiPersonaStatus: TextView
     private lateinit var etMyNickname: EditText
@@ -203,11 +208,12 @@ class MainActivity : Activity() {
 
     private lateinit var cbFloating: CheckBox
     private lateinit var cbDebugLogs: CheckBox
+    private lateinit var basicSettingsControls: BasicSettingsPage.Controls
     private lateinit var cbMischief: CheckBox
     private lateinit var cbAchievementToast: CheckBox
     private lateinit var cbHiddenAchievementHints: CheckBox
 
-    /** 0 为首页，1..10 为功能页，11..17 为自动回复的三级设置。控件只构建一次。 */
+    /** 0 首页，1..10 功能，11..17 回复详情，19 基础设置。保留原页面编号。 */
     private lateinit var pageHost: LinearLayout
     private lateinit var btnBack: Button
     private lateinit var scrollRoot: ScrollView
@@ -240,6 +246,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         HistoryLog.init(this)
+        com.miaomiao.assistant.service.SessionRecovery.init(this)
         cfg = AppConfig(this)
         cfg.migrateLegacyPersona()
         ReplyBank.seedReplyRules(cfg)
@@ -358,12 +365,14 @@ class MainActivity : Activity() {
             setOnClickListener { goBack() }
             visibility = View.GONE
         }
+        SettingsPageStyle.controls(btnBack)
         root.addView(btnBack)
 
         pageHost = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(pageHost)
 
         fun addPage(v: View) {
+            if (pageViews.isNotEmpty() && v is LinearLayout) SettingsPageStyle.page(v)
             v.visibility = View.GONE
             pageHost.addView(v)
             pageViews.add(v)
@@ -380,6 +389,7 @@ class MainActivity : Activity() {
         addPage(buildAboutPage())
         addPage(buildTutorialPage())
         for (index in 11..17) addPage(requireNotNull(replyDetailPages[index]))
+        addPage(buildBasicSettingsPage())
 
         scrollRoot = ScrollView(this).apply { addView(root) }
         setContentView(scrollRoot)
@@ -392,37 +402,29 @@ class MainActivity : Activity() {
     // ---------- 首页仪表盘 ----------
     private fun buildHomePage(): View {
         val p = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val dashboard = HomeDashboard(this)
+        p.addView(dashboard.header())
+        val overview = dashboard.statusCard()
+        statusText = overview.status
+        startupSummaryText = overview.summary
+        statusDetailsText = overview.details
+        btnSleep = dashboard.button("▶ 一键启动", primary = true) { toggleAssistant() }
+        overview.view.addView(btnSleep, overview.view.indexOfChild(startupSummaryText) + 1)
+        updateSleepButton()
+        p.addView(overview.view)
 
-        p.addView(title("QQ喵喵助手 2.0"))
-        statusText = TextView(this).apply {
-            text = "服务状态：未知"
-            setTextColor(Color.parseColor("#4A3B32"))
-            textSize = 14f
-            setLineSpacing(4f, 1f)
-        }
-        p.addView(statusText)
-        startupSummaryText = hint("")
-        p.addView(startupSummaryText)
+        val gettingStarted = dashboard.card()
+        gettingStarted.addView(dashboard.actionRow(
+            dashboard.button("① 开启无障碍") { openAccessibilitySettings() },
+            dashboard.button("📖 新手指南") { tutorialDialog() }
+        ))
+        p.addView(gettingStarted)
 
-        p.addView(Button(this).apply {
-            text = "① 前往开启无障碍服务（唯一必开的一项）"
-            setOnClickListener { openAccessibilitySettings() }
-        })
-        p.addView(Button(this).apply {
-            text = "📖 新手指南（不会用先点这里）"
-            setOnClickListener { tutorialDialog() }
-        })
-
-        // 权限自检
-        p.addView(sectionTitle("权限检查（无障碍必须绿，其余按你要用的功能来）"))
+        val permissions = dashboard.card("权限检查（必须开无障碍喵）")
         fun addPerm(name: String, check: () -> Boolean, actionLabel: String, action: () -> Unit) {
-            val tv = hint("⏳ $name")
-            p.addView(tv)
-            p.addView(Button(this@MainActivity).apply {
-                text = actionLabel
-                setOnClickListener { action() }
-            })
-            permChecks.add(Triple(name, check, tv))
+            val (row, status) = dashboard.permissionRow(name, actionLabel, action)
+            permissions.addView(row)
+            permChecks.add(Triple(name, check, status))
         }
         addPerm("无障碍服务", { isAccessibilityServiceEnabled() }, "去开启", { openAccessibilitySettings() })
         addPerm("通知使用权", { isNotificationAccessEnabled() }, "去开启", {
@@ -434,64 +436,49 @@ class MainActivity : Activity() {
         addPerm("Shizuku（用假息屏才需要）", { ShizukuBridge.hasShellPower() }, "去装 / 去授权", { openShizukuAction() })
         addPerm("安装未知应用", { canInstallUnknownApps() }, "去开启", { openUnknownAppSources() })
         addPerm("电池白名单（可选）", { isBatteryOptimizationExempt() }, "去设置", { openBatteryOptimizationSettings() })
-        p.addView(Button(this@MainActivity).apply {
-            text = "🪄 Shizuku 使用教程（分机型详细步骤）"
-            setOnClickListener { startActivity(Intent(this@MainActivity, ShizukuGuideActivity::class.java)) }
+        permissions.addView(dashboard.button("🪄 Shizuku 使用教程") {
+            startActivity(Intent(this@MainActivity, ShizukuGuideActivity::class.java))
         })
-        p.addView(hint("🛡 建议做这两步，防止被系统清掉：\n" +
-            "1. 加入电池白名单（选「无限制」）；\n" +
-            "2. 在最近任务里把本应用锁定。\n" +
-            "不做的话，系统可能关掉无障碍 / 通知服务，表现就是「明明显示开着，却一条都不回」。"))
-        p.addView(Button(this@MainActivity).apply {
-            text = "🔋 去电池优化设置（加入白名单）"
-            setOnClickListener {
-                openBatteryOptimizationSettings()
-            }
-        })
-        p.addView(checkBox("启动时提醒电池白名单（可永久关闭）").apply {
-            isChecked = !cfg.batteryReminderDismissed
-            setOnCheckedChangeListener { _, checked -> cfg.batteryReminderDismissed = !checked }
-        })
+        permissions.addView(dashboard.note("🛡 将本应用加入电池白名单，并在最近任务里锁定，可减少无障碍或通知服务被系统清理的情况。"))
+        p.addView(permissions)
 
-        // 快捷开关
-        p.addView(sectionTitle("快捷开关"))
-        btnEmergency = Button(this).apply {
-            setOnClickListener {
-                cfg.emergencyStop = !cfg.emergencyStop
-                QQAccessibilityService.instance?.refreshRewriteControls()
-                updateStatus()
-                Toast.makeText(this@MainActivity, if (cfg.emergencyStop) "已紧急停止" else "已恢复", Toast.LENGTH_SHORT).show()
-            }
+        val controls = dashboard.card("快捷开关")
+        btnEmergency = dashboard.button("紧急停止") {
+            cfg.emergencyStop = !cfg.emergencyStop
+            QQAccessibilityService.instance?.refreshRewriteControls()
+            updateStatus()
+            Toast.makeText(this@MainActivity, if (cfg.emergencyStop) "已紧急停止" else "已恢复", Toast.LENGTH_SHORT).show()
         }
-        p.addView(btnEmergency)
-        p.addView(checkBox("显示悬浮球（点一下展开控制面板；拖边框可移动 / 缩放）").also { cbFloating = it })
-        p.addView(Button(this).apply {
-            btnSleep = this
-            isAllCaps = false
-            setOnClickListener { toggleAssistant() }
-            updateSleepButton()
-        })
-        p.addView(Button(this).apply {
-            text = "🔍 一键检查（收不到消息先点这里）"
-            setOnClickListener { diagnoseDialog() }
-        })
-        p.addView(Button(this).apply {
-            text = "📜 处理历史"
-            setOnClickListener { historyDialog() }
-        })
+        controls.addView(btnEmergency)
+        controls.addView(dashboard.actionRow(
+            dashboard.button("🔍 一键检查") { diagnoseDialog() },
+            dashboard.button("📜 处理历史") { historyDialog() }
+        ))
+        p.addView(controls)
 
-        // 导航
-        p.addView(sectionTitle("功能设置喵"))
-        p.addView(navButton("🐱 人设与改写喵", 1))
-        p.addView(navButton("⚙️ 触发方式喵", 2))
-        p.addView(navButton("💬 自动回复喵", 3))
-        p.addView(navButton("🌙 假息屏与 Shizuku 喵", 4))
-        p.addView(navButton("🛡 防打扰喵", 5))
-        p.addView(navButton("🧰 工具与数据喵", 6))
-        p.addView(navButton("📖 使用教程喵", 10))
-        p.addView(navButton("🏆 成就墙喵", 8))
-        p.addView(navButton("🎁 赞赏与支持喵", 7))
+        val features = dashboard.card("功能设置喵")
+        features.addView(navButton("🐱 人设与改写喵", 1))
+        features.addView(navButton("⚙️ 触发方式喵", 2))
+        features.addView(navButton("💬 自动回复喵", 3))
+        features.addView(navButton("🌙 假息屏与 Shizuku 喵", 4))
+        features.addView(navButton("🛡 防打扰喵", 5))
+        features.addView(navButton("🧰 工具与数据喵", 6))
+        features.addView(navButton("📖 使用教程喵", 10))
+        features.addView(navButton("🏆 成就墙喵", 8))
+        features.addView(navButton("🎁 赞赏与支持喵", 7))
+        features.addView(navButton("⚙️ 基础设置喵", BasicSettingsPage.PAGE_INDEX))
+        p.addView(features)
         return p
+    }
+
+    private fun buildBasicSettingsPage(): View {
+        basicSettingsControls = BasicSettingsPage.build(this)
+        cbFloating = basicSettingsControls.floating
+        cbMischief = basicSettingsControls.mischief
+        cbAchievementToast = basicSettingsControls.achievementToast
+        cbHiddenAchievementHints = basicSettingsControls.hiddenHints
+        cbDebugLogs = basicSettingsControls.debugLogs
+        return basicSettingsControls.view
     }
 
     private fun buildAchievementPage(): View {
@@ -511,12 +498,6 @@ class MainActivity : Activity() {
         })
         p.addView(sectionTitle("隐私与联网"))
         p.addView(hint("除非你主动启用 AI 并填写服务地址，本应用不会联网发送消息内容；成就只保存在本机。"))
-        val versionName = runCatching {
-            @Suppress("DEPRECATION")
-            packageManager.getPackageInfo(packageName, 0).versionName ?: "未知"
-        }.getOrDefault("未知")
-        p.addView(sectionTitle("版本"))
-        p.addView(hint("QQ喵喵助手 $versionName · 提前内测"))
         p.addView(sectionTitle("卸载"))
         p.addView(Button(this).apply {
             text = "老大不要卸载我喵 🐾"
@@ -537,7 +518,7 @@ class MainActivity : Activity() {
         val p = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         fun section(title: String, body: String) {
             p.addView(sectionTitle(title))
-            p.addView(hint(body))
+            p.addView(infoText(body))
         }
         p.addView(sectionTitle("📖 使用教程喵"))
         p.addView(hint("标准 QQ 9.3.70 可用喵。靠系统无障碍读屏、点按钮，不是 QQ 官方接口喵；页面认不出会停，不瞎点喵。"))
@@ -596,6 +577,7 @@ class MainActivity : Activity() {
         achievementPage.removeAllViews()
         val unlocked = AchievementTracker.unlocked(cfg)
         val stats = AchievementTracker.stats(cfg)
+        val individualStats = AchievementTracker.individualStats(cfg)
         val inputs = AchievementInputs(
             customKaomojiCount = cfg.customEmojis.size,
             replyRulesCount = AchievementCatalog.customReplyRuleCount(cfg.replyRules),
@@ -604,16 +586,16 @@ class MainActivity : Activity() {
             permissionsReady = achievementPermissionsReady()
         )
         achievementPage.addView(sectionTitle("🏆 成就墙喵"))
-        achievementPage.addView(hint("已点亮 ${unlocked.size} / ${AchievementCatalog.TOTAL_COUNT}　隐藏成就 ${unlocked.keys.count { id -> AchievementCatalog.all.firstOrNull { it.id == id }?.hidden == true }} / ${AchievementCatalog.HIDDEN_COUNT}"))
+        achievementPage.addView(infoText("已点亮 ${unlocked.size} / ${AchievementCatalog.TOTAL_COUNT}　隐藏成就 ${unlocked.keys.count { id -> AchievementCatalog.all.firstOrNull { it.id == id }?.hidden == true }} / ${AchievementCatalog.HIDDEN_COUNT}"))
         if (unlocked.size >= AchievementCatalog.TOTAL_COUNT) {
-            achievementPage.addView(hint("全部点亮，这面墙是你的了喵 🏮"))
+            achievementPage.addView(infoText("全部点亮，这面墙是你的了喵 🏮"))
         }
 
         AchievementGroup.values().forEach { group ->
             achievementPage.addView(sectionTitle(group.title))
             AchievementCatalog.all.filter { it.group == group }.forEach { achievement ->
                 val earnedAt = unlocked[achievement.id]
-                val progress = AchievementCatalog.progress(achievement.id, stats, inputs, unlocked.size)
+                val progress = AchievementCatalog.progress(achievement.id, individualStats[achievement.id] ?: stats, inputs, unlocked.size)
                 achievementPage.addView(achievementRow(achievement, earnedAt, progress))
             }
         }
@@ -623,13 +605,14 @@ class MainActivity : Activity() {
             isAllCaps = false
             setOnClickListener { confirmResetAchievements() }
         })
+        SettingsPageStyle.page(achievementPage)
     }
 
     private fun achievementRow(
         achievement: Achievement,
         earnedAt: Long?,
         progress: AchievementProgress
-    ): TextView {
+    ): LinearLayout {
         val hiddenUnknown = achievement.hidden && earnedAt == null
         val earned = earnedAt != null
         val label = if (hiddenUnknown) {
@@ -642,13 +625,10 @@ class MainActivity : Activity() {
                 .format(java.util.Date(earnedAt!!))
             "${achievement.emoji} ${achievement.name}\n$date 点亮"
         } else {
-            val current = when (achievement.id) {
-                "run_1h", "run_8h", "run_50h" -> (AchievementTracker.stats(cfg).totalRunMs / AchievementCatalog.HOUR_MS).toInt()
-                else -> progress.current
-            }.coerceAtMost(progress.target)
+            val current = progress.current.coerceAtMost(progress.target)
             "🔒 ${achievement.name}\n${achievement.condition}\n$current/${progress.target}"
         }
-        return TextView(this).apply {
+        val description = TextView(this).apply {
             text = label
             textSize = 14f
             setTextColor(Color.parseColor(if (earned) "#4A3B32" else "#7D716B"))
@@ -669,6 +649,33 @@ class MainActivity : Activity() {
                 true
             }
         }
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            addView(description, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(Button(this@MainActivity).apply {
+                text = "重置"
+                isAllCaps = false
+                setOnClickListener { confirmResetAchievement(achievement) }
+            }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+                marginStart = dp(8)
+            })
+        }
+    }
+
+    private fun confirmResetAchievement(achievement: Achievement) {
+        val displayName = if (achievement.hidden && achievement.id !in AchievementTracker.unlocked(cfg))
+            "隐藏成就" else achievement.name
+        com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
+            .setTitle("重置「$displayName」？")
+            .setMessage("只重置这一条的点亮记录和单独进度，其他成就及累计总统计保留。权限、名单等取决于当前条件的成就，条件仍满足时会再次点亮。")
+            .setPositiveButton("重置") { _, _ ->
+                val reset = AchievementTracker.reset(cfg, achievement.id)
+                renderAchievementPage()
+                Toast.makeText(this, if (reset) "这条成就已重置" else "成就数据无法读取，未修改记录", Toast.LENGTH_SHORT).show()
+            }
+            .setNegativeButton("取消", null)
+            .show()
     }
 
     private fun achievementPermissionsReady(): Boolean =
@@ -683,7 +690,7 @@ class MainActivity : Activity() {
     }
 
     private fun confirmResetAchievements() {
-        AlertDialog.Builder(this)
+        com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
             .setTitle("重置成就记录")
             .setMessage("确定要忘记这些吗？已点亮的成就和累计统计都会清零喵。")
             .setPositiveButton("重置") { _, _ ->
@@ -713,6 +720,8 @@ class MainActivity : Activity() {
             setPadding(0, dp(4), 0, dp(4))
         })
         p.addView(hint("核心功能永久免费，赞赏只是投喂，不影响任何功能。"))
+        p.addView(com.miaomiao.assistant.ui.AuthorStorySection.build(this))
+        p.addView(HomeDashboard(this).versionFooter())
         return p
     }
 
@@ -733,7 +742,7 @@ class MainActivity : Activity() {
         homeAiPersonaButton = Button(this).apply { setOnClickListener { showAiPersonaPicker() } }
         p.addView(homeAiPersonaButton)
         p.addView(hint("两个槽位共用人格库喵。改写人格管手动改写和规则，AI 人格管生成喵；也能让 AI 跟随改写喵。没内置词表的人格，用自定义方案补喵。"))
-        tvPersonaPreview = hint("效果预览：${personaExample(cfg.personaName)}")
+        tvPersonaPreview = infoText("效果预览：${personaExample(cfg.personaName)}")
         p.addView(tvPersonaPreview)
         p.addView(Button(this).apply {
             text = "📖 当前人设详情（点开看改了哪些词）"
@@ -828,7 +837,7 @@ class MainActivity : Activity() {
         p.addView(sectionTitle("自动回复总开关"))
         p.addView(checkBox("允许助手自动回复收到的消息").also { cbAutoReply = it })
         p.addView(hint("关掉它，消息改写照样能用；打开后还要回首页点一下「▶ 一键启动」，助手才会开始自动回复。"))
-        autoReplyOverview = hint("")
+        autoReplyOverview = infoText("")
         p.addView(autoReplyOverview)
         fun detail(index: Int, name: String, description: String): LinearLayout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -844,7 +853,7 @@ class MainActivity : Activity() {
         val servicePage = detail(16, "AI 服务与思考喵", "填写服务、模型和密钥；选择是否请求思考。不会自动更换你填写的模型。")
         val personaPage = detail(17, "AI 人格、长度与试聊喵", "选择继承或独立人格，调整表达长度，在试聊窗口里比较效果。")
         p = executionPage
-        p.addView(TextView(this).apply { text = "执行方式"; setTextColor(Color.DKGRAY); setPadding(0, dp(8), 0, 0) })
+        p.addView(sectionTitle("执行方式"))
         replyChannelGroup = RadioGroup(this)
         listOf("留在当前聊天里回复" to "inplace", "帮你在 QQ 里跳到那个会话再回复" to "jump").forEach { (label, value) ->
             replyChannelGroup.addView(RadioButton(this).apply { text = label; tag = value; id = View.generateViewId() })
@@ -853,9 +862,6 @@ class MainActivity : Activity() {
         p.addView(hint("你正开着某个聊天时，只能在那个聊天里回；后台扫到的未读会话和 QQ 通知来的消息，助手会自己跳到对应会话去回。"))
         p.addView(checkBox("有新消息时在悬浮球上提示（QQ 不在前面时球上会亮「回」，点一下跳回那个会话）").also { cbBackgroundBadge = it })
         p.addView(checkBox("后台消息日志（只把收到的 QQ 消息记下来，不回复）").also { cbBackgroundReply = it })
-        p.addView(sectionTitle("彩蛋功能（默认关闭）"))
-        p.addView(checkBox("开启彩蛋功能").also { cbMischief = it })
-        p.addView(hint("助手运行期间可能遇到一些小惊喜，内容留给你自己去发现。\n注意：这个功能真的会去动你手机上的其他应用（切后台、拉回 QQ、锁屏），不想被它打扰就别开。"))
 
         p = rulesPage
         p.addView(sectionTitle("回复范围与规则"))
@@ -903,8 +909,9 @@ class MainActivity : Activity() {
             setPadding(0, dp(4), 0, 0)
         }
         p.addView(replyRulesPolicyWarning)
-        p.addView(hint("推荐保持默认：回复规则和 AI 用同一份群名单。选「不限制」会让规则回复所有群（有风险）；群名单是空的时候也会按「不限制」来，免得一条都不回。AI 的群名单限制单独生效，开启限制但名单为空时 AI 不进群。"))
-        ratePage.addView(rowEdit("同一会话两次回复的间隔（秒）", "默认 60 秒；同一批多条未读会依次尝试回复", 1) { etCooldown = it })
+        p.addView(hint("推荐保持默认：规则、备用话术和打招呼跟随 AI 群名单。开启名单限制且名单为空时，不回复任何群；选「不限制」会让规则和备用话术独立于 AI 名单运行。"))
+        ratePage.addView(sectionTitle("回复间隔"))
+        ratePage.addView(rowEdit("同一会话两次回复的间隔（秒）", "默认 3 秒；同一批未读合并处理，新来信继续检查", 1) { etCooldown = it })
         p = rulesPage
         p.addView(sectionTitle("个性化称呼"))
         p.addView(rowEdit("自己的称呼（可选）", "模板 {self}/{我} 会替换成这里的名字；留空时用「我」", 1) { etAssistantName = it })
@@ -951,7 +958,6 @@ class MainActivity : Activity() {
         cbAllowNetwork.setOnCheckedChangeListener { _, _ -> refreshAutoReplyOverview() }
         p.addView(hint("不管选哪个模式，回复前都会先检查安全项：敏感词、黑名单、回复范围、间隔和次数上限。\n规则优先：先看有没有匹配上的回复规则，没有才问 AI。\nAI 优先：先问 AI，AI 用不了或请求失败时，改用匹配上的回复规则。\n回复规则决定「说什么」，安全项决定「能不能回」，两者各管各的。"))
         groupsPage.addView(checkBox("AI 只用于私聊（默认开；想让它进群，先关掉这一项）").also { cbAiPrivateOnly = it })
-        ratePage.addView(checkBox("AI 失败、又没匹配到规则时，发一句固定的备用话（默认关）").also { cbAiFallback = it })
         p = groupsPage
         p.addView(sectionTitle("AI 群聊（默认不参与）"))
         aiGroupModeGroup = RadioGroup(this)
@@ -967,12 +973,15 @@ class MainActivity : Activity() {
         p.addView(rowEdit("自己的 QQ 昵称", "用来判断群里有没有人 @ 你", 1) { etMyNickname = it })
         p = ratePage
         p.addView(rowEdit("同群 AI 回复的基础间隔（秒）", "默认 3；与下方防刷屏间隔同时生效，实际取较长值", 1) { etAiGroupCooldown = it })
-        p.addView(rowEdit("AI 回复前至少等几秒", "默认 3；按正文长短略有变化，0=不额外等待", 1) { etAiReplyDelay = it })
-        p.addView(rowEdit("AI 在同一个群里，两次回复至少间隔（秒）", "默认 180；只限制 AI，0=不限制", 1) { etAiFloodGuard = it })
-        p.addView(rowEdit("每个群每小时最多用几次 AI", "默认 10，0=不限", 1) { etAiGroupMaxHour = it })
-        p.addView(rowEdit("所有会话加起来，每小时最多用几次 AI", "默认 20，0=不限", 1) { etAiMaxHour = it })
+        p.addView(rowEdit("AI 回复前至少等几秒", "默认 0；生成完成后尽快发送，0=不额外等待", 1) { etAiReplyDelay = it })
+        p.addView(rowEdit("AI 在同一个群里，两次回复至少间隔（秒）", "默认 3；与同群基础间隔同时生效，0=不限制", 1) { etAiFloodGuard = it })
+        p.addView(sectionTitle("每小时次数上限"))
+        p.addView(rowEdit("每个群每小时最多用几次 AI", "默认 1000，0=不限", 1) { etAiGroupMaxHour = it })
+        p.addView(rowEdit("所有会话加起来，每小时最多用几次 AI", "默认 2000，0=不限", 1) { etAiMaxHour = it })
+        p.addView(sectionTitle("失败后处理"))
+        ratePage.addView(checkBox("AI 失败、又没匹配到规则时，发一句固定的备用话（默认关）").also { cbAiFallback = it })
         p.addView(rowEdit("AI 连续失败几次后先停用", "默认 3", 1) { etAiFailThreshold = it })
-        p.addView(rowEdit("停用多久（分钟）", "默认 15 分钟后自动恢复", 1) { etAiCircuitCooldown = it })
+        p.addView(rowEdit("失败后停用多久（秒）", "默认 5 秒后自动恢复；上方连续失败次数决定何时暂停", 1) { etAiCircuitCooldown = it })
         memoryPage.addView(rowEdit("AI 能参考前面几轮对话", "未启用聊天记忆时生效，默认 3", 1) { etAiHistoryTurns = it })
         p = personaPage
         p.addView(sectionTitle("AI 回复长度"))
@@ -1015,7 +1024,7 @@ class MainActivity : Activity() {
             text = "清空全部聊天记忆"
             setOnClickListener {
                 saveFields()
-                AlertDialog.Builder(this@MainActivity)
+                com.miaomiao.assistant.ui.SettingsDialogBuilder(this@MainActivity)
                     .setTitle("清空全部聊天记忆？")
                     .setMessage("删除所有聊天的近期往来、长期信息和临时对话上下文，保留每个聊天的开关和容量设置。")
                     .setNegativeButton("取消", null)
@@ -1046,27 +1055,31 @@ class MainActivity : Activity() {
         p.addView(hint("思考控制只适配 DeepSeek 官方 deepseek-chat 喵。其它模型或中转站按自己的行为，不会自动改模型喵。思考会加用量和等待，不等于更会聊喵。"))
         p = personaPage
         p.addView(sectionTitle("AI 人设（可继承首页人设）"))
-        p.addView(checkBox("AI 人格跟随改写／规则人格（默认开）").also { cbAiPersonaInheritMain = it })
-        p.addView(hint("开着：AI 跟改写人格走喵。\n关着：AI 用独立人格或人格卡喵。\n接管开启时用接管人格喵。"))
+        p.addView(checkBox("AI 人格跟随改写／规则人格（默认关）").also { cbAiPersonaInheritMain = it })
+        p.addView(hint("默认关闭继承，AI 独立使用蓝色大肥鱼喵。开启后才跟随改写／规则人格；固定备用话术使用你填写的文字，不使用 AI 人格。"))
         aiPersonaStatus = TextView(this).apply {
             textSize = 12f
             setTextColor(Color.rgb(180, 90, 20))
             setPadding(0, dp(4), 0, 0)
         }
         p.addView(aiPersonaStatus)
-        p.addView(TextView(this).apply { text = "选择普通 AI 人格（选定后关闭「继承」）"; setTextColor(Color.DKGRAY); setPadding(0, dp(6), 0, 0) })
+        p.addView(com.miaomiao.assistant.ui.UiAnnotations.label(TextView(this).apply { text = "选择普通 AI 人格（选定后关闭「继承」）"; setTextColor(Color.DKGRAY); setPadding(0, dp(6), 0, 0) }))
         aiPersonaPresetButton = Button(this).apply {
             text = "选择内置 AI 人格"
             setOnClickListener { showAiPersonaPicker() }
         }
         p.addView(aiPersonaPresetButton)
-        cbAiPersonaInheritMain.setOnCheckedChangeListener { _, _ -> updateAiPersonaStatus() }
-        p.addView(TextView(this).apply { text = "吐槽与反驳档位"; setTextColor(Color.DKGRAY); setPadding(0, dp(8), 0, 0) })
+        cbAiPersonaInheritMain.setOnCheckedChangeListener { _, checked ->
+            cfg.aiPersonaInheritMain = checked
+            updateAiPersonaStatus()
+        }
+        p.addView(sectionTitle("吐槽与反驳档位"))
         aiBanterGroup = RadioGroup(this)
         listOf(
-            "轻微 · 偶尔拆台，平时顺着聊" to 0,
-            "中等 · 怼天怼地，遇到离谱就顶（推荐）" to 1,
-            "大量 · 几乎每句都找角度顶" to 2
+            "关闭 · 不拆台，轻松接话" to -1,
+            "轻微 · 被冒犯才拆一句，平时顺着聊" to 0,
+            "中等 · 被冒犯必顶，否认+拆漏洞（推荐）" to 1,
+            "大量 · 两连击并追击，普通闲聊也抬杠" to 2
         ).forEach { (label, level) ->
             aiBanterGroup.addView(RadioButton(this).apply {
                 text = label
@@ -1075,13 +1088,14 @@ class MainActivity : Activity() {
             })
         }
         p.addView(aiBanterGroup)
-        p.addView(hint("中等最像谁也不服：先接住，再拆当前这句。遇到离谱、装懂、甩锅、阴阳、命令口气，直接顶回去喵。认真求助或明确叫停时收火。大量更冲，普通闲聊也容易变抬杠喵。"))
+        p.addView(hint("档位是可数的反击动作，不是语气：轻微被冒犯才拆一句；中等必须否认标签再拆一个具体漏洞；大量要否认+拆漏洞+冷收尾，必要时追击一次。认真求助、明确叫停或对方示弱时收火，收火不等于认错。"))
         p.addView(Button(this).apply { text = "我的人格 · 新建 / 编辑喵"; setOnClickListener {
             saveFields(); startActivity(Intent(this@MainActivity, PersonaLibraryActivity::class.java))
         } })
         p.addView(Button(this).apply { text = "本地表情库 · 导入 / 标签喵"; setOnClickListener {
             saveFields(); startActivity(Intent(this@MainActivity, StickerLibraryActivity::class.java))
         } })
+        p.addView(sectionTitle("补充要求与试聊"))
         p.addView(rowEdit("AI 专属补充要求", "例如：回答具体问题，少卖萌，不要固定口头禅", 3) { etAiPromptExtra = it })
         p.addView(Button(this).apply {
             text = "连续试聊（只预览，不发送）"
@@ -1160,9 +1174,9 @@ class MainActivity : Activity() {
     private fun buildGuardPage(): View {
         val p = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         p.addView(sectionTitle("守护（让回复更稳，降低被平台盯上的风险）"))
-        p.addView(rowEdit("每分钟最多自动回复几条", "默认 15；数字越小越保守", 1) { etRateLimit = it })
-        p.addView(rowEdit("回复前最短等待（1000 = 1 秒）", "填 1000 就是至少等 1 秒再回", 1) { etMinDelay = it })
-        p.addView(rowEdit("回复前最长等待（1000 = 1 秒）", "会在最短和最长之间随机挑一个时间，别让回复太规律", 1) { etMaxDelay = it })
+        p.addView(rowEdit("每分钟最多自动回复几条", "默认 120；仍遵守同会话间隔和每小时上限", 1) { etRateLimit = it })
+        p.addView(rowEdit("回复前最短等待（毫秒）", "默认 100 毫秒，1000 毫秒 = 1 秒", 1) { etMinDelay = it })
+        p.addView(rowEdit("回复前最长等待（毫秒）", "默认 300 毫秒；在最短与最长之间随机等待", 1) { etMaxDelay = it })
         p.addView(rowEdit("不回复的对象或关键词（黑名单）", "填昵称、群名或关键词都行；用逗号或换行分开", 2) { etBlacklist = it })
         p.addView(rowEdit("只回复这些人或群（白名单）", "填了以后就只回这里面的；留空表示不限制", 2) { etWhitelist = it })
         p.addView(checkBox("碰到黑名单时，连「改写」也一起停掉（默认只拦自动回复）").also { cbBlacklistRewrite = it })
@@ -1179,9 +1193,6 @@ class MainActivity : Activity() {
         })
         p.addView(Button(this).apply { text = "选择 / 分享 QQ 采集记录"; setOnClickListener { shareLatestQqNodeProbe() } })
         p.addView(hint("采集时暂缓托管，8 秒后连续采样 3 次；请停留在 QQ，等完成提示再回来。完整文件含多个 QQ 窗口，保留最近 12 次；小菜单节点少是正常现象，可配截图核对。"))
-        p.addView(checkBox("记录详细日志（只在遇到问题时打开，平时关着更清爽）").also { cbDebugLogs = it })
-        p.addView(checkBox("成就提示（点亮时弹一句提示）").also { cbAchievementToast = it })
-        p.addView(checkBox("隐藏成就显示谜语").also { cbHiddenAchievementHints = it })
         p.addView(sectionTitle("数据"))
         p.addView(Button(this).apply {
             text = "保存设置（自动保存已开启）"
@@ -1211,23 +1222,18 @@ class MainActivity : Activity() {
     }
 
     // ---------- 页内导航 ----------
-    private fun navButton(label: String, pageIndex: Int): Button = Button(this).apply {
-        text = "$label  ›"
-        isAllCaps = false
-        gravity = Gravity.START or Gravity.CENTER_VERTICAL
-        setPadding(dp(12), 0, dp(12), 0)
-        setOnClickListener {
-            saveFields()
-            AchievementTracker.recordPageOpened(this@MainActivity, cfg, pageIndex)
-            showPage(pageIndex)
-            if (pageIndex == 8) refreshAchievementsPage()
-        }
-    }
+    private fun navButton(label: String, pageIndex: Int): Button = HomeDashboard(this).button("$label  ›") {
+        saveFields()
+        AchievementTracker.recordPageOpened(this@MainActivity, cfg, pageIndex)
+        showPage(pageIndex)
+        if (pageIndex == 8) refreshAchievementsPage()
+    }.apply { gravity = Gravity.START or Gravity.CENTER_VERTICAL }
 
     private fun showPage(index: Int) {
         pageScrollPositions[currentPage] = scrollRoot.scrollY
         currentPage = index
-        pageViews.forEachIndexed { i, v -> v.visibility = if (i == index) View.VISIBLE else View.GONE }
+        val viewIndex = if (index == BasicSettingsPage.PAGE_INDEX) pageViews.lastIndex else index
+        pageViews.forEachIndexed { i, v -> v.visibility = if (i == viewIndex) View.VISIBLE else View.GONE }
         btnBack.visibility = if (index == 0) View.GONE else View.VISIBLE
         btnBack.text = if (index in 11..17) "‹ 返回自动回复" else "‹ 返回首页"
         if (index == 3) refreshAutoReplyOverview()
@@ -1337,7 +1343,7 @@ class MainActivity : Activity() {
         if (::etAiGroupMaxHour.isInitialized) etAiGroupMaxHour.setText(cfg.aiGroupMaxPerHour.toString())
         if (::etAiMaxHour.isInitialized) etAiMaxHour.setText(cfg.aiMaxPerHour.toString())
         if (::etAiFailThreshold.isInitialized) etAiFailThreshold.setText(cfg.aiFailThreshold.toString())
-        if (::etAiCircuitCooldown.isInitialized) etAiCircuitCooldown.setText(cfg.aiCooldownMin.toString())
+        if (::etAiCircuitCooldown.isInitialized) etAiCircuitCooldown.setText(cfg.aiCooldownSec.toString())
         if (::etAiHistoryTurns.isInitialized) etAiHistoryTurns.setText(cfg.aiHistoryTurns.toString())
         if (::aiReplyLengthGroup.isInitialized) selectRadio(aiReplyLengthGroup, cfg.aiReplyLength)
         ChatMemoryStore.prepare(cfg)
@@ -1425,6 +1431,11 @@ class MainActivity : Activity() {
             cfg.debugLogs = checked
             HistoryLog.setDebugEnabled(checked)
         }
+        BasicSettingsPage.load(basicSettingsControls, cfg)
+        listOf(rewritePersonaButton, homeAiPersonaButton, rewriteStyleButton).forEach {
+            com.miaomiao.assistant.ui.UiAnnotations.content(it)
+        }
+        if (::aiPersonaPresetButton.isInitialized) com.miaomiao.assistant.ui.UiAnnotations.content(aiPersonaPresetButton)
     }
 
     internal fun saveFields() {
@@ -1485,7 +1496,7 @@ class MainActivity : Activity() {
         if (::etAiGroupMaxHour.isInitialized) cfg.aiGroupMaxPerHour = etAiGroupMaxHour.text.toString().toIntOrNull() ?: cfg.aiGroupMaxPerHour
         if (::etAiMaxHour.isInitialized) cfg.aiMaxPerHour = etAiMaxHour.text.toString().toIntOrNull() ?: cfg.aiMaxPerHour
         if (::etAiFailThreshold.isInitialized) cfg.aiFailThreshold = etAiFailThreshold.text.toString().toIntOrNull() ?: cfg.aiFailThreshold
-        if (::etAiCircuitCooldown.isInitialized) cfg.aiCooldownMin = etAiCircuitCooldown.text.toString().toIntOrNull() ?: cfg.aiCooldownMin
+        if (::etAiCircuitCooldown.isInitialized) cfg.aiCooldownSec = etAiCircuitCooldown.text.toString().toIntOrNull() ?: cfg.aiCooldownSec
         if (::etAiHistoryTurns.isInitialized) cfg.aiHistoryTurns = etAiHistoryTurns.text.toString().toIntOrNull() ?: cfg.aiHistoryTurns
         if (::aiReplyLengthGroup.isInitialized) cfg.aiReplyLength = checkedValue(aiReplyLengthGroup) ?: cfg.aiReplyLength
         if (::cbAiMemory.isInitialized) cfg.aiMemoryEnabled = cbAiMemory.isChecked
@@ -1546,7 +1557,7 @@ class MainActivity : Activity() {
                 ?.toIntOrNull() ?: cfg.replyRulesInGroupMode
         }
         updateReplyRulesPolicyWarning()
-        cfg.replyCooldownSec = etCooldown.text.toString().toIntOrNull() ?: 60
+        cfg.replyCooldownSec = etCooldown.text.toString().toIntOrNull() ?: cfg.replyCooldownSec
         cfg.replyVariety = cbReplyVariety.isChecked
         cfg.multiReply = cbMultiReply.isChecked
         cfg.greetingEnabled = cbGreeting.isChecked
@@ -1566,9 +1577,9 @@ class MainActivity : Activity() {
         cfg.fallbackReplies = normalizeMultilineInput(etFallback.text.toString()).ifBlank { "喵~ 在听呢\n嗯嗯，我在呀\n主人怎么啦\n喵呜~ 别闹啦\n嗷~ 好嘛好嘛" }
         setTextIfChanged(etFallback, cfg.fallbackReplies)
 
-        cfg.rateLimitPerMinute = etRateLimit.text.toString().toIntOrNull() ?: 15
-        cfg.minDelayMs = etMinDelay.text.toString().toLongOrNull() ?: 800L
-        cfg.maxDelayMs = etMaxDelay.text.toString().toLongOrNull() ?: 2500L
+        cfg.rateLimitPerMinute = etRateLimit.text.toString().toIntOrNull() ?: cfg.rateLimitPerMinute
+        cfg.minDelayMs = etMinDelay.text.toString().toLongOrNull() ?: cfg.minDelayMs
+        cfg.maxDelayMs = etMaxDelay.text.toString().toLongOrNull() ?: cfg.maxDelayMs
         cfg.blacklist = splitComma(etBlacklist.text.toString())
         setTextIfChanged(etBlacklist, cfg.blacklist.joinToString(","))
         cfg.whitelist = splitComma(etWhitelist.text.toString())
@@ -1585,15 +1596,27 @@ class MainActivity : Activity() {
         if (cfg.floatingEnabled) FloatingWindow.show(this) else FloatingWindow.hide(this)
     }
 
-    /** 导出配置到应用私有目录，返回并提示路径 */
+    /** 通过系统分享把备份交给用户保存，避免只显示无法访问的私有路径。 */
     private fun exportToFile() {
-        val path = cfg.exportToFile(this)
-        Toast.makeText(this, "已导出到：\n$path", Toast.LENGTH_LONG).show()
+        runCatching {
+            saveFields()
+            val file = File(cfg.exportToFile(this))
+            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val share = Intent(Intent.ACTION_SEND).apply {
+                type = "application/json"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                clipData = ClipData.newRawUri("配置备份", uri)
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(share, "保存或分享配置备份"))
+        }.onFailure {
+            Toast.makeText(this, "导出失败：${it.message ?: "未知错误"}", Toast.LENGTH_LONG).show()
+        }
     }
 
     /** 一键恢复默认：清空配置 → 重新初始化内置种子 → 刷新界面 */
     private fun confirmResetDefaults() {
-        AlertDialog.Builder(this)
+        com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
             .setTitle("恢复默认设置")
             .setMessage("将清空所有自定义配置（人设、触发方式、回复规则、黑名单等）并恢复内置默认，确定？")
             .setPositiveButton("确定") { _, _ ->
@@ -1618,23 +1641,26 @@ class MainActivity : Activity() {
             else -> "自动改写"
         }
         statusText.text = buildString {
+            append(when {
+                stop -> "⏸ 已紧急停止"
+                cfg.silentMode -> "演示模式"
+                AssistantRuntime.running -> "● 助手运行中"
+                else -> "○ 助手已停止"
+            })
+            append("\n人设：").append(cfg.personaName).append(" · ").append(mode)
+            append("\n消息改写 ").append(if (cfg.masterEnabled) "开启" else "关闭")
+            append("  ·  自动回复 ").append(if (cfg.autoReplyEnabled) "开启" else "关闭")
+        }
+        statusDetailsText.text = buildString {
             append("无障碍服务：").append(if (enabled) "✅ 已开启" else "❌ 未开启")
-            if (stop) append("　⚠ 已紧急停止")
-            if (cfg.silentMode) append("　⚠ 演示模式")
-            append("\n当前人设：").append(cfg.personaName)
-            append("\n当前模式：").append(mode)
-            append("\n助手运行：").append(if (AssistantRuntime.running) "✅ 运行中" else "已停止")
-            append("\n消息改写：").append(if (cfg.masterEnabled) "已启用" else "未启用")
-            append("\n自动回复总开关：").append(if (cfg.autoReplyEnabled) "已启用" else "未启用")
-            if (cfg.backgroundReplyEnabled) append("（后台日志已开）")
-            append("\n启动组合：").append(startupSummary())
             append("\n通知使用权：").append(if (isNotificationAccessEnabled()) "✅ 已开启" else "❌ 未开启")
-            append("\n最近收到 QQ 通知：").append(QqSignal.summary() ?: "从未（疑似 QQ 没往外发通知）")
+            append("\n最近收到 QQ 通知：").append(QqSignal.summary() ?: "尚未收到")
+            append("\n后台日志：").append(if (cfg.backgroundReplyEnabled) "开启" else "关闭")
             append("\n").append(ShizukuBridge.describe())
         }
         btnEmergency.text = if (stop) "恢复运行（当前：已紧急停止）" else "紧急停止"
         updateSleepButton()
-        if (::startupSummaryText.isInitialized) startupSummaryText.text = "当前启动组合：${startupSummary()}"
+        if (::startupSummaryText.isInitialized) startupSummaryText.text = "启动方式：${startupSummary()}"
         refreshAutoReplyOverview()
         // 同步悬浮球显示
         if (cfg.floatingEnabled && FloatingWindow.canShow(this)) FloatingWindow.show(this)
@@ -1844,7 +1870,7 @@ class MainActivity : Activity() {
                 if (index != issues.lastIndex) append("\n\n")
             }
         }
-        val builder = AlertDialog.Builder(this)
+        val builder = com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
             .setTitle(if (blocking) "还差一步" else "权限提醒")
             .setMessage(message)
             .setPositiveButton("去开启") { _, _ -> first.open() }
@@ -1896,7 +1922,7 @@ class MainActivity : Activity() {
             "通知使用权", "通知回复需要允许本应用读取 QQ 通知。", true,
             { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) })
         if (issues.isEmpty()) return
-        AlertDialog.Builder(this).setTitle("这个模式还需要权限")
+        com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle("这个模式还需要权限")
             .setMessage(issues.joinToString("\n\n") { "${it.title}：${it.detail}" } + "\n\n已保留你的选择，一键启动时会再次检查。")
             .setPositiveButton("去开启") { _, _ -> issues.first().open() }
             .setNegativeButton("稍后设置", null).show()
@@ -1915,6 +1941,9 @@ class MainActivity : Activity() {
         }
 
         AssistantRuntime.start(startupSettings, decision)
+        if (!com.miaomiao.assistant.service.SessionRecovery.arm(this)) {
+            AssistantRuntime.stop(); updateStatus(); return
+        }
         if (decision.keepScreenOff) {
             val tapLock = if (::cbSleepTapLock.isInitialized) cbSleepTapLock.isChecked else cfg.sleepTapLock
             cfg.sleepTapLock = tapLock
@@ -1945,6 +1974,11 @@ class MainActivity : Activity() {
             HistoryLog.add("⚠ 群聊回复规则策略=不限制，规则可能回复非白名单群")
         }
         HistoryLog.add("一键启动：组合＝${startupSummary()}")
+        val replyPersona = PersonaProvider.reply(cfg)
+        HistoryLog.add("AI 启动状态：可调用=${if (AiReply.ready(cfg)) "是" else "否"}；人格=${replyPersona.name}；" +
+            "吐槽档位=${com.miaomiao.assistant.core.BanterPolicy.label(cfg.aiBanterLevel)}(${cfg.aiBanterLevel})；" +
+            "继承改写人格=${if (cfg.aiPersonaInheritMain) "开" else "关"}；群名单限制=${if (cfg.aiGroupWhitelistOnly) "开" else "关"}；" +
+            "名单=${cfg.aiGroupWhitelist.size} 个；群规则策略=${cfg.replyRulesInGroupMode}")
         val memoryProfiles = ChatMemoryStore.allProfiles(cfg)
         HistoryLog.add("聊天记忆启动状态：总开关=${if (cfg.aiMemoryEnabled) "开" else "关"}；" +
             "已选择 ${memoryProfiles.count { it.enabled }} 个聊天；保存 ${memoryProfiles.sumOf { it.messages.size }} 条往来。" +
@@ -2001,10 +2035,12 @@ class MainActivity : Activity() {
         replyRulesPolicyWarning.text = when {
             cfg.replyRulesInGroupMode == 0 ->
                 "⚠ 当前规则策略=不限制：规则仍可能回复 AI 白名单之外的群。"
-            emptyWhitelist ->
-                "⚠ AI 群白名单是空的：群聊规则现在按“不限制”执行（所有群都可能回）。想收紧就先在下面填白名单。"
+            emptyWhitelist && cfg.aiGroupWhitelistOnly ->
+                "AI 群白名单为空：开启名单限制后，群聊规则、备用话术和打招呼都不回复任何群。"
+            !cfg.aiGroupWhitelistOnly ->
+                "AI 群名单限制未开启：规则与备用话术仍遵守黑名单和所选 @ 策略。"
             else ->
-                "当前规则策略会跟随 AI 群白名单（${cfg.aiGroupWhitelist.size} 个群）。"
+                "规则、备用话术和打招呼会跟随 AI 群白名单（${cfg.aiGroupWhitelist.size} 个群）。"
         }
     }
 
@@ -2036,11 +2072,11 @@ class MainActivity : Activity() {
 
     private fun showAiPersonaPicker() {
         if (cfg.customCards().isNotEmpty()) {
-            AlertDialog.Builder(this).setTitle("选择 AI 人格").setItems(arrayOf("内置人格", "我的人格")) { _, which ->
+            com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle("选择 AI 人格").setItems(arrayOf("内置人格", "我的人格")) { _, which ->
                 if (which == 0) showBuiltinAiPicker() else {
                     val cards = cfg.customCards()
                     showPersonaChoices("我的人格", cards.map { it.name to it.role }, cards.indexOfFirst { it.key == selectedAiPreset }) { n ->
-                        selectedAiPreset = cards[n].key; cbAiPersonaInheritMain.isChecked = false; updateAiPersonaStatus()
+                        selectedAiPreset = cards[n].key; cfg.selectAiPersona(selectedAiPreset); cbAiPersonaInheritMain.isChecked = false; updateAiPersonaStatus()
                     }
                 }
             }.show()
@@ -2055,6 +2091,7 @@ class MainActivity : Activity() {
                 return@showSharedPersonaPicker
             }
             selectedAiPreset = profile.id
+            cfg.selectAiPersona(selectedAiPreset)
             cbAiPersonaInheritMain.isChecked = false
             updateAiPersonaStatus()
         }
@@ -2121,10 +2158,10 @@ class MainActivity : Activity() {
             adoptPersonaExample(pair.first, pair.second)
         }
         val transcript = StringBuilder()
-        val personaButton = Button(this).apply { text = "本窗口人格：${selectedPersona.name}" }
+        val personaButton = com.miaomiao.assistant.ui.UiAnnotations.content(Button(this).apply { text = "本窗口人格：${selectedPersona.name}" })
         body.addView(personaButton, 1)
         personaButton.setOnClickListener {
-            AlertDialog.Builder(this).setTitle("选择试聊人格（不改托管设置）")
+            com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle("选择试聊人格（不改托管设置）")
                 .setItems(arrayOf("跟随当前设置 · ${currentPersona.name}", "从共享人格库选择", "我的人格卡")) { _, which ->
                     fun select(persona: PersonaProvider.AiPersona) {
                         selectedPersona = persona
@@ -2146,7 +2183,7 @@ class MainActivity : Activity() {
         val sceneButton = Button(this).apply { text = "填入人格对照场景（不自动请求）" }
         body.addView(sceneButton, 2)
         sceneButton.setOnClickListener {
-            AlertDialog.Builder(this).setTitle("同一句来信对照不同人格")
+            com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle("同一句来信对照不同人格")
                 .setItems(AiPersonaScenes.comparison.toTypedArray()) { _, which ->
                     incoming.setText(AiPersonaScenes.comparison[which])
                     incoming.setSelection(incoming.length())
@@ -2158,8 +2195,8 @@ class MainActivity : Activity() {
             result.text = "已切换语境，试聊上下文已清空"
             latestExample = null; adopt.isEnabled = false
         }
-        val dialog = AlertDialog.Builder(this).setTitle("AI 试聊")
-            .setView(ScrollView(this).apply { addView(body) })
+        val dialog = com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle("AI 试聊")
+            .setView(com.miaomiao.assistant.ui.SettingsPageStyle.dialogContent(ScrollView(this).apply { addView(body) }))
             .setNegativeButton("关闭", null).setNeutralButton("清空试聊", null).setPositiveButton("生成预览", null).create()
         dialog.setOnShowListener {
             val generate = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
@@ -2235,10 +2272,10 @@ class MainActivity : Activity() {
                 .onSuccess { Toast.makeText(this, "已保存到「${target.name}」，托管人格选择保持原样", Toast.LENGTH_LONG).show() }
                 .onFailure { Toast.makeText(this, it.message, Toast.LENGTH_LONG).show() }
         }
-        if (target.examples.size >= 3) AlertDialog.Builder(this).setTitle("示例已满，替换哪组？")
+        if (target.examples.size >= 3) com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle("示例已满，替换哪组？")
             .setItems(target.examples.map { it.incoming }.toTypedArray()) { _, n -> save(target.examples.toMutableList().apply { set(n, example) }) }
             .setNegativeButton("取消", null).show()
-        else AlertDialog.Builder(this).setTitle("保存为「${target.name}」的示例？")
+        else com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle("保存为「${target.name}」的示例？")
             .setMessage("${example.incoming}\n→ ${example.reply}")
             .setNegativeButton("取消", null).setPositiveButton("保存") { _, _ -> save(target.examples + example) }.show()
     }
@@ -2261,7 +2298,7 @@ class MainActivity : Activity() {
         }
         list.addView(hint("点聊天名称调整开关和容量，或清空该聊天。总开关关闭时，各聊天的选择会保留。"))
         if (candidates.isEmpty()) {
-            list.addView(hint("还没有识别到聊天。先打开一次 QQ 聊天让助手识别，或点下面的「添加聊天」。"))
+            list.addView(infoText("还没有识别到聊天。先打开一次 QQ 聊天让助手识别，或点下面的「添加聊天」。"))
         }
         candidates.forEach { conversation ->
             val profile = ChatMemoryStore.profile(cfg, conversation)
@@ -2278,9 +2315,9 @@ class MainActivity : Activity() {
             })
         }
         val scroll = ScrollView(this).apply { addView(list) }
-        AlertDialog.Builder(this)
+        com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
             .setTitle("各聊天记忆")
-            .setView(scroll)
+            .setView(com.miaomiao.assistant.ui.SettingsPageStyle.dialogContent(scroll))
             .setNeutralButton("添加聊天") { _, _ -> showAddMemoryChat() }
             .setPositiveButton("完成") { _, _ -> updateAiMemoryStatus() }
             .show()
@@ -2294,16 +2331,16 @@ class MainActivity : Activity() {
         }
         val enabled = checkBox("记住这个聊天").apply { isChecked = profile.enabled }
         body.addView(enabled)
-        if (!cfg.aiMemoryEnabled) body.addView(hint("总开关当前关闭，保存后还需打开总开关才会读写记忆。"))
+        if (!cfg.aiMemoryEnabled) body.addView(infoText("总开关当前关闭，保存后还需打开总开关才会读写记忆。"))
         body.addView(hint(if (conversation.isGroup) "群聊只记近期往来，不把不同成员的个人信息合并。" else "私聊可记录近期往来和少量明确的个人信息。"))
         val capacity = EditText(this).apply {
             inputType = InputType.TYPE_CLASS_NUMBER
             setSingleLine(true)
             setText(profile.maxMessages.toString())
         }
-        body.addView(hint("最多保存消息条数（4～100，偶数；来信和回复各算一条）"))
+        body.addView(infoText("最多保存消息条数（4～100，偶数；来信和回复各算一条）"))
         body.addView(capacity)
-        val status = hint(ChatMemoryStore.updatedLabel(profile))
+        val status = infoText(ChatMemoryStore.updatedLabel(profile))
         body.addView(status)
         body.addView(Button(this).apply {
             text = "查看往来 / 管理长期信息"
@@ -2317,15 +2354,15 @@ class MainActivity : Activity() {
         })
         val remove = Button(this).apply { text = "移除此聊天档案" }
         body.addView(remove)
-        val dialog = AlertDialog.Builder(this)
+        val dialog = com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
             .setTitle(conversation.label)
-            .setView(ScrollView(this).apply { addView(body) })
+            .setView(com.miaomiao.assistant.ui.SettingsPageStyle.dialogContent(ScrollView(this).apply { addView(body) }))
             .setNegativeButton("取消", null)
             .setNeutralButton("清空记忆", null)
             .setPositiveButton("保存", null)
             .create()
         remove.setOnClickListener {
-            AlertDialog.Builder(this)
+            com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
                 .setTitle("移除此聊天档案？")
                 .setMessage("删除「${conversation.name}」的记忆和记忆设置，释放档案容量。之后仍可在聊天列表重新开启。")
                 .setNegativeButton("取消", null)
@@ -2353,7 +2390,7 @@ class MainActivity : Activity() {
                 dialog.dismiss()
             }
             dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener {
-                AlertDialog.Builder(this)
+                com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
                     .setTitle("清空这个聊天的记忆？")
                     .setMessage("删除「${conversation.name}」的近期消息和长期信息，其他聊天不受影响。")
                     .setNegativeButton("取消", null)
@@ -2377,7 +2414,7 @@ class MainActivity : Activity() {
         fun refresh() {
             body.removeAllViews()
             val profile = ChatMemoryStore.profile(cfg, conversation)
-            body.addView(hint(ChatMemoryStore.updatedLabel(profile)))
+            body.addView(infoText(ChatMemoryStore.updatedLabel(profile)))
             if (!conversation.isGroup) {
                 body.addView(sectionTitle("长期信息（点条目可修改或删除）"))
                 body.addView(hint("最多 ${ChatMemoryPolicy.MAX_FACTS} 条。手动确认的条目优先，自动提取不会覆盖你的修正。问句、假设和引述不会自动成为长期信息。"))
@@ -2386,7 +2423,7 @@ class MainActivity : Activity() {
                         text = "${if (fact.key.startsWith("手动:")) "✓ 手动确认" else "自动提取"}\n${fact.text}"
                         gravity = Gravity.START or Gravity.CENTER_VERTICAL
                         setOnClickListener {
-                            AlertDialog.Builder(this@MainActivity).setTitle("管理这条长期信息")
+                            com.miaomiao.assistant.ui.SettingsDialogBuilder(this@MainActivity).setTitle("管理这条长期信息")
                                 .setMessage(fact.text)
                                 .setPositiveButton("修改") { _, _ ->
                                     showMemoryFactEditor(conversation, fact) { refresh(); onChanged() }
@@ -2419,8 +2456,8 @@ class MainActivity : Activity() {
             })
         }
         refresh()
-        AlertDialog.Builder(this).setTitle(conversation.label)
-            .setView(ScrollView(this).apply { addView(body) })
+        com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle(conversation.label)
+            .setView(com.miaomiao.assistant.ui.SettingsPageStyle.dialogContent(ScrollView(this).apply { addView(body) }))
             .setPositiveButton("完成", null).show()
     }
 
@@ -2437,8 +2474,8 @@ class MainActivity : Activity() {
             addView(hint("填写 2～80 字的事实或聊天偏好。这里是聊天参考资料，不是给 AI 的指令；不保存密码、验证码等敏感内容。"))
             addView(input)
         }
-        val dialog = AlertDialog.Builder(this).setTitle(if (original == null) "补充长期信息" else "纠正长期信息")
-            .setView(body).setNegativeButton("取消", null).setPositiveButton("保存", null).create()
+        val dialog = com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle(if (original == null) "补充长期信息" else "纠正长期信息")
+            .setView(com.miaomiao.assistant.ui.SettingsPageStyle.dialogContent(body)).setNegativeButton("取消", null).setPositiveButton("保存", null).create()
         dialog.setOnShowListener {
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                 if (!ChatMemoryStore.saveFact(cfg, conversation, original, input.text.toString())) {
@@ -2462,9 +2499,9 @@ class MainActivity : Activity() {
         body.addView(name)
         val group = checkBox("这是群聊（只记近期对话）")
         body.addView(group)
-        val dialog = AlertDialog.Builder(this)
+        val dialog = com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
             .setTitle("添加聊天记忆设置")
-            .setView(body)
+            .setView(com.miaomiao.assistant.ui.SettingsPageStyle.dialogContent(body))
             .setNegativeButton("取消", null)
             .setPositiveButton("下一步", null)
             .create()

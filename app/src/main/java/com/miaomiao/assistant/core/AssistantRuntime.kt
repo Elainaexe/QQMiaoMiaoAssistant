@@ -4,7 +4,7 @@ package com.miaomiao.assistant.core
  * 当前进程内的助手运行态。
  *
  * 配置里的开关描述“下次一键启动时怎么运行”，这里描述“现在是否已经按下了一键启动”。
- * 运行态故意不落盘：进程被系统杀掉后不会在用户没有确认的情况下自动回复。
+ * 前台服务仅恢复用户已启动且未停止的会话；发送账本里的未知动作不会补发。
  */
 object AssistantRuntime {
     @Volatile var generation: Long = 0L
@@ -30,6 +30,7 @@ object AssistantRuntime {
 
     @Synchronized fun stop() {
         generation++
+        com.miaomiao.assistant.service.SessionRecovery.disarm()
         ProactiveEngine.stop()
         running = false
         settings = null

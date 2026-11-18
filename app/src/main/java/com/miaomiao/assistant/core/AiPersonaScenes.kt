@@ -27,14 +27,16 @@ object AiPersonaScenes {
     internal fun builtinExamples(id: String): List<AiVoiceExample> =
         comparison.zip(scenarios[id].orEmpty()).map { (incoming, reply) -> AiVoiceExample(incoming, reply) } +
             if (id == "bigfish") listOf(AiVoiceExample("能不能开启怼天怼地的模式", "天先排队，你这句倒是挺着急。"),
-                AiVoiceExample("你怎么这么没骨气", "标签一贴就算论证？你这步骤跳得比本鱼还快。")) else emptyList()
+                AiVoiceExample("你怎么这么没骨气", "标签一贴就算论证？你这步骤跳得比本鱼还快。"),
+                AiVoiceExample("臭肥鱼", "标签不收，理由呢？贴得这么快，练过吧"),
+                AiVoiceExample("垃圾废鱼", "复读一遍就想定案？先把依据补上")) else emptyList()
 
     fun examples(persona: PersonaProvider.AiPersona, incoming: String, history: List<ChatMemoryMessage>): List<AiVoiceExample> {
         if (persona.customized || persona.serious) return emptyList()
         val text = AiChatStylePolicy.intentText(incoming)
         val move = AiChatStylePolicy.turn(incoming, history).move
         if (AiBigfishBehavior.active(persona) && AiBigfishBehavior.provoked(incoming))
-            return persona.scenes.filter { it.incoming.contains("没骨气") || it.incoming.contains("怼天怼地") }.take(1)
+            return persona.scenes.filter { it.incoming.contains("没骨气") || it.incoming.contains("怼天怼地") || it.incoming.contains("臭肥鱼") || it.incoming.contains("垃圾") }.take(1)
         if (persona.id == "yandere") {
             val example = when {
                 Regex("别吓|有点吓|不喜欢这样|别这样").containsMatchIn(text) -> AiVoiceExample("你这样有点吓人", "那我收着点，不闹你了")

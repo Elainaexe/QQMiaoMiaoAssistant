@@ -11,7 +11,7 @@ class AiBigfishBehaviorTest {
                 "能不能开启怼天怼地的模式", "你是废物", "？怼我啊", "废物大肥鱼", "真是废物啊")) {
             assertTrue(incoming, AiBigfishBehavior.provoked(incoming))
             assertTrue(incoming, AiBigfishBehavior.instruction(fish, incoming, emptyList()).contains("立刻接战"))
-            assertEquals(incoming, AiChatStylePolicy.Move.HOSTILE, AiChatStylePolicy.turn(incoming, emptyList(), fish).move)
+            assertEquals(incoming, AiChatStylePolicy.Move.PROVOKED, AiChatStylePolicy.turn(incoming, emptyList(), fish).move)
         }
     }
     @Test fun oneConcessionIsReviewedButFactualCorrectionsAndRefusingToConcedeAreAllowed() {
