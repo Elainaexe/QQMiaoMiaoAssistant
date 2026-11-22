@@ -22,6 +22,7 @@ object HistoryLog {
     private const val MAX_FILE_BYTES = HistoryLogPolicy.FILE_HIGH_BYTES
 
     private val entries = ArrayDeque<String>()
+    private val receipts = HistoryReceiptPolicy()
     private val fmt = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
 
     private var ctx: Context? = null
@@ -33,6 +34,8 @@ object HistoryLog {
     fun setDebugEnabled(v: Boolean) {
         debugEnabled = v
     }
+
+    fun isDebugEnabled(): Boolean = debugEnabled
 
     @Synchronized
     fun init(context: Context) {
@@ -46,6 +49,21 @@ object HistoryLog {
 
     @Synchronized
     fun add(msg: String) {
+        if (debugEnabled) record(msg)
+    }
+
+    @Synchronized
+    fun received(chat: String, text: String, occurrenceId: String? = null) {
+        if (receipts.accept(chat, text, occurrenceId.orEmpty(), System.currentTimeMillis()))
+            record(HistoryLogPolicy.message("收到", chat, text))
+    }
+
+    @Synchronized
+    fun sent(chat: String, text: String) {
+        record(HistoryLogPolicy.message("发出", chat, text))
+    }
+
+    private fun record(msg: String) {
         val line = "[${fmt.format(Date())}] ${HistoryLogPolicy.line(msg)}"
         entries.addLast(line)
         while (entries.size > MAX) entries.removeFirst()
@@ -61,11 +79,12 @@ object HistoryLog {
     }
 
     @Synchronized
-    fun list(): List<String> = entries.toList()
+    fun list(): List<String> = HistoryLogPolicy.visible(entries.toList(), debugEnabled)
 
     @Synchronized
     fun clear() {
         entries.clear()
+        receipts.clear()
         DecisionLog.clear()
         ctx?.let { logFile(it).delete() }
     }
@@ -78,7 +97,9 @@ object HistoryLog {
         val c = ctx ?: return emptyList()
         val f = logFile(c)
         if (!f.exists()) return emptyList()
-        return runCatching { f.useLines(Charsets.UTF_8) { HistoryLogPolicy.tail(it, maxBytes = MAX_FILE_BYTES) } }.getOrDefault(emptyList())
+        return runCatching {
+            f.useLines(Charsets.UTF_8) { HistoryLogPolicy.visible(HistoryLogPolicy.tail(it, maxBytes = MAX_FILE_BYTES), debugEnabled) }
+        }.getOrDefault(emptyList())
     }
 
     /** 导出完整落盘日志到可分享的应用私有文件，并返回文件对象。 */
@@ -92,10 +113,13 @@ object HistoryLog {
             buildString {
                 append("QQ 助手处理历史\n")
                 append("导出时间：").append(stamp).append("\n\n")
+                append(if (debugEnabled) "模式：详细日志（含排查信息）\n" else "模式：消息收发记录\n")
                 append("留存范围：最近至多 ${HistoryLogPolicy.DISK_ENTRIES} 条，文件按 8 MiB 上限滚动；界面保留最近 $MAX 条。\n\n")
                 if (lines.isEmpty()) append("（暂无记录）\n") else append(lines.joinToString("\n")).append('\n')
-                append("\n结构化决策回放（JSONL）\n").append(DecisionLog.replay()).append("\n动作账本（JSONL）\n")
-                append(runCatching { ActionJournal.export(context) }.getOrElse { "账本读取失败，原文件已保留" })
+                if (debugEnabled) {
+                    append("\n结构化决策回放（JSONL）\n").append(DecisionLog.replay()).append("\n动作账本（JSONL）\n")
+                    append(runCatching { ActionJournal.export(context) }.getOrElse { "账本读取失败，原文件已保留" })
+                }
             },
             Charsets.UTF_8
         )

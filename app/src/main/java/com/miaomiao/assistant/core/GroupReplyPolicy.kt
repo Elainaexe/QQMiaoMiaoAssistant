@@ -1,6 +1,6 @@
 package com.miaomiao.assistant.core
 
-/** 群聊规则、固定备用话术和打招呼共用的名单／@ 闸门。 */
+/** 群聊规则和固定备用话术共用的名单／@ 闸门。 */
 object GroupReplyPolicy {
     fun check(chat: String, isGroup: Boolean?, mode: Int, whitelistOnly: Boolean,
               whitelist: List<String>, blacklist: List<String>, mentioned: Boolean): AiGroupGate.Decision {

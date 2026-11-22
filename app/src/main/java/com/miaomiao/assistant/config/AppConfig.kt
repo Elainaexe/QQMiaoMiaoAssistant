@@ -64,7 +64,6 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         const val KEY_NIGHT_END = "night_end"
         const val KEY_SILENT_MODE = "silent_mode"
         const val KEY_AUTOREPLY_ENABLED = "autoreply_enabled"
-        const val KEY_BACKGROUND_REPLY = "background_reply"
         const val KEY_AUTOREPLY_MODE = "autoreply_mode"
         const val KEY_BACKGROUND_BADGE = "background_badge"
         const val KEY_FAKE_OFF_SECONDS = "fake_off_seconds"
@@ -92,8 +91,6 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         const val KEY_REPLY_RULES_SEEDED = "reply_rules_seeded"
         const val KEY_BUILTIN_BANK_VERSION = "builtin_bank_version"
         const val KEY_REPLY_COOLDOWN = "reply_cooldown_sec"
-        const val KEY_GREETING_ENABLED = "greeting_enabled"
-        const val KEY_GREETING_TEXT = "greeting_text"
         const val KEY_REPLY_VARIETY = "reply_variety"
         const val KEY_MULTI_REPLY = "multi_reply"
         const val KEY_FALLBACK_ENABLED = "fallback_enabled"
@@ -321,11 +318,6 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         get() = sp.getBoolean(KEY_AUTOREPLY_ENABLED, false)
         set(v) = sp.edit().putBoolean(KEY_AUTOREPLY_ENABLED, v).apply()
 
-    /** 后台消息日志：QQ 收消息时记录到处理历史（需开启「通知使用权」；不切界面、不自动回复） */
-    var backgroundReplyEnabled: Boolean
-        get() = sp.getBoolean(KEY_BACKGROUND_REPLY, false)
-        set(v) = sp.edit().putBoolean(KEY_BACKGROUND_REPLY, v).apply()
-
     /** 旧版自动回复模式：仅为旧配置兼容保留，当前 UI 不再读写它。 */
     var autoReplyMode: String
         get() = sp.getString(KEY_AUTOREPLY_MODE, AUTO_MODE_FOREGROUND) ?: AUTO_MODE_FOREGROUND
@@ -522,13 +514,7 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         get() = sp.getInt(KEY_REPLY_COOLDOWN, ReplyTimingSettings.REPLY_COOLDOWN_SEC)
         set(v) = sp.edit().putInt(KEY_REPLY_COOLDOWN, v).apply()
 
-    var greetingEnabled: Boolean
-        get() = sp.getBoolean(KEY_GREETING_ENABLED, false)
-        set(v) = sp.edit().putBoolean(KEY_GREETING_ENABLED, v).apply()
 
-    var greetingText: String
-        get() = sp.getString(KEY_GREETING_TEXT, "大家好喵~")!!
-        set(v) = sp.edit().putString(KEY_GREETING_TEXT, v).apply()
 
     /** 回复随机性：自动回复时随机追加语气词/颜文字尾巴（同一句见面语也能回出不同花样） */
     var replyVariety: Boolean
@@ -835,8 +821,10 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
 
     // ---------- AI 主动行为 ----------
     var aiMultiBubble: Boolean
-        get() = sp.getBoolean("ai_multi_bubble", false)
-        set(v) = sp.edit().putBoolean("ai_multi_bubble", v).apply()
+        // The old opt-in sentence splitter is replaced by default-on count variation.
+        // A separate key lets existing installations adopt it once; later user choices persist.
+        get() = sp.getBoolean("ai_bubble_variation_v2", true)
+        set(v) = sp.edit().putBoolean("ai_bubble_variation_v2", v).putBoolean("ai_multi_bubble", v).apply()
     internal val proactiveQueueJson: String get() = sp.getString("proactive_queue_json", "").orEmpty()
     internal fun storeProactiveQueue(value: String): Boolean = sp.edit().putString("proactive_queue_json", value).commit()
     internal val proactiveDispatchJson: String get() = sp.getString("proactive_dispatch_json", "").orEmpty()
@@ -932,8 +920,9 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         get() = sp.getBoolean("reply_to_stickers", true)
         set(v) = sp.edit().putBoolean("reply_to_stickers", v).apply()
     var stickerEnabled: Boolean
-        get() = sp.getBoolean("sticker_enabled", false)
-        set(v) = sp.edit().putBoolean("sticker_enabled", v).apply()
+        get() = false
+        // Preserve the old config key for imports; the unfinished library is disabled in Basic.
+        set(@Suppress("UNUSED_PARAMETER") v) = sp.edit().putBoolean("sticker_enabled", false).apply()
     var stickerPrivateForm: Int
         get() = sp.getInt("sticker_private_form", 0).coerceIn(0, 2)
         set(v) = sp.edit().putInt("sticker_private_form", v.coerceIn(0, 2)).apply()
@@ -1085,7 +1074,7 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
 
     /**
      * 群聊规则策略。默认跟随 AI 群白名单；0 仍可手动恢复旧行为。
-     * 开启 AI 群名单限制且名单为空时，跟随模式下的规则、备用话术和打招呼也不回复群聊，
+     * 开启 AI 群名单限制且名单为空时，跟随模式下的规则和备用话术也不回复群聊，
      * 关闭名单限制或选择“不限制”可独立运行规则。
      */
     var replyRulesInGroupMode: Int
@@ -1129,7 +1118,6 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         put(KEY_NIGHT_END, nightEnd)
         put(KEY_SILENT_MODE, silentMode)
         put(KEY_AUTOREPLY_ENABLED, autoReplyEnabled)
-        put(KEY_BACKGROUND_REPLY, backgroundReplyEnabled)
         put(KEY_AUTOREPLY_MODE, autoReplyMode)
         put(KEY_BACKGROUND_BADGE, backgroundBadgeEnabled)
         put(KEY_FAKE_OFF_SECONDS, fakeOffDurationSec)
@@ -1144,8 +1132,6 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         put(KEY_PREFERRED_CLICK, preferredClickStrategy)
         put(KEY_REPLY_RULES, JSONArray(replyRules.map { it.toJson() }))
         put(KEY_REPLY_COOLDOWN, replyCooldownSec)
-        put(KEY_GREETING_ENABLED, greetingEnabled)
-        put(KEY_GREETING_TEXT, greetingText)
         put(KEY_REPLY_VARIETY, replyVariety)
         put(KEY_MULTI_REPLY, multiReply)
         put(KEY_FALLBACK_ENABLED, fallbackEnabled)
@@ -1281,7 +1267,6 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         nightEnd = o.optString(KEY_NIGHT_END, nightEnd)
         silentMode = o.optBoolean(KEY_SILENT_MODE, silentMode)
         autoReplyEnabled = o.optBoolean(KEY_AUTOREPLY_ENABLED, autoReplyEnabled)
-        backgroundReplyEnabled = o.optBoolean(KEY_BACKGROUND_REPLY, backgroundReplyEnabled)
         autoReplyMode = o.optString(KEY_AUTOREPLY_MODE, autoReplyMode)
         backgroundBadgeEnabled = o.optBoolean(KEY_BACKGROUND_BADGE, backgroundBadgeEnabled)
         fakeOffDurationSec = o.optInt(KEY_FAKE_OFF_SECONDS, fakeOffDurationSec)
@@ -1306,8 +1291,6 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         replyRules = jsonToReplyRules(o.optJSONArray(KEY_REPLY_RULES))
         replyRulesSeeded = true // 导入即视为已完成初始化，避免再被内置种子覆盖
         replyCooldownSec = o.optInt(KEY_REPLY_COOLDOWN, replyCooldownSec)
-        greetingEnabled = o.optBoolean(KEY_GREETING_ENABLED, greetingEnabled)
-        greetingText = o.optString(KEY_GREETING_TEXT, greetingText)
         replyVariety = o.optBoolean(KEY_REPLY_VARIETY, replyVariety)
         multiReply = o.optBoolean(KEY_MULTI_REPLY, multiReply)
         fallbackEnabled = o.optBoolean(KEY_FALLBACK_ENABLED, fallbackEnabled)

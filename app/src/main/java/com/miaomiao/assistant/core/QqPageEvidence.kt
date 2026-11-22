@@ -104,6 +104,19 @@ object QqPageEvidence {
         }
     }
 
+    /** True for QQ's dynamic and Space home tabs, whose bottom bar resembles the message list. */
+    fun isNonMessageHome(
+        nodes: List<ChatPageReader.Node>, width: Int, height: Int, allowOccluded: Boolean = false
+    ): Boolean {
+        if (width <= 0 || height <= 0) return false
+        val visible = nodes.filter { (it.visible || allowOccluded) && it.bounds.isOnScreen(width, height) }
+        fun hasId(id: String) = visible.any { resourceIdMatches(it.resourceId, id) }
+        val dynamicHome = visible.any { resourceIdMatches(it.resourceId, "ivTitleName") && it.text == "动态" } &&
+            visible.any { resourceIdMatches(it.resourceId, "letsTextView") && it.text == "空间动态" }
+        val momentHome = hasId("1e8") && hasId("zng") && visible.any { it.description == "空友爱看" }
+        return dynamicHome || momentHome
+    }
+
     internal fun chatNodes(snapshot: Snapshot): List<ChatPageReader.Node> {
         val indices = snapshot.nodes.mapIndexed { index, node -> node.number to index }.toMap()
         return snapshot.nodes.map { node ->

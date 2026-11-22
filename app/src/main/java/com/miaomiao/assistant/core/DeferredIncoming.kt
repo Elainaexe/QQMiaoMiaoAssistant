@@ -42,10 +42,16 @@ class DeferredIncoming {
     }
 
     fun takeBatch(chat: String, isGroup: Boolean?, now: Long): IncomingBurst? {
+        val burst = peekBatch(chat, isGroup, now)
+        clear()
+        return burst
+    }
+
+    /** Reading a waiting turn must not consume it before the reply cooldown has elapsed. */
+    fun peekBatch(chat: String, isGroup: Boolean?, now: Long): IncomingBurst? {
         val expected = ChatMemoryConversation.of(chat, isGroup)?.key ?: "unknown:" + chat.trim()
         val messages = if (expected != chatKey) emptyList() else
             (pending.map { it.text to it.at } + unknown).filter { now - it.second in 0L..60_000L }
-        clear()
         if (messages.isEmpty()) return null
         return IncomingBurst(messages.map { it.first }, messages.map { "deferred:${it.second}" }, "observed_during_send", false, null)
     }

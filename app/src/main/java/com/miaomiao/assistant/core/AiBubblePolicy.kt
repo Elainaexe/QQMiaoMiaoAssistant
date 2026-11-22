@@ -1,7 +1,47 @@
 package com.miaomiao.assistant.core
 
-/** Split only complete, unquoted sentences; never generate extra content or cut by a character quota. */
+import kotlin.random.Random
+
+/** Plan once per observed incoming turn; split only at natural, unquoted boundaries. */
 object AiBubblePolicy {
+    const val MAX_BUBBLES = 7 // Up to five observed incoming messages, plus two.
+
+    data class Plan(val enabled: Boolean, val incomingCount: Int, val targetCount: Int)
+
+    fun plan(enabled: Boolean, incomingCount: Int, roll: Int = Random.nextInt(100)): Plan {
+        require(roll in 0..99)
+        val observed = incomingCount.coerceIn(1, 5)
+        val offset = when (roll) { in 0..59 -> 1; in 60..89 -> -1; else -> 2 }
+        return Plan(enabled, observed, if (enabled) (observed + offset).coerceIn(1, MAX_BUBBLES) else 1)
+    }
+
+    fun instruction(plan: Plan): String = if (!plan.enabled || plan.targetCount == 1) {
+        "本轮气泡计划：只回一条可直接发送的聊天正文，不换行，不加序号或说明。"
+    } else {
+        "本轮实际读到 ${plan.incomingCount} 条来信，目标回复 ${plan.targetCount} 条气泡。" +
+            "直接写出 ${plan.targetCount} 条自然、各有内容的聊天短句，每条独占一行，换行就是下一条气泡，不加序号、标签或说明。" +
+            "各条合起来回答本轮来信，最后一条来信的修正或取消优先；不能为了凑数复读、灌水或编造事实。" +
+            "字数目标按每条气泡理解，不把所有回复挤成一条；内容确实不足时允许少一条，链接、引用和代码保持完整。"
+    }
+
+    /** Preserve model-authored bubble boundaries through generation and review. */
+    fun clean(answer: String, plan: Plan): String = if (!plan.enabled || plan.targetCount == 1) {
+        AiConversationPolicy.cleanReply(answer)
+    } else {
+        answer.replace("\r\n", "\n").replace('\r', '\n').lineSequence()
+            .map { it.replace(Regex("[^\\S\\n]+"), " ").trim() }
+            .filter { it.isNotEmpty() }.joinToString("\n")
+    }
+
+    fun countIssue(answer: String, plan: Plan): String? {
+        if (!plan.enabled || plan.targetCount == 1 || protected(answer)) return null
+        val actual = split(answer, true, plan.targetCount).size
+        return if (actual == plan.targetCount) null else
+            "按本轮气泡计划重排为 ${plan.targetCount} 条独立短消息，每条独占一行；当前只能分出 $actual 条。保留必要信息，不复读、不凑字、不添加序号。"
+    }
+
+    private fun protected(answer: String) = Regex("https?://|www\\.|`|(?:^|\\n)\\s*\\d+[.)、]").containsMatchIn(answer)
+
     data class Continuation(
         val incoming: String,
         val previousReply: String,
@@ -25,25 +65,50 @@ object AiBubblePolicy {
             return "未回读到上一条右侧气泡，停止剩余气泡，不重发首条"
         return null
     }
-    fun split(answer: String, enabled: Boolean): List<String> {
-        if (!enabled || answer.length !in 24..240 || Regex("https?://|www\\.|`|[\\r\\n]|(?:^| )\\d+[.)、]").containsMatchIn(answer))
+    fun split(answer: String, enabled: Boolean, targetCount: Int = 2): List<String> {
+        val target = targetCount.coerceIn(1, MAX_BUBBLES)
+        if (!enabled || target == 1 || protected(answer))
             return listOf(answer)
-        val closing = mapOf('（' to '）', '(' to ')', '「' to '」', '『' to '』', '“' to '”', '[' to ']')
+        val closing = mapOf('（' to '）', '(' to ')', '「' to '」', '『' to '』', '“' to '”', '‘' to '’', '[' to ']')
         val stack = ArrayDeque<Char>()
         var quoted = false
-        val boundaries = mutableListOf<Int>()
+        val lines = mutableListOf<Int>()
+        val sentences = mutableListOf<Int>()
+        val clauses = mutableListOf<Int>()
         answer.forEachIndexed { index, c ->
             if (c == '"') quoted = !quoted
             closing[c]?.let { stack.addLast(it) }
             if (stack.lastOrNull() == c) stack.removeLast()
-            if (!quoted && stack.isEmpty() && c in "。！？!?；;" &&
-                answer.getOrNull(index + 1)?.let { it !in "。！？!?；;…" } != false) {
-                if (index + 1 >= 8 && answer.length - index - 1 >= 8) boundaries += index + 1
+            if (!quoted && stack.isEmpty() && index < answer.lastIndex) {
+                when {
+                    c == '\n' -> lines += index + 1
+                    c in "。！？!?；;" && answer[index + 1] !in "。！？!?；;…" -> sentences += index + 1
+                    c in "，," -> clauses += index + 1
+                }
             }
         }
-        if (stack.isNotEmpty() || quoted || boundaries.isEmpty()) return listOf(answer)
-        val boundary = boundaries.minBy { kotlin.math.abs(it - answer.length / 2) }
-        // Keep every original character; memory stores the concatenation of the parts actually sent.
-        return listOf(answer.substring(0, boundary), answer.substring(boundary))
+        if (stack.isNotEmpty() || quoted) return listOf(answer)
+        val cuts = mutableListOf(0, answer.length)
+        fun meaningfulChars(start: Int, end: Int): Int = answer.substring(start, end).trim().let {
+            it.codePointCount(0, it.length)
+        }
+        // Prefer explicit model-authored lines, then sentences, then substantial clauses.
+        for ((boundaries, minimum) in listOf(lines to 1, sentences to 2, clauses to 4)) {
+            while (cuts.size - 1 < target) {
+                val candidate = boundaries.filter { boundary ->
+                    if (boundary in cuts) false else {
+                        val left = cuts.last { it < boundary }
+                        val right = cuts.first { it > boundary }
+                        meaningfulChars(left, boundary) >= minimum && meaningfulChars(boundary, right) >= minimum
+                    }
+                }.maxByOrNull { boundary ->
+                    minOf(boundary - cuts.last { it < boundary }, cuts.first { it > boundary } - boundary)
+                } ?: break
+                cuts += candidate
+                cuts.sort()
+            }
+        }
+        return cuts.zipWithNext { start, end -> answer.substring(start, end).trim() }
+            .filter { it.isNotEmpty() }.ifEmpty { listOf(answer) }
     }
 }

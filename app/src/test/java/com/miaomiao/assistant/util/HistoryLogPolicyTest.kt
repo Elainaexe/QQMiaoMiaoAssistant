@@ -4,6 +4,50 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class HistoryLogPolicyTest {
+    @Test fun normalHistoryOnlyShowsReceiptsAndCompletedSendActionsEvenWithOldDetailedLogs() {
+        val all = listOf("[12:00:00] 页面诊断：未知页面", "[12:00:01] 收到[测试群]：你好",
+            "[12:00:02] 准备发送[测试群]：回复内容", "[12:00:03] AI 表达观察：字数=4",
+            "[12:00:04] 发出[测试群]：你好喵", "[12:00:05] 自动回复失败：找不到发送按钮")
+        assertEquals(listOf(all[1], all[4]), HistoryLogPolicy.visible(all, detailed = false))
+        assertEquals(all, HistoryLogPolicy.visible(all, detailed = true))
+        assertEquals("收到[测试 群]：你好", HistoryLogPolicy.message("收到", "测试\n群", "你好"))
+    }
+
+    @Test fun notificationAndPageScanDoNotDuplicateTheSameReceipt() {
+        val p = HistoryReceiptPolicy()
+        assertTrue(p.accept("测试群", "你好", "notification:1", 1000))
+        assertFalse(p.accept("测试群", "你好", now = 1500))
+        assertFalse(p.accept("测试群", "你好", "unread:1600:latest", 1600))
+        assertFalse(p.accept("测试群", "你好", "notification:1", 30000))
+        assertTrue(p.accept("测试群", "你好", "notification:2", 30001))
+        assertTrue(p.accept("另一个群", "你好", "notification:2", 30002))
+        assertTrue(p.accept("测试群", "新消息", now = 30003))
+    }
+
+    @Test fun pageReceiptBeforeNotificationStillRecognizesTheNextNewNotification() {
+        val p = HistoryReceiptPolicy()
+        assertTrue(p.accept("测试群", "你好", "unread:1000:latest", 1000))
+        assertFalse(p.accept("测试群", "你好", "notification:1", 1500))
+        assertTrue(p.accept("测试群", "你好", "notification:2", 2000))
+    }
+
+    @Test fun identicalMessagesWithoutOccurrenceEvidenceUseAShortWindowAndClearAllowsNewHistory() {
+        val p = HistoryReceiptPolicy()
+        assertFalse(p.accept("测试群", " ", now = 1))
+        assertTrue(p.accept("测试群", "哈哈", now = 1000))
+        assertFalse(p.accept("测试群", "哈哈", now = 2000))
+        assertTrue(p.accept("测试群", "哈哈", now = 12001))
+        p.clear()
+        assertTrue(p.accept("测试群", "哈哈", now = 12002))
+    }
+
+    @Test fun receiptHistoryDoesNotGrowWithoutBound() {
+        val p = HistoryReceiptPolicy()
+        for (i in 0..512) assertTrue(p.accept("测试$i", "你好", "same", i.toLong()))
+        assertTrue(p.accept("测试0", "你好", "same", 1000))
+        assertFalse(p.accept("测试512", "你好", "same", 1001))
+    }
+
     @Test fun memoryRetentionCanHoldAFullLongerSessionBeyondOldFourHundredEntries() {
         val recent = HistoryLogPolicy.tail((1..8000).asSequence().map { "日志 $it" }, HistoryLogPolicy.MEMORY_ENTRIES)
         assertEquals(5000, recent.size)

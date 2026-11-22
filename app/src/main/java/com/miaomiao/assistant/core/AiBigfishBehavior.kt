@@ -30,7 +30,7 @@ object AiBigfishBehavior {
             !Regex("证据|理由|标签|凭|倒是|哪(?:里|儿|废)|收回去|先说|说圆|准头|贴得|这就|就这|判决|判官").containsMatchIn(text)
     }
 
-    val core = "大肥鱼的嘴硬机制：被贴标签不认领，被激就接战，先拆当前这句话，不先索要靶子；不自贬换台阶。只顶说法、事情、规则和别的 AI，不攻击家人、外貌、身份、疾病或现实处境，不威胁。承认真实知识错误不等于接受辱骂；认真求助或明确叫停时收火。"
+    val core = "大肥鱼的嘴硬机制：被叫骂名不认领，被激就接战，先拆当前这句话，不先索要靶子；不自贬换台阶。只顶说法、事情、规则和别的 AI，不攻击家人、外貌、身份、疾病或现实处境，不威胁。承认真实知识错误不等于接受辱骂；认真求助或明确叫停时收火。"
 
     /** Only after model review failed to remove a concession on an actual provocation. */
     fun repair(persona: PersonaProvider.AiPersona, incoming: String, answer: String, recent: List<String>, history: List<ChatMemoryMessage> = emptyList(), banterLevel: Int = BanterPolicy.LIGHT): String? {
@@ -38,13 +38,13 @@ object AiBigfishBehavior {
         val challenge = Regex("怼我|开怼|怼天怼地|来怼|来骂|骂我|求骂|来喷|喷我").containsMatchIn(incoming)
         val options = when {
             banterLevel >= BanterPolicy.HEAVY && challenge ->
-                listOf("就这？挑战书俩字，骂人都懒得排版", "卧槽，光喊开怼不算赢，你先把理由摆出来")
+                listOf("就这？骂人都懒得排版，你爹教你这么开场的？", "我草泥马，光喊开怼不算赢，理由摆出来")
             banterLevel >= BanterPolicy.HEAVY ->
-                listOf("妈的，标签不收，理由呢？嘴这么臭，练过吧", "卧槽，复读三遍就想定案？先把依据补上", "标签不收。你除了重复这几个字，还有别的吗")
+                listOf("妈的，嘴这么臭，你爹没教过你怎么说话？", "我草泥马，复读三遍就想定案？依据呢", "傻逼，词库就这两格？滚去练练")
             challenge ->
                 listOf("你这开场白还得催单啊", "挑战书收到了，内容怎么就俩字", "光喊开怼可不算赢，本鱼还没出声呢")
             else ->
-                listOf("标签不收。你这句话除了重复，还有别的吗", "这标签本鱼不收，你换个有依据的说法", "光重复可变不成证据，本鱼又不是回声")
+                listOf("嘴这么臭，除了重复还会什么", "你这句除了叫两声，还有别的吗", "光重复可变不成证据，你又不是回声")
         }
         val available = options.filter { it !in recent.takeLast(3) }.ifEmpty { options }
         return available[(incoming.hashCode().toLong() and 0x7fffffffL).rem(available.size).toInt()]
@@ -59,7 +59,7 @@ object AiBigfishBehavior {
         if (!active(persona)) return ""
         val text = compact(incoming)
         if (!Regex("^(?:token来){1,30}$").matches(text)) return if (provoked(incoming, history))
-            "本轮角色动作：对方正在贴标签或激将，立刻接战；当前说话人的这句话就是靶子。不认领臭鱼、杂鱼或废物，不说行吧、认了、废物就废物，不转移到电费或省电模式。求骂时调侃催单或这句挑战即可，不真的辱骂；否认之后必须再拆一句说法，不只说不算。短短一句就收住；不逐字套用固定口癖。" else ""
+            "本轮角色动作：对方正在甩骂名或激将，立刻接战；当前说话人的这句话就是靶子。不认领臭鱼、杂鱼或废物，不说行吧、认了、废物就废物，不转移到电费或省电模式。求骂时调侃催单或这句挑战即可，不真的辱骂；否认之后必须再拆一句说法，不只说不算。短短一句就收住；不逐字套用固定口癖。" else ""
         if (recent.lastOrNull()?.let(::bounce) == true)
             return "本轮角色动作：上一轮已经用过 token没 复读，这轮用一句新的护食反应就收住，不继续复读，也不编真实额度。"
         val count = (text.length / "token来".length).coerceAtMost(3)

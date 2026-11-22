@@ -11,6 +11,7 @@ object DecisionLog {
     @Synchronized fun init(context: Context) { dir = File(context.noBackupFilesDir, "decisions").apply { mkdirs() } }
     @Synchronized fun event(source: String, conversation: String, action: String, state: String,
                             durationMs: Long = 0, tokens: Long = 0, trace: String = "") {
+        if (!HistoryLog.isDebugEnabled()) return
         runCatching {
             val folder = dir ?: return
             val file = File(folder, "events.jsonl")

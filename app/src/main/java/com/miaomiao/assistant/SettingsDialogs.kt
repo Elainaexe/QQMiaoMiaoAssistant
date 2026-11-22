@@ -225,14 +225,20 @@ internal fun MainActivity.historyDialog() {
     nav.addView(older, LinearLayout.LayoutParams(0, -2, 1f))
     nav.addView(newer, LinearLayout.LayoutParams(0, -2, 1f))
     body.addView(nav)
-    val content = TextView(this).apply { setTextIsSelectable(true); textSize = 12f }
+    val content = TextView(this).apply {
+        setTextIsSelectable(true)
+        textSize = if (HistoryLog.isDebugEnabled()) 12f else 15f
+        setLineSpacing(dp(5).toFloat(), 1f)
+    }
     val scroll = ScrollView(this).apply { addView(content) }
     val historyHeight = minOf(dp(380), (resources.displayMetrics.heightPixels * 0.45f).toInt())
     body.addView(scroll, LinearLayout.LayoutParams(-1, historyHeight))
     fun render() {
         val slice = com.miaomiao.assistant.util.HistoryLogPolicy.page(list, page)
         content.text = if (slice.isEmpty()) "（暂无记录）" else slice.joinToString("\n")
-        range.text = "界面留存 ${list.size} / ${com.miaomiao.assistant.util.HistoryLogPolicy.MEMORY_ENTRIES} 条，第 ${page + 1} 页（从新到旧）；导出包含更多落盘记录。"
+        range.text = if (HistoryLog.isDebugEnabled())
+            "详细日志 · 共 ${list.size} 条，第 ${page + 1} 页；导出包含更多排查记录。"
+        else "消息收发 · 共 ${list.size} 条，第 ${page + 1} 页。详细日志可在基础设置开启。"
         older.isEnabled = (page + 1) * com.miaomiao.assistant.util.HistoryLogPolicy.PAGE_ENTRIES < list.size
         newer.isEnabled = page > 0
         scroll.post { scroll.scrollTo(0, 0) }
@@ -255,11 +261,11 @@ internal fun MainActivity.historyDialog() {
                 val share = Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_STREAM, uri)
-                    putExtra(Intent.EXTRA_TEXT, "QQ喵喵助手排查信息：${file.name}")
+                    putExtra(Intent.EXTRA_TEXT, "QQ喵喵助手处理历史：${file.name}")
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                startActivity(Intent.createChooser(share, "发送排查信息"))
-                Toast.makeText(this, "已生成完整排查信息：${file.name}", Toast.LENGTH_LONG).show()
+                startActivity(Intent.createChooser(share, "分享处理历史"))
+                Toast.makeText(this, "已生成处理历史：${file.name}", Toast.LENGTH_LONG).show()
             }.onFailure {
                 Toast.makeText(this, "导出失败：${it.message ?: "未知错误"}", Toast.LENGTH_LONG).show()
             }

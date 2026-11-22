@@ -68,8 +68,8 @@ object AiRegisterPolicy {
         val target = minOf(base, maxOf(reference, currentChars.coerceAtMost(28)))
         // 大量档要装得下“否认→拆漏洞→冷收尾”，否则模型只能写半句防守。
         val budget = when {
-            banterLevel >= BanterPolicy.HEAVY -> minOf(target + 12, 35)
-            banterLevel == BanterPolicy.NORMAL -> minOf(target + 5, 30)
+            banterLevel >= BanterPolicy.HEAVY -> minOf(target + 20, 45)
+            banterLevel == BanterPolicy.NORMAL -> minOf(target + 10, 35)
             else -> target
         }
         val brief = buildString {

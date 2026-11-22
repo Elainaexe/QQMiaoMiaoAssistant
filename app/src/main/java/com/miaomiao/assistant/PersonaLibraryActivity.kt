@@ -90,7 +90,6 @@ class PersonaLibraryActivity : Activity() {
         var relation = card.relation
         var disclose = card.allowSelfDisclosure
         var banter = card.allowBanter
-        var habit = card.stickerHabit
         section("说话方式") { p ->
             field(p, "mechanism", "表达机制（最多 200 字）", card.mechanism, 4)
             field(p, "self", "自称", card.selfCall); field(p, "peer", "称呼对方", card.callPeer)
@@ -114,11 +113,7 @@ class PersonaLibraryActivity : Activity() {
             p.addView(checkBox("用角色口吻承认 AI 身份（关闭也不能冒充真人）").apply { isChecked = disclose; setOnCheckedChangeListener { _, v -> disclose = v; dirty = true } })
             p.addView(checkBox("允许整活与吐槽").apply { isChecked = banter; setOnCheckedChangeListener { _, v -> banter = v; dirty = true } })
         }
-        section("高级") { p ->
-            val hb = Button(this).apply { text = "表情习惯：$habit（0 不用～3 较多）" }; p.addView(hb)
-            hb.setOnClickListener { com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setItems(arrayOf("0 不用", "1 偶尔", "2 适量", "3 较多")) { _, n -> habit = n; hb.text = "表情习惯：$habit"; dirty = true }.show() }
-            p.addView(hint("派生底稿：${card.deriveFrom.ifBlank { "空白" }}。保存后可回到 AI 人格页连续试聊并采纳为示例。"))
-        }
+        body.addView(hint("派生底稿：${card.deriveFrom.ifBlank { "空白" }}。保存后可回到 AI 人格页连续试聊并采纳为示例。"))
         fields.values.forEach { field -> field.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { dirty = true }
@@ -134,7 +129,7 @@ class PersonaLibraryActivity : Activity() {
                 val updated = card.copy(name = value("name"), role = value("role"), mechanism = value("mechanism"),
                     selfCall = value("self"), callPeer = value("peer"), suffix = value("suffix"), emojiHints = value("emoji"),
                     examples = examples, tastes = value("tastes"), avoid = value("avoid"), register = register, relation = relation,
-                    allowSelfDisclosure = disclose, allowBanter = banter, stickerHabit = habit)
+                    allowSelfDisclosure = disclose, allowBanter = banter)
                 cfg.saveCard(updated); cfg.aiPersonaPreset = updated.key; cfg.aiPersonaInheritMain = false
             }.onSuccess { list() }.onFailure { Toast.makeText(this, it.message, Toast.LENGTH_LONG).show() }
         }

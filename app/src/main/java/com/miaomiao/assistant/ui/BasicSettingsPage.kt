@@ -42,6 +42,7 @@ object BasicSettingsPage {
         val debugLogs = dashboard.toggle("记录详细日志（只在排查问题时开启）")
         maintenance.addView(batteryReminder)
         maintenance.addView(debugLogs)
+        maintenance.addView(hint("详细日志默认关闭，只记录收到和发出的消息。开启后才记录页面识别、跳过原因、AI 决策等排查信息，导出也遵循此开关。"))
         maintenance.addView(hint("电池白名单的系统设置入口仍在首页权限检查中；页面采集、配置导入导出仍在工具与数据中。"))
         page.addView(maintenance)
         Controls(page, annotations, floating, mischief, achievementToast, hiddenHints, debugLogs, batteryReminder)

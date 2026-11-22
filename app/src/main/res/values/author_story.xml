@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="support_open_source_note">本项目已经在 GitHub 开源了喵，不强制收费喵。\n项目地址：https://github.com/Elainaexe/QQMiaoMiaoAssistant\n记得帮我点个小星星喵。</string>
     <string name="author_story_title">作者想说的一些话</string>
+    <string name="author_story_expand">展开图文 ▾</string>
+    <string name="author_story_collapse">收起图文 ▴</string>
     <string name="author_story_intro">如果你在桂林，刚好想清灰，一定要来看看我的经历喵。</string>
     <string name="author_story_before_advice">本来一直想清灰，但是奈何没有时间。最近有点时间，就去了解了一下附近的清灰店，发现好多官方店关门有点早，对不上我的时间。于是我就去询问 DeepSeek 有没有关门晚一点的清灰店，DeepSeek 给的建议是：</string>
     <string name="author_story_discovery">我本来是想去中软现代城三楼的，结果导航到那里迷路了，找不到入口，在那里转了半天。想放弃了，打算回去时，突然发现了这一家：</string>
@@ -10,7 +13,7 @@
     <string name="author_story_video">24298664691，这是老板的抖音号。我去清灰的那天是 11 月 16 日，他应该会在当天发布我这台电脑的清灰视频，大家可以去看看。</string>
     <string name="author_story_navigation">听了我的经历，如果你也想去的话，可以导航到“桂林会展国际酒店”，如下图：</string>
     <string name="author_story_directions">到酒店后，向左走 100 多米就可以看到了。</string>
-    <string name="author_story_closing">以上是我自己的经历，所以分享给大家，并不是我打广告。我只是觉得这家店的体验真的很可以。</string>
+    <string name="author_story_closing">以上是我自己的经历，所以分享给大家。我只是觉得这家店的体验真的很可以。老板对我很好喵，所以我就帮他宣传一下喵。</string>
     <string name="author_story_deepseek_description">DeepSeek 推荐关门较晚的桂林电脑清灰店的聊天截图</string>
     <string name="author_story_shop_description">作者偶遇的锐拓电脑科技门头照片</string>
     <string name="author_story_hotel_description">用于寻找店铺的桂林会展国际酒店门头照片</string>

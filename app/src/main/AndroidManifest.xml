@@ -93,14 +93,6 @@
         <!-- Shizuku 独立教程页（分机型详细步骤） -->
         <activity android:name=".PersonaLibraryActivity" android:exported="false" />
         <activity android:name=".RewriteProfileActivity" android:exported="false" />
-        <activity android:name=".StickerLibraryActivity" android:exported="true">
-            <intent-filter>
-                <action android:name="android.intent.action.SEND" />
-                <action android:name="android.intent.action.SEND_MULTIPLE" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <data android:mimeType="image/*" />
-            </intent-filter>
-        </activity>
         <activity
             android:name=".ShizukuGuideActivity"
             android:exported="false" />

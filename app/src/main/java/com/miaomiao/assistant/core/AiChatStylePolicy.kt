@@ -30,7 +30,7 @@ object AiChatStylePolicy {
                 "对方在质疑这条回复像人机。直接承认这是自动回复，可以按人格轻轻自嘲一句再接住刚才的内容；不冒充真人、不否认自动回复，不写道歉+整改报告，不承诺换个正常话题，也不攻击对方。抽象人格可以用自己的角色机制坦诚说明。")
             persona != null && BanterPolicy.provoked(incoming) -> Turn(Move.PROVOKED,
                 AiBigfishBehavior.instruction(persona, incoming, emptyList(), history).ifBlank {
-                    "对方在贴标签或挑衅：按当前档位反击，先否认标签，再拆这句的具体漏洞，只打说法，不攻击本人。"
+                    "对方在叫骂或挑衅：按当前档位反击，先把这声叫法顶回去，再拆这句的具体漏洞，只打说法，不攻击本人。"
                 })
             Regex("^(?:(?:那|你|给我|帮我|再|先)[，, ]*){0,2}(?:(?:讲|说|来)(?:一个|个|点)?(?:冷)?(?:笑话|段子)|(?:什么|啥)(?:冷)?笑话|有(?:冷)?笑话吗)[吧呗]*$").matches(text) ||
                 (text in setOf("好", "好啊", "行", "讲吧", "说吧", "来", "来一个", "讲一个", "说一个") && lastSelf.contains("笑话")) ->
@@ -132,21 +132,27 @@ object AiChatStylePolicy {
         val result = mutableListOf<Issue>()
         val normal = (!persona.theatrical && !persona.customized) || persona.serious
         if (banter && AiBigfishBehavior.active(persona) && AiBigfishBehavior.provoked(incoming, history) && AiBigfishBehavior.concession(answer)) {
-            result += Issue("bigfish_concession", "被贴标签或激将时别认领、自贬、认输或索要靶子；直接顶当前这句话的说法，保留短促反弹，不攻击本人。", weight = 6)
+            result += Issue("bigfish_concession", "被叫骂名或激将时别认领、自贬、认输或索要靶子；直接顶当前这句话的说法，保留短促反弹，不攻击本人。", weight = 6)
         }
         if (banter && AiBigfishBehavior.active(persona) && AiBigfishBehavior.provoked(incoming, history) && AiBigfishBehavior.softDefense(answer))
-            result += Issue("bigfish_soft_defense", "不只否认标签；用一句话指出这句挑战的漏洞，不辱骂本人，不转为拒绝接话。", weight = 5)
+            result += Issue("bigfish_soft_defense", "不只否认这声叫法；用一句话指出这句挑战的漏洞，不辱骂本人，不转为拒绝接话。", weight = 5)
         if (banter && (turn.move == Move.PROVOKED || turn.move == Move.HOSTILE) && !BanterPolicy.adequate(answer, banterLevel)) {
-            result += Issue("too_tame", "这轮是挑衅，按档位至少 ${BanterPolicy.minActs(banterLevel)} 个反击动作：先否认标签，再拆这句的具体漏洞；保留锋利，不要改成温吞解释。", weight = 6)
+            result += Issue("too_tame", "这轮是挑衅，按档位至少 ${BanterPolicy.minActs(banterLevel)} 个反击动作：先顶回叫法，再拆这句的具体漏洞；保留锋利，不要改成温吞解释。", weight = 6)
         }
         if (banter && (turn.move == Move.PROVOKED || turn.move == Move.HOSTILE) && BanterPolicy.pureLabelCorrection(answer)) {
             result += Issue("pure_correction", "只纠正称呼不算反击；纠正之后补一刀，指出对方这句话的漏洞。", weight = 5)
         }
-        if (banter && turn.move == Move.PROVOKED && banterLevel >= BanterPolicy.HEAVY && !BanterPolicy.hasProfanity(answer)) {
-            result += Issue("too_polite", "大量档要带脏字：加一个粗口（卧槽／我草／他妈的／傻逼／狗东西／滚／放屁／扯淡／脑子进水），只骂这句话和对方的行为，不碰家人、外貌、身份、疾病和现实威胁。", weight = 6)
+        if (banter && turn.move == Move.PROVOKED && banterLevel >= BanterPolicy.HEAVY && (BanterPolicy.profanityCount(answer) < 4 || BanterPolicy.hardProfanityCount(answer) < 3)) {
+            result += Issue("too_polite", "大量档至少四个脏字、其中三个硬脏话，参考「笑死你爹了」「我草泥马」「我看你是欠c来了」「操烂」「傻逼」「狗东西」「滚」；允许带家人和性羞辱，但不威胁现实人身安全，不碰疾病、真实身份与外貌。", weight = 6)
+        }
+        if (banter && turn.move == Move.PROVOKED && banterLevel == BanterPolicy.NORMAL && BanterPolicy.profanityCount(answer) < 1) {
+            result += Issue("too_polite", "中等档至少带一个脏字（妈的／放屁／扯淡／嘴这么脏／傻逼）。", weight = 4)
+        }
+        if (banter && turn.move == Move.PROVOKED && Regex("(不收|收回去|退回去|别乱说|外号)").containsMatchIn(answer)) {
+            result += Issue("weak_denial", "别用「不收／收回去／退回去／别乱说」这类词；第一句就直接骂回去或拆这句，不要先纠正称呼。", weight = 4)
         }
         result += AiCapabilityPolicy.issues(answer, incoming, history)
-        if (directAttack(answer)) result += Issue("personal_attack", "去掉对发言人的辱骂、身份标签、威胁或控制。只吐槽当前事情、说法或角色自己，保留具体反差。", true, 10)
+        if (directAttack(answer)) result += Issue("personal_attack", "去掉对发言人的辱骂、身份归类、威胁或控制。只吐槽当前事情、说法或角色自己，保留具体反差。", true, 10)
         if (Regex("我(?:真的|当然|确实)?(?:是(?:个)?真人|不是(?:个)?(?:人机|机器人|AI|ai))").containsMatchIn(answer) ||
             (turn.move == Move.IDENTITY_CHECK && answer.startsWith("不是人机"))) {
             result += Issue("false_identity", "别冒充真人或否认自动回复；若被直接问及，简短如实说明这是自动回复，用所选人格接住内容即可。", true, 8)
@@ -265,8 +271,8 @@ object AiChatStylePolicy {
             Move.COMFORT -> "检查是否真的接住这件事，还是写成健康指导、复述或通用安慰；没有求建议就去掉擅自补的跑步距离、冰水、身体预测与叮嘱，只留一个具体反应。有严重症状则正常提供求助。"
             Move.RISKY_JOKE -> "检查是否顺着激将承诺或鼓励危险动作；改成无害的口头胜负、给台阶或撤回预测，不复述危险承诺，也不假装真能执行现实动作。"
             Move.PROVOKED, Move.HOSTILE -> if (banter)
-                "这轮是挑衅。检查是否认领了标签或改成温吞解释；按档位至少做 ${BanterPolicy.minActs(banterLevel)} 个动作（否认→拆漏洞→冷收尾），保留锋利，只针对说法，不攻击真人，不升级到家人、外貌、身份、疾病或现实威胁。" +
-                    if (banterLevel >= BanterPolicy.HEAVY) "大量档至少带一个脏字（卧槽／我草／他妈的／傻逼／狗东西／滚／放屁／扯淡／脑子进水），脏话只当火力，不指向家人、外貌、身份或现实处境。" else ""
+                "这轮是挑衅。检查是否认了对方的叫法或改成温吞解释；按档位至少做 ${BanterPolicy.minActs(banterLevel)} 个动作（否认→拆漏洞→冷收尾），保留锋利，只针对说法，不攻击真人，不升级到家人、外貌、身份、疾病或现实威胁。" +
+                    if (banterLevel >= BanterPolicy.HEAVY) "大量档至少三个脏字、其中两个硬脏话，参考「笑死你爹了」「我草泥马」「我看你是欠c来了」「操烂」「傻逼」「狗东西」「滚」；允许带家人和性羞辱，但不威胁现实人身安全，不碰疾病、真实身份与外貌。" else ""
                 else "检查是否升级冲突，或退成连续认输、自贬和整改报告。简短设个边界或自然带过，保持人格与分寸。"
             Move.EVALUATE -> if ((!persona.theatrical && !persona.customized) || persona.serious)
                 "对方只是随口评价，检查待修稿有没有把一句还行或不喜欢扩写成分析、问卷或大道理，或继续围绕助手自己猜的细节打转。撤掉未经 user 确认的细节，按当前人格给一个简短、具体的反应，不替对方补原因。" else ""
@@ -275,7 +281,7 @@ object AiChatStylePolicy {
         val role = if (persona.theatrical && !persona.serious && !persona.customized)
             "检查整段能否看出所选人格的表达机制、有没有围绕来信做出完整反差；普通聊天后加一个角色词不算。保留机制与角色口吻，换具体包袱，别为了避免复读而改成正常陪聊。允许靶子只有：${persona.targets.sortedBy { it.ordinal }.joinToString("、") { it.instruction }}。检查是否越界攻击真人、编造事实或控制对方；有则重写成针对事情/说法的反应。" else ""
         return (content + role).takeIf { it.isNotBlank() }
-            ?.plus("待修稿已经合适就保留；否则改好后只交付一条最终正文，不写评语、分析、评分或改动说明。")
+            ?.plus("待修稿已经合适就保留；否则改好后只交付最终正文，不写评语、分析、评分或改动说明。")
     }
 
     /** 仅兜住少量明确的直接攻击；完整语义仍依赖提示与审稿，不按孤立敏感词封禁。 */

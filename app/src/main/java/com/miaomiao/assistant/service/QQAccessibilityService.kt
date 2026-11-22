@@ -1093,6 +1093,7 @@ class QQAccessibilityService : AccessibilityService() {
                             com.miaomiao.assistant.util.DecisionLog.event("accessibility", expectedChat, "text_reply",
                                 if (sent) "UNKNOWN_CLICKED" else "FAILED", trace = actionTicket!!.id)
                             if (sent) {
+                                HistoryLog.sent(expectedChat, text)
                                 HistoryLog.add("自动回复已点击发送[$expectedChat]（无服务器回执，请核对 QQ）: $text")
                                 // 只有点击发送成功后才进入自消息缓存；写入输入框但未发出的草稿不能挡住来信。
                                 AssistantSentMessageCache.record(expectedChat, text)
@@ -1959,7 +1960,7 @@ class QQAccessibilityService : AccessibilityService() {
     }
 
     /** QQ 页面类型（息屏挂机状态机的入口判据） */
-    enum class Page { LIST, CHAT, PROFILE, ANNOUNCEMENT, UNKNOWN }
+    enum class Page { LIST, CHAT, PROFILE, ANNOUNCEMENT, NON_MESSAGE_TAB, UNKNOWN }
 
     /**
      * 判定当前页面是「消息列表 / 聊天页 / 其它」。
@@ -1988,6 +1989,9 @@ class QQAccessibilityService : AccessibilityService() {
         if (com.miaomiao.assistant.core.QqAnnouncementPolicy.detect(nodes, width, height,
                 FakeScreenOffService.isAlive() && isQQForeground() && isQQPackage(root.packageName?.toString())) != null)
             return Page.ANNOUNCEMENT
+        if (QqPageEvidence.isNonMessageHome(nodes, width, height,
+                FakeScreenOffService.isAlive() && isQQForeground() && isQQPackage(root.packageName?.toString())))
+            return Page.NON_MESSAGE_TAB
         if (hasNavigation) return Page.LIST
         if (hasInput) return Page.CHAT
         val msgTab = runCatching { findBottomTab(root, "消息") }.getOrNull()
@@ -2223,7 +2227,7 @@ class QQAccessibilityService : AccessibilityService() {
         )
         HistoryLog.add("运行版本=QQ喵喵助手（不含 AI 全自动接管）；AI主动接管／说说／转发／随机收藏=不可用；保留改写、规则和AI文字自动回复")
         val packageInfo = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull()
-        HistoryLog.add("运行代码标识=20261118-banter-profanity；构建时间=${com.miaomiao.assistant.BuildConfig.BUILD_TIME_MS}；firstInstallTime=${packageInfo?.firstInstallTime ?: 0}；lastUpdateTime=${packageInfo?.lastUpdateTime ?: 0}；QQ 节点采集=连续3次/多窗口/保留12份；未读处理=最多5条合并；页面恢复=语义返回/拉起/暂停，最多2次")
+        HistoryLog.add("运行代码标识=20261121-reply-bubble-variation；构建时间=${com.miaomiao.assistant.BuildConfig.BUILD_TIME_MS}；firstInstallTime=${packageInfo?.firstInstallTime ?: 0}；lastUpdateTime=${packageInfo?.lastUpdateTime ?: 0}；QQ 节点采集=连续3次/多窗口/保留12份；未读处理=最多5条合并；页面恢复=语义返回/拉起/暂停，最多2次")
         // 启动时记录一次 Shizuku 的真实 shell 能力，便于区分“未安装/未授权”和“已授权但
         // 不是 shell uid”。后续亮度恢复、BACK、拉起 QQ 的失败不必再靠猜。
         HistoryLog.add("自动回复·Shizuku 检查：${ShizukuBridge.describe().replace('\n', '；')}")
@@ -2633,6 +2637,7 @@ class QQAccessibilityService : AccessibilityService() {
                         "自动回复：QQ 已经 ${(now - sleepPilotNotForegroundSince) / 1000} 秒不在前台，" +
                             "第 $attempt 次拉起 QQ（下次重试间隔 ${(SLEEP_RELAUNCH_MS shl relaunchFailures.coerceAtMost(4)).coerceAtMost(SLEEP_RELAUNCH_MAX_MS) / 1000} 秒）"
                     )
+                    chatMonitor.requireMessageListAfterQqLaunch()
                     val ok = launchQQ()
                     if (!ok) relaunchFailures = (relaunchFailures + 1).coerceAtMost(6)
                 }
@@ -2764,7 +2769,7 @@ class QQAccessibilityService : AccessibilityService() {
         val root = currentRoot() ?: return NavResult.NO_SAFE_ACTION
         return try {
             val page = classifyPage(root)
-            val tab = if (page == Page.LIST) findBottomTab(root, "消息") else null
+            val tab = if (page == Page.LIST || page == Page.NON_MESSAGE_TAB) findBottomTab(root, "消息") else null
             if (tab != null) {
                 val ok = try {
                     markSelfAction()

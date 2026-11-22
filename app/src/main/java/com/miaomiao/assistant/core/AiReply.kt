@@ -92,7 +92,7 @@ object AiReply {
     /** 阻塞调用（务必在后台线程使用）。成功返回正文；失败返回 null 并写一条历史。 */
     fun generate(cfg: AppConfig, incoming: String, contact: String, isGroup: Boolean? = false, preview: Boolean = false,
                  previewHistory: List<ChatMemoryMessage> = emptyList(), previewPersona: PersonaProvider.AiPersona? = null,
-                 personaSnapshot: PersonaProvider.AiPersona? = null, burst: IncomingBurst? = null): String? {
+                 personaSnapshot: PersonaProvider.AiPersona? = null, burst: IncomingBurst? = null, replyPlan: AiBubblePolicy.Plan? = null): String? {
         if (!ready(cfg)) return null
         if (incoming.isBlank() || MessageDescriptionParser.isAutomaticReceipt(incoming)) return null
         val chat = ReplyIdentity.normalizeChat(contact)
@@ -123,7 +123,12 @@ object AiReply {
         val context = AiConversationPolicy.context(incoming, availableHistory, memoryContext.enabled, now, chat.takeIf { isGroup == false }.orEmpty())
         val activeHistory = availableHistory.filter { now - it.at in 0..AiConversationPolicy.SESSION_GAP_MS }
         val persona = AiPersonaCatalog.forIncoming(selectedPersona, incoming, AiChatStylePolicy.banterPaused(incoming, activeHistory))
-        val length = AiConversationPolicy.lengthPlan(cfg.aiReplyLength, persona = persona, incoming = incoming, history = context.messages)
+        val baseLength = AiConversationPolicy.lengthPlan(cfg.aiReplyLength, persona = persona, incoming = incoming, history = context.messages)
+        val bubblePlan = replyPlan ?: AiBubblePolicy.plan(!preview && cfg.aiMultiBubble, burst?.texts?.size ?: 1)
+        val length = if (bubblePlan.targetCount > 1) baseLength.copy(
+            instruction = "以下字数目标按每条气泡参考，各条合起来覆盖本轮来信：" + baseLength.instruction,
+            maxTokens = (baseLength.maxTokens * bubblePlan.targetCount).coerceAtMost(2240)
+        ) else baseLength
         val groupRhythm = if (!preview && isGroup == true && !persona.customized && !persona.serious) groupRhythms.get(chat, now) else null
         val register = AiRegisterPolicy.plan(persona, incoming, activeHistory, isGroup, length.mode, now, groupRhythm, cfg.aiBanterLevel)
         val shortHistory = context.messages.map { it.role to it.text }
@@ -132,20 +137,20 @@ object AiReply {
         HistoryLog.add("AI 上下文[${if (isGroup == true) "群聊" else "私聊"} · $chat]：$origin；参考 ${shortHistory.size} 条往来、${facts.size} 条长期信息；${context.reason}")
         val user = incoming.trim().take(500)
         val localTime = SimpleDateFormat("yyyy-MM-dd HH:mm EEEE z", Locale.SIMPLIFIED_CHINESE).format(Date(now))
-        val favoriteAvailable = isGroup != null && cfg.proactiveEnabled && cfg.proactiveAutoExecute &&
-            cfg.proactiveFavoriteEnabled && cfg.stickerEnabled && cfg.stickerForm(chat, isGroup) == 0 &&
-            persona.stickerHabit != 0 && !AiChatStylePolicy.seriousRequest(user)
+        val favoriteAvailable = false
         val prompt = AiPromptBuilder.system(persona, cfg.assistantName,
             cfg.aiPersonaInheritMain && (preview || !cfg.proactiveEnabled) && !(preview && previewPersona != null),
             cfg.aiBanterEnabled, AiCapabilityPolicy.instruction(cfg, favoriteAvailable), cfg.aiBanterLevel)
         val brief = AiPromptBuilder.brief(persona, chat, isGroup == true, length.instruction, context, facts, recentSelf, user, localTime, register, groupRhythm, cfg.aiBanterEnabled, cfg.aiBanterLevel) +
             if (MessageDescriptionParser.mediaPreview(user) == MessageDescriptionParser.MediaPreview.STICKER) "\n本条是表情消息，方括号内只是表情名称，不是对方报告的事实。看不到图片，不把感冒了之类的表情名当成对方真的生病；根据当下语境接一个反应。" else ""
-        val originalMessages = AiPromptBuilder.messages(prompt, shortHistory, user, brief, burst)
+        val originalMessages = AiPromptBuilder.messages(prompt, shortHistory, user, brief, burst, bubblePlan)
         val label = "${if (preview) "试聊" else if (isGroup == true) "群聊" else "私聊"} · $chat"
         HistoryLog.add("AI 口吻[$label]：${persona.name}；${if (persona.serious) "认真回应" else persona.group.label}；接话=${AiChatStylePolicy.turn(user, context.messages, persona.takeIf { cfg.aiBanterEnabled }).move}")
         groupRhythm?.let { HistoryLog.add("AI 群聊节奏[$label]：当屏样本=${it.samples}；文字=${it.textSamples}；字数中位=${it.medianChars}；P90=${it.p90Chars}；只作整体表达参考") }
         if (register.instruction.isNotBlank()) HistoryLog.add("AI 表达计划[$label]：${if (register.targetChars == null) "按内容展开" else "短闲聊参考 ${register.targetChars} 字"}；" +
             (register.profile?.let { "仅参考当前私聊来信 ${it.samples} 条，中位 ${it.medianChars} 字" } ?: "没有建立个人表达画像"))
+        if (!preview) HistoryLog.add("AI 气泡计划[$label]：开关=${if (bubblePlan.enabled) "开" else "关"}；实际读到=${bubblePlan.incomingCount} 条；目标=${bubblePlan.targetCount} 条；概率=多1条60%/少1条30%/多2条10%")
+        fun cleanAnswer(value: String) = AiBubblePolicy.clean(value, bubblePlan)
         var requests = 0
         var compatible = false
         fun complete(messages: JSONArray, retry: Boolean = false, phase: String = "生成"): CompletionResult {
@@ -173,7 +178,7 @@ object AiReply {
             HistoryLog.add("AI回复：${result.problem}，增加正文预算后重试一次")
             result = complete(messages, retry = true, phase = "正文补救")
         }
-        var answer = result.content?.let(AiConversationPolicy::cleanReply)?.takeIf { it.isNotEmpty() }
+        var answer = result.content?.let(::cleanAnswer)?.takeIf { it.isNotEmpty() }
         if (answer == null) {
             logFailure(result.code)
             return null
@@ -182,15 +187,19 @@ object AiReply {
         fun issues(value: String) = AiChatStylePolicy.issues(value, user, persona, context.messages, recentSelf, cfg.aiBanterEnabled, cfg.aiBanterLevel) +
             AiCapabilityPolicy.connectedActionIssues(value, user, cfg.proactiveEnabled && cfg.proactivePostEnabled, cfg.proactiveEnabled && cfg.proactiveForwardEnabled, cfg.proactiveAutoExecute) +
             AiCapabilityPolicy.connectedFavoriteIssues(value, user, favoriteAvailable) +
-            AiRegisterPolicy.issues(value, register, cfg.aiBanterLevel)
+            AiBubblePolicy.split(value, bubblePlan.enabled, bubblePlan.targetCount)
+                .flatMap { AiRegisterPolicy.issues(it, register, cfg.aiBanterLevel) } +
+            listOfNotNull(AiBubblePolicy.countIssue(value, bubblePlan)?.let {
+                AiChatStylePolicy.Issue("bubble_count", it, weight = 3)
+            })
         val problems = issues(answer)
         val contentReview = AiChatStylePolicy.reviewInstruction(persona, user, context.messages, cfg.aiBanterEnabled, cfg.aiBanterLevel)
         if (problems.isNotEmpty() || contentReview != null) {
-            val hint = problems.joinToString(" ") { it.instruction } + contentReview.orEmpty()
+            val hint = problems.joinToString(" ") { it.instruction } + contentReview.orEmpty() + "\n" + AiBubblePolicy.instruction(bubblePlan)
             HistoryLog.add("AI回复复核[$label]：${problems.joinToString { it.code }.ifEmpty { "内容与角色二次审稿" }}；${if (requests < 3) "审稿/重写一次" else "请求预算已用完"}")
             // 给重写提供明确待修稿，避免模型在没有看到原答案时重新抽到同一错误。
             val retryMessages = jsonMessages(AiPromptBuilder.reviewMessages(originalMessages, answer, hint))
-            val revised = if (requests < 3) complete(retryMessages, retry = true, phase = "审稿").content?.let(AiConversationPolicy::cleanReply)
+            val revised = if (requests < 3) complete(retryMessages, retry = true, phase = "审稿").content?.let(::cleanAnswer)
                 ?.takeIf { it.isNotBlank() } else null
             val chosen = AiChatStylePolicy.better(answer, revised, preferRevisedOnTie = contentReview != null, evaluate = ::issues)
             if (chosen == null) {
@@ -221,13 +230,10 @@ object AiReply {
         }
         HistoryLog.add("AI 表达观察[$label]：字数=${AiRegisterPolicy.chars(answer)}；逗号=${AiRegisterPolicy.commas(answer)}；句末类型=${AiRegisterPolicy.terminalKind(answer)}")
         HistoryLog.add("AI 表达线索[$label]：示例开头命中=${AiConversationTexture.exampleOpening(answer, persona)}；示例整句复用=${AiConversationTexture.demoCopy(answer, persona)}；同口味连续轮次=${AiConversationTexture.tasteStreak(answer, persona, recentSelf)}；人格示例=${persona.voice.examples.size}")
-        if (!preview && cfg.stickerEnabled) {
-            val form = StickerPolicy.Form.entries[cfg.stickerForm(chat, isGroup == true)]
-            val items = runCatching { StickerStore.items(cfg.applicationContext) }.getOrDefault(emptyList())
-            val proposal = StickerPolicy.choose(StickerPolicy.Context(true, form, isGroup == true, persona.serious,
-                persona.stickerHabit, AiChatStylePolicy.turn(user, context.messages).move, answer,
-                MessageDescriptionParser.mediaPreview(user) == MessageDescriptionParser.MediaPreview.STICKER), items)
-            HistoryLog.add("表情选择观察[$label]：设置=$form；提议=${proposal.form}；原因=${proposal.reason}；实际=文字（发图未验证）")
+        if (!preview) {
+            val actualCount = AiBubblePolicy.split(answer, bubblePlan.enabled, bubblePlan.targetCount).size
+            HistoryLog.add("AI 气泡生成[$label]：目标=${bubblePlan.targetCount}；可发送=$actualCount" +
+                if (actualCount < bubblePlan.targetCount) "；自然分句不足或内容需保持完整，不硬切、不补写" else "")
         }
         if (preview) HistoryLog.add("AI试聊预览[${persona.name}]：${user.take(100)} → $answer")
         return answer

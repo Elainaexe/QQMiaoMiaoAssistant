@@ -623,6 +623,7 @@ class ChatMonitor {
 
     /** 息屏挂机：点入会话回复后，是否正在等发送结束（发送完才回列表，否则输入框会被提前带走） */
     private var waitSendBeforeLeaving = false
+    private val replyHandoff = ReplyHandoffPolicy()
     private val deferredIncoming = DeferredIncoming()
     private var activeIncomingText = ""
 
@@ -773,6 +774,7 @@ class ChatMonitor {
 
     /** 息屏挂机：本轮心跳的启动时刻（开局 QQ 常停在上次的聊天页，需要先拉回列表） */
     private var pilotStartedAt = 0L
+    private var messageListRequiredAfterQqLaunch = false
 
     /**
      * 息屏挂机开始时清空本轮**全部**状态。
@@ -782,7 +784,9 @@ class ChatMonitor {
      * 直接回一句再返回列表，整个流程从第 1 秒就全乱了。（实测日志：开局 1 秒就出现"点入跳过"）
      */
     fun resetListBaseline() {
+        replyHandoff.reset()
         pageRecovery.reset()
+        messageListRequiredAfterQqLaunch = false
         pageDiagnostics.clear()
         listBaselineReady = false
         listState.clear()
@@ -897,12 +901,7 @@ class ChatMonitor {
         while (seen.size > SEEN_MAX) seen.removeFirst()
     }
 
-    /**
-     * 窗口切换（进入/离开聊天窗口）时调用：清空基准，可选打招呼。
-     *
-     * 打招呼现在只在「真的进到某个聊天页」时才触发（以前挂在任何 TYPE_WINDOW_STATE_CHANGED 上，
-     * 在 QQ 里开个设置面板也会算一次），并且交给 AutoReplyEngine.onEnterChat 走完整守护链。
-     */
+    /** 窗口切换时清空聊天基准；类型核实导航保留待处理会话。 */
     fun onWindowChanged(
         svc: QQAccessibilityService, cfg: AppConfig, root: AccessibilityNodeInfo?, windowClass: String = ""
     ) {
@@ -925,7 +924,7 @@ class ChatMonitor {
         }
         if (typeProbe != null) {
             // Settings navigation is internal to the pending reply. It must not
-            // reset its unread context or enqueue a greeting while away from chat.
+            // reset its unread context while away from chat.
             // Android may report either a fully-qualified Activity or only its short class name.
             if (windowClass.isNotBlank()) typeProbeWindowClass = windowClass
             if (root != null) tickTypeProbe(svc, cfg, root, System.currentTimeMillis())
@@ -935,13 +934,6 @@ class ChatMonitor {
         seen.clear()
         windowOpenedAt = System.currentTimeMillis()
         chatIdleSince = 0L
-        if (root != null && cfg.greetingEnabled && cfg.greetingText.isNotBlank()) {
-            // 只有确实进到聊天页才打招呼（消息列表页/设置面板/搜索页都不算）
-            if (svc.classifyPage(root) == QQAccessibilityService.Page.CHAT) {
-                val r = scanMessages(svc, root)
-                if (r != null) AutoReplyEngine.onEnterChat(svc, cfg, r.chatName, r.isGroup)
-            }
-        }
         root?.recycle()
     }
 
@@ -1241,6 +1233,28 @@ class ChatMonitor {
             // root 边界异常时阈值会退化成 0，顶部搜索框就被当成聊天输入框，
             // 于是**消息列表页被误判成聊天页**（回会话名 / 永久卡在错页面）。
             val page = svc.classifyPage(root)
+            if (messageListRequiredAfterQqLaunch) {
+                when (page) {
+                    QQAccessibilityService.Page.LIST -> {
+                        messageListRequiredAfterQqLaunch = false
+                        lastNavHelpAt = 0L
+                        HistoryLog.add("自动回复：QQ 已回到前台并位于消息列表，恢复会话扫描")
+                    }
+                    QQAccessibilityService.Page.CHAT -> {
+                        if (now - lastNavHelpAt >= 2500L) {
+                            lastNavHelpAt = now
+                            HistoryLog.add("自动回复：QQ 从后台重新拉起后停在会话页，先返回消息列表")
+                            svc.navigateToMessageList()
+                        }
+                        return
+                    }
+                    else -> {
+                        recoverPage(svc, if (page == QQAccessibilityService.Page.PROFILE)
+                            QqPageRecoveryPolicy.Kind.PROFILE else QqPageRecoveryPolicy.Kind.UNKNOWN, root, now)
+                        return
+                    }
+                }
+            }
             if (page == QQAccessibilityService.Page.LIST || page == QQAccessibilityService.Page.CHAT) {
                 if (pageRecovery.observe(QqPageRecoveryPolicy.Kind.READY, "", android.os.SystemClock.elapsedRealtime()).recovered)
                     HistoryLog.add("页面恢复：已稳定回到 $page，恢复预算重置")
@@ -1271,7 +1285,8 @@ class ChatMonitor {
                     if (r == null) tickUnreadableChat(svc, now) else tickInChat(svc, cfg, r, now)
                 }
                 // 搜索态/加载中/跳转动画：只导航，绝不点任何节点
-                QQAccessibilityService.Page.UNKNOWN, QQAccessibilityService.Page.PROFILE -> tickUnknownPage(svc, root, page, now)
+                QQAccessibilityService.Page.UNKNOWN, QQAccessibilityService.Page.PROFILE,
+                QQAccessibilityService.Page.NON_MESSAGE_TAB -> tickUnknownPage(svc, root, page, now)
                 QQAccessibilityService.Page.ANNOUNCEMENT -> Unit // 前面已处理；快照变化也不读取公告正文。
             }
         } finally {
@@ -1316,7 +1331,8 @@ class ChatMonitor {
         // 每种等 2 秒，**一行就要烧掉 15~20 秒**（实测 17:16:32→17:16:52 全花在这种行上）。
         // 只在 QQ 真在前台时才记（不在前台时"点不开"是瞬时故障，不能当成"这行不是会话"）。
         if (openedFromList && now - openedFromListAt < OPEN_TIMEOUT_MS) return
-        if (page == QQAccessibilityService.Page.UNKNOWN && openedFromList && lastOpenedKey.isNotEmpty() && QQAccessibilityService.isQQForeground()) {
+        if (page in setOf(QQAccessibilityService.Page.UNKNOWN, QQAccessibilityService.Page.NON_MESSAGE_TAB) &&
+            openedFromList && lastOpenedKey.isNotEmpty() && QQAccessibilityService.isQQForeground()) {
             if (badRows.add(lastOpenedKey)) {
                 HistoryLog.add(
                     "自动回复：这一行点开不是聊天页（多半是 QQ 频道或消息聚合页），这次不再点它：" +
@@ -1376,8 +1392,10 @@ class ChatMonitor {
     }
 
     fun finishSleepRound() {
+        replyHandoff.reset()
         announcementRecovery.reset()
         pageRecovery.reset()
+        messageListRequiredAfterQqLaunch = false
         pageDiagnostics.clear()
         typeProbe = null
         typeProbeWindowClass = ""
@@ -1386,6 +1404,16 @@ class ChatMonitor {
         if (unknownChats.isEmpty()) return
         HistoryLog.add("自动回复：这次有 ${unknownChats.size} 个会话类型没确认：${unknownChats.take(20).joinToString(" / ")}；可在「群聊 / 私聊名单」指定")
         unknownChats.clear()
+    }
+
+    fun requireMessageListAfterQqLaunch() {
+        messageListRequiredAfterQqLaunch = true
+        lastNavHelpAt = 0L
+        pageRecovery.reset()
+        openedFromList = false
+        openedFromListAt = 0L
+        lastOpenedKey = ""
+        clearOpenedListContext()
     }
 
     private fun needsTypeProbe(cfg: AppConfig, r: ScanResult): Boolean = ChatTypeProbe.needed(r.isGroup,
@@ -1910,10 +1938,8 @@ class ChatMonitor {
                 }
             }
         }
-        if (r.latestText.isEmpty() && !openedFromList) return
-
         // 刚开挂机时 QQ 常停在上次那个聊天页：这只是"还没到位"，不是有新消息 —— 拉回消息列表，别乱回
-        if (!openedFromList && now - pilotStartedAt < STARTUP_NAV_MS) {
+        if (!openedFromList && activeIncomingText.isBlank() && now - pilotStartedAt < STARTUP_NAV_MS) {
             if (now - lastNavHelpAt >= 2500) {
                 lastNavHelpAt = now
                 HistoryLog.add("自动回复：一开始停在聊天页，先拉回消息列表")
@@ -1921,6 +1947,7 @@ class ChatMonitor {
             }
             return
         }
+        if (r.latestText.isEmpty() && !openedFromList) return
         // 低频"我在看什么"日志：任何分支静默卡住时，日志里至少能看到它停在哪个页面（每 20 秒最多一条）
         if (now - lastDiagLogAt >= 20000) {
             lastDiagLogAt = now
@@ -2015,6 +2042,11 @@ class ChatMonitor {
                 HistoryLog.add(if (systemReceipt) "自动回复：会话「${r.chatName.take(16)}」最新是 QQ 系统回执，跳过且不回退旧消息"
                     else "自动回复：会话「${r.chatName.take(16)}」没有正文也没有未读预览，这次不回复")
                 backToList(svc)
+                return
+            }
+            if (AutoReplyEngine.replyCooldownRemainingMs(cfg, r.chatName, now) > 0L) {
+                // Keep the unread row and its type/@ evidence until this turn can run.
+                notePaused("本会话回复间隔未到，保留当前未读会话等待", now)
                 return
             }
             QqPendingMessages.takeText(r.chatName)
@@ -2123,6 +2155,7 @@ class ChatMonitor {
             //   → 它还在这个群聊页白等，直到 09:58:22 才回列表 —— 私聊消息整整被拖后 19 秒。
             // 群聊多的时候，这 12 秒 × 每个群 = 大量消息被拖到看不见。
             waitSendBeforeLeaving = svc.isReplyPending() || AutoReplyEngine.isAiPending()
+            if (waitSendBeforeLeaving) replyHandoff.reset()
             if (!waitSendBeforeLeaving) markNoReplyRowCooldown(r.chatName, now, openedListContentKey)
             if (!waitSendBeforeLeaving) {
                 chatIdleSince = 0L
@@ -2140,10 +2173,26 @@ class ChatMonitor {
             return
         }
         val busy = svc.isReplyPending() || AutoReplyEngine.isAiPending()
-        val deferred = if (!busy) deferredIncoming.takeBatch(r.chatName, r.isGroup, now) else null
+        // A reply may have just finished between heartbeats. Capture new left-side
+        // bubbles before using the earlier queue entry or marking this page as seen.
+        if (!busy && (waitSendBeforeLeaving || deferredIncoming.hasBatch(r.chatName, r.isGroup, now))) {
+            QqPendingMessages.peekTexts(r.chatName)
+                .filter { !svc.isRecentAssistantMessage(it, r.chatName) && !ReplyWatermark.hasReplied(r.chatName, it) }
+                .forEach { deferredIncoming.offerChat(r.chatName, r.isGroup, it, now, activeIncomingText) }
+            val visible = UnreadMessageSelector.visibleIncomingTexts(r.visibleBubbles, r.screenWidth, r.screenHeight)
+            val anchor = visible.indexOfLast { it == activeIncomingText }
+            val updates = if (UnreadMessageSelector.batchReadable(r.isGroup, cfg.autoReplyScope)) {
+                if (anchor >= 0) visible.drop(anchor + 1).takeLast(5) else visible.takeLast(1)
+            } else listOf(r.latestText)
+            updates.filter { it != activeIncomingText && !svc.isRecentAssistantMessage(it, r.chatName) &&
+                !ReplyWatermark.hasReplied(r.chatName, it) }.forEach {
+                deferredIncoming.offerChat(r.chatName, r.isGroup, it, now, activeIncomingText)
+            }
+        }
+        val deferred = if (!busy) deferredIncoming.peekBatch(r.chatName, r.isGroup, now) else null
         val notifications = QqPendingMessages.peekTexts(r.chatName)
         val hasPending = notifications.isNotEmpty() || deferred != null
-        val incomingText = QqPendingMessages.peekText(r.chatName) ?: deferred?.latest ?: r.latestText
+        val incomingText = deferred?.latest ?: QqPendingMessages.peekText(r.chatName) ?: r.latestText
         val isNew = !hasSeen(incomingText) || deferred != null
         val isSelf = svc.isRecentAssistantMessage(incomingText, r.chatName) ||
             incomingText == svc.lastWrittenText()
@@ -2163,17 +2212,28 @@ class ChatMonitor {
             if (added) {
                 HistoryLog.add("自动回复：发送期间的新来信已暂存，当前回复完成后再处理：${incomingText.take(20)}")
             }
-            noteChatIdle(svc, now)
+            noteChatIdle(svc, now, r.chatName, r.isGroup)
+            return
+        }
+        // Cooldown defers this turn; it must not consume the queue, notification,
+        // or seen marker, otherwise the following tick treats it as already handled.
+        if (!isSelf && !already && (isNew || hasPending) &&
+            AutoReplyEngine.replyCooldownRemainingMs(cfg, r.chatName, now) > 0L) {
+            deferredIncoming.offerChat(r.chatName, r.isGroup, incomingText, now, activeIncomingText)
+            waitSendBeforeLeaving = true
+            replyHandoff.reset()
+            notePaused("本会话回复间隔未到，新来信已保留，稍后继续处理", now)
             return
         }
         r.allTexts.forEach { remember(it) }
         if (now - (windowOpenedAt ?: now) < GRACE_MS && deferred == null && !hasPending) {
-            noteChatIdle(svc, now)
+            noteChatIdle(svc, now, r.chatName, r.isGroup)
             return
         }
+        deferredIncoming.takeBatch(r.chatName, r.isGroup, now)
         QqPendingMessages.takeText(r.chatName)
         if (isSelf || (!isNew && !hasPending) || already) {
-            noteChatIdle(svc, now)
+            noteChatIdle(svc, now, r.chatName, r.isGroup)
             return
         }
         chatIdleSince = 0L
@@ -2189,7 +2249,10 @@ class ChatMonitor {
         if (observed != null && observed.texts.size > 1 && UnreadMessageSelector.batchReadable(r.isGroup, cfg.autoReplyScope))
             AutoReplyEngine.onBurst(svc, cfg, observed, r.chatName, r.isGroup)
         else AutoReplyEngine.onNewMessage(svc, cfg, incomingText, r.chatName, r.isGroup)
-        if (svc.isReplyPending() || AutoReplyEngine.isAiPending()) waitSendBeforeLeaving = true
+        if (svc.isReplyPending() || AutoReplyEngine.isAiPending()) {
+            waitSendBeforeLeaving = true
+            replyHandoff.reset()
+        }
     }
 
     private fun processUnreadBatch(
@@ -2206,6 +2269,7 @@ class ChatMonitor {
         val replied = burst != null && ReplyWatermark.hasReplied(chatName, burst.latest, burst.occurrenceIds.last())
         if (burst != null && !replied && unreadBatchAttempts < 2) {
             if (unreadBatchSent && now - lastReplyAt < 2000L) return
+            if (AutoReplyEngine.replyCooldownRemainingMs(cfg, chatName, now) > 0L) return
             lastReplyAt = now; activeIncomingText = burst.latest
             unreadBatchAttempts++
             HistoryLog.add("自动回复·合并未读：${burst.texts.size} 条作为一次发言，只请求一次主回复；尝试=$unreadBatchAttempts")
@@ -2224,8 +2288,8 @@ class ChatMonitor {
         unreadBatchSent = false
         unreadBatchAnyReply = false
         unreadBatchMentionEvidence = false
-        waitSendBeforeLeaving = false
-        backToList(svc)
+        waitSendBeforeLeaving = true
+        noteChatIdle(svc, now, chatName, isGroup)
     }
 
     /**
@@ -2266,12 +2330,16 @@ class ChatMonitor {
      * 没有这一步时，只要返回列表那步没生效，整个挂机就会永久停在当前会话里不动
      * （日志表现就是"一直在看同一个会话"，之后再无任何进展）。
      */
-    private fun noteChatIdle(svc: QQAccessibilityService, now: Long) {
+    private fun noteChatIdle(svc: QQAccessibilityService, now: Long, chatName: String, isGroup: Boolean?) {
         // 刚点入会话并决定回复：等发送真正结束再回列表。
         // 发送（含人为延迟）是异步的，提前回去会把输入框一起带走，回复就丢了。
         if (waitSendBeforeLeaving) {
-            if (svc.isReplyPending() || AutoReplyEngine.isAiPending()) return
+            if (!replyHandoff.canLeave(
+                    svc.isReplyPending() || AutoReplyEngine.isAiPending(),
+                    deferredIncoming.hasBatch(chatName, isGroup, now) || QqPendingMessages.matches(chatName),
+                    now)) return
             waitSendBeforeLeaving = false
+            replyHandoff.reset()
             chatIdleSince = 0L
             backToList(svc)
             return

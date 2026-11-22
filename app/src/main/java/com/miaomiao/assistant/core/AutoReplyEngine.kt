@@ -68,10 +68,6 @@ object AutoReplyEngine {
         }
     }
 
-    /** 每会话打招呼冷却：同一个会话这段时间内只打一次招呼，防止窗口事件反复触发刷屏 */
-    private val lastGreetedByChat = LinkedHashMap<String, Long>()
-    private const val GREETING_COOLDOWN_MS = 10 * 60_000L
-
     fun onNewMessage(
         svc: QQAccessibilityService, cfg: AppConfig, text: String, chatName: String,
         isGroup: Boolean?, sameUnreadBatch: Boolean = false, occurrenceId: String? = null,
@@ -104,6 +100,11 @@ object AutoReplyEngine {
             HistoryLog.add("自动回复跳过：QQ 系统回执，不是对方来信")
             return
         }
+        if (burst != null) {
+            burst.texts.forEachIndexed { index, incoming ->
+                HistoryLog.received(chat, incoming, burst.occurrenceIds[index].takeIf { it.isNotBlank() })
+            }
+        } else HistoryLog.received(chat, normText, occurrenceId)
         val durableReady = runCatching {
             val id = ledgerIdentity(cfg, chat, normText, occurrenceId)
             val journal = com.miaomiao.assistant.util.ActionJournal.get(cfg.applicationContext)
@@ -146,9 +147,7 @@ object AutoReplyEngine {
             return
         }
 
-        val cooldownMs = cfg.replyCooldownSec.coerceAtLeast(0) * 1000L
-        val lastTime = lastReplyByChat[chat] ?: 0L
-        if (!sameUnreadBatch && System.currentTimeMillis() - lastTime < cooldownMs) {
+        if (!sameUnreadBatch && replyCooldownRemainingMs(cfg, chat) > 0L) {
             HistoryLog.add("自动回复跳过：还没到再回复的时间[$chat]（${cfg.replyCooldownSec} 秒内不重复回复）")
             return
         }
@@ -308,68 +307,6 @@ object AutoReplyEngine {
         })
     }
 
-    /** 进群/进会话打招呼：用**同一套**守护链，避免成为绕过所有安全开关的后门 */
-    fun onEnterChat(svc: QQAccessibilityService, cfg: AppConfig, chatName: String, isGroup: Boolean?) {
-        if (svc.isUserTakeoverActive()) return
-        if (!AssistantRuntime.running) return
-        if (!cfg.autoReplyEnabled || !cfg.greetingEnabled || cfg.greetingText.isBlank()) return
-        if (cfg.silentMode) {
-            HistoryLog.add("打招呼跳过：演示模式（只记日志，不发送）")
-            return
-        }
-        if (cfg.emergencyStop) {
-            HistoryLog.add("打招呼跳过：已紧急停止")
-            return
-        }
-        val chat = normalizeChat(chatName)
-        val scopeVerdict = ReplyScopePolicy.scopeVerdict(cfg.autoReplyScope, isGroup, chat, cfg.neverSkip)
-        if (scopeVerdict != null) {
-            HistoryLog.add("打招呼跳过：${scopeVerdict.reason}")
-            return
-        }
-        // 以前打招呼直接调 sendDelayed，绕过了整条守护链：黑名单、敏感词、白名单、范围、冷却、
-        // 水位线去重全都不生效，而且挂在"任何窗口状态变化"上，进 QQ 设置面板也会发一次。
-        if (SafetyGuard.isBlacklisted(cfg, "", chat)) {
-            HistoryLog.add("打招呼跳过：在黑名单里[$chat]")
-            return
-        }
-        // 自己写的招呼语若含钱财/紧急类词汇，同样拦掉（避免自动卖萌翻车）
-        if (SafetyGuard.isSensitive(cfg.greetingText)) {
-            HistoryLog.add("打招呼跳过：招呼语里有敏感词，请改「打招呼文案」")
-            return
-        }
-        if (!SafetyGuard.isWhitelisted(cfg, chat)) {
-            HistoryLog.add("打招呼跳过：不在你的名单里[$chat]")
-            return
-        }
-        if (!SafetyGuard.canSend(cfg)) {
-            HistoryLog.add("打招呼跳过：发太快、夜间时段或已紧急停止（看「守护」设置）")
-            return
-        }
-        localReplyBlockReason(svc, cfg, chat, isGroup, "", false)?.let {
-            HistoryLog.add("打招呼跳过[$chat]：$it")
-            return
-        }
-        // 打招呼专用冷却：同一个会话 N 分钟内只打一次（窗口事件在同一个会话里可能反复触发）
-        val now = System.currentTimeMillis()
-        val last = lastGreetedByChat[chat] ?: 0L
-        if (now - last < GREETING_COOLDOWN_MS) {
-            HistoryLog.add("打招呼跳过：[$chat] ${GREETING_COOLDOWN_MS / 60000} 分钟内已打过招呼")
-            return
-        }
-        lastGreetedByChat[chat] = now
-        if (lastGreetedByChat.size > COOLDOWN_MAP_CAP) {
-            lastGreetedByChat.remove(lastGreetedByChat.entries.first().key)
-        }
-        val name = ReplyTemplate.resolveName("", chat)
-        val greet = applyPersonalizedTemplate(cfg.greetingText, name, chat, cfg)
-        HistoryLog.add("准备发送[$chat]（打招呼）：$greet")
-        sendDelayed(svc, cfg, greet, chat,
-            policyCheck = { localReplyBlockReason(svc, cfg, chat, isGroup, "", false) }, onFinished = { ok ->
-            if (!ok) lastGreetedByChat.remove(chat)
-        })
-    }
-
     /** AI 优先或规则未命中时调用；结果不经过内置人格改写。 */
     private fun maybeAiFallback(
         svc: QQAccessibilityService, cfg: AppConfig, text: String, chatName: String,
@@ -389,7 +326,8 @@ object AutoReplyEngine {
             var sendScheduled = false
             try {
                 val aiPersona = PersonaProvider.reply(cfg)
-                val reply = AiReply.generate(cfg, text, chatName, isGroup, personaSnapshot = aiPersona, burst = burst)
+                val bubblePlan = AiBubblePolicy.plan(cfg.aiMultiBubble, burst?.texts?.size ?: 1)
+                val reply = AiReply.generate(cfg, text, chatName, isGroup, personaSnapshot = aiPersona, burst = burst, replyPlan = bubblePlan)
                 if (!AssistantRuntime.running || AssistantRuntime.generation != runId || svc.isUserTakeoverActive() ||
                     PersonaProvider.reply(cfg) != aiPersona) {
                     val reason = when {
@@ -430,7 +368,7 @@ object AutoReplyEngine {
                     val chat = normalizeChat(chatName)
                     markChatReplyTime(chat)
                     markPendingWatermarks(chat, text, pendingKey)
-                    sendAiBubbles(svc, cfg, reply, chat, text, aiPersona, runId, checkIncoming = burst != null, actionIdentity = ledgerIdentity(cfg, chat, text, occurrenceId),
+                    sendAiBubbles(svc, cfg, reply, chat, text, aiPersona, runId, bubblePlan, checkIncoming = burst != null, actionIdentity = ledgerIdentity(cfg, chat, text, occurrenceId),
                         policyCheck = { aiAllowed(cfg, chatName, isGroup, text, mentionEvidence, checkRate = false).takeUnless { it.allowed }?.reason }, onFirstSent = {
                         ReplyWatermark.markReplied(chat, text, occurrenceId)
                         markBurstReplied(chat, burst)
@@ -486,7 +424,7 @@ object AutoReplyEngine {
         }
     }
 
-    /** 规则、备用话术和打招呼共用群名单/@ 判断。 */
+    /** 规则和备用话术共用群名单/@ 判断。 */
     private fun groupRulesAllowed(
         cfg: AppConfig, chat: String, isGroup: Boolean?, text: String, mentionEvidence: Boolean
     ): AiDecision {
@@ -642,6 +580,10 @@ object AutoReplyEngine {
         })
     }
 
+    /** Monitor and dispatch use the same cooldown deadline, so waiting messages stay queued. */
+    fun replyCooldownRemainingMs(cfg: AppConfig, chat: String, now: Long = System.currentTimeMillis()): Long =
+        ReplyHandoffPolicy.cooldownRemainingMs(lastReplyByChat[normalizeChat(chat)], cfg.replyCooldownSec, now)
+
     /** 记录一次已排队的回复，防止发送延迟期间同一消息重复排队。 */
     private fun markChatReplyTime(chat: String) {
         lastReplyByChat[chat] = System.currentTimeMillis()
@@ -754,11 +696,11 @@ object AutoReplyEngine {
         }.start()
     }
 
-    /** One incoming turn, at most two bubbles. Partial success never resends the first bubble. */
+    /** One observed incoming turn, one bounded plan. Partial success never resends earlier bubbles. */
     private fun sendAiBubbles(svc: QQAccessibilityService, cfg: AppConfig, answer: String, chat: String,
                               incoming: String, persona: PersonaProvider.AiPersona, runId: Long,
-                              checkIncoming: Boolean = false, actionIdentity: String = "", policyCheck: () -> String?, onFirstSent: () -> Unit, onFinished: (String) -> Unit) {
-        val parts = AiBubblePolicy.split(answer, cfg.aiMultiBubble)
+                              bubblePlan: AiBubblePolicy.Plan, checkIncoming: Boolean = false, actionIdentity: String = "", policyCheck: () -> String?, onFirstSent: () -> Unit, onFinished: (String) -> Unit) {
+        val parts = AiBubblePolicy.split(answer, bubblePlan.enabled && cfg.aiMultiBubble, bubblePlan.targetCount)
         val sent = mutableListOf<String>()
         if (parts.size > 1) {
             svc.beginReplyBatch(runId)
@@ -767,13 +709,13 @@ object AutoReplyEngine {
         fun finish() {
             svc.endReplyBatch(runId)
             if (parts.size > 1) HistoryLog.add("AI 多气泡[$chat]：发送点击成功 ${sent.size}/${parts.size}；记忆仅保存已发送部分，未完成部分不自动补发")
-            onFinished(sent.joinToString(""))
+            onFinished(sent.joinToString("\n"))
         }
         fun send(index: Int) {
             if (AssistantRuntime.generation != runId || !AssistantRuntime.running ||
                 PersonaProvider.reply(cfg) != persona || (index > 0 && !cfg.aiMultiBubble)) { finish(); return }
             sendDelayed(svc, cfg, parts[index], chat, actionIdentity = "$actionIdentity:$index",
-                minimumDelayMs = if (index == 0) AiConversationPolicy.replyDelayMs(answer, cfg.aiReplyDelaySec) else 1500L,
+                minimumDelayMs = if (index == 0) AiConversationPolicy.replyDelayMs(answer, cfg.aiReplyDelaySec) else kotlin.random.Random.nextLong(1200L, 2401L),
                 achievementSource = if (index == 0) ReplySource.AI else null,
                 achievementPersona = if (persona.customized) "" else persona.name,
                 continuation = if (index > 0) AiBubblePolicy.Continuation(incoming, parts[index - 1])

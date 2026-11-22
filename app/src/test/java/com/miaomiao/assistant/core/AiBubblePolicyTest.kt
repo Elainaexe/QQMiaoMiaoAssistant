@@ -4,6 +4,67 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AiBubblePolicyTest {
+    @Test fun countDistributionUsesOneObservedBatchAndClampsOnlyAtOneAndSeven() {
+        val counts = (0..99).map { AiBubblePolicy.plan(true, 3, it).targetCount }.groupingBy { it }.eachCount()
+        assertEquals(mapOf(4 to 60, 2 to 30, 5 to 10), counts)
+        assertEquals(1, AiBubblePolicy.plan(true, 1, 60).targetCount)
+        assertEquals(2, AiBubblePolicy.plan(true, 1, 0).targetCount)
+        assertEquals(3, AiBubblePolicy.plan(true, 1, 99).targetCount)
+        assertEquals(7, AiBubblePolicy.plan(true, 5, 99).targetCount)
+        assertEquals(1, AiBubblePolicy.plan(false, 5, 99).targetCount)
+        // Unread badges and missing-page counts must never inflate observed input.
+        assertEquals(5, AiBubblePolicy.plan(true, 1000, 99).incomingCount)
+    }
+
+    @Test fun modelLinesSurviveCleanupAndDispatchForThreeToSevenBubbles() {
+        for (incoming in 1..5) {
+            val plan = AiBubblePolicy.plan(true, incoming, 99)
+            val expected = (1..plan.targetCount).map { "第${it}个不同的回复🐋" }
+            val cleaned = AiBubblePolicy.clean(expected.joinToString("  \r\n\r\n  "), plan)
+            assertEquals(expected, AiBubblePolicy.split(cleaned, true, plan.targetCount))
+            assertNull(AiBubblePolicy.countIssue(cleaned, plan))
+        }
+    }
+
+    @Test fun shortRepliesNoLongerNeedTwentyFourCharactersOrSentenceFinalPunctuation() {
+        val answer = "本鱼在这\n今天想吃点啥"
+        assertEquals(listOf("本鱼在这", "今天想吃点啥"), AiBubblePolicy.split(answer, true, 2))
+        val punctuation = "是鲸。你这标签本鱼不收。"
+        assertEquals(listOf("是鲸。", "你这标签本鱼不收。"), AiBubblePolicy.split(punctuation, true, 2))
+    }
+
+    @Test fun naturalContentShortfallDoesNotFabricateBubblesAndProtectedContentStaysWhole() {
+        val plan = AiBubblePolicy.plan(true, 5, 99)
+        assertEquals(listOf("今天就先这样"), AiBubblePolicy.split("今天就先这样", true, plan.targetCount))
+        assertNotNull(AiBubblePolicy.countIssue("今天就先这样", plan))
+        val samples = listOf("链接 https://example.com\n这是说明", "```kotlin\nval value = 3\n```",
+            "他说“第一行\n第二行”", "1. 第一项\n2. 第二项")
+        samples.forEach { assertEquals(listOf(it), AiBubblePolicy.split(it, true, 7)) }
+    }
+
+    @Test fun excessModelLinesAreBoundedWithoutDroppingContentAndDisabledModeIsSingle() {
+        val answer = (1..9).joinToString("\n") { "独立的第${it}个意思" }
+        val parts = AiBubblePolicy.split(answer, true, 3)
+        assertEquals(3, parts.size)
+        assertEquals(answer.replace("\n", ""), parts.joinToString("").replace("\n", ""))
+        assertEquals(listOf(answer), AiBubblePolicy.split(answer, false, 3))
+        assertFalse(AiBubblePolicy.clean(answer, AiBubblePolicy.plan(false, 3, 0)).contains('\n'))
+    }
+
+    @Test fun multiBubblePromptKeepsFinalCancellationAndDoesNotAskForASingleReply() {
+        val burst = IncomingBurst(listOf("先帮我解释", "算了别解释了"), evidence = "page", complete = true, missing = 0)
+        val plan = AiBubblePolicy.plan(true, burst.texts.size, 0)
+        val messages = AiPromptBuilder.messages("角色设定", emptyList(), burst.latest, burst = burst, replyPlan = plan)
+        assertEquals("user" to burst.latest, messages.last())
+        assertEquals(burst.texts, messages.filter { it.first == "user" }.map { it.second })
+        val instructions = messages.filter { it.first == "system" }.joinToString("\n") { it.second }
+        assertTrue(instructions.contains("目标回复 3 条"))
+        assertTrue(instructions.contains("最后一条为准"))
+        assertFalse(instructions.contains("只回一条"))
+        val review = AiPromptBuilder.reviewMessages(messages, "一条草稿", AiBubblePolicy.instruction(plan))
+        assertTrue(review.last().second.contains("每条独占一行"))
+    }
+
     @Test fun mergedFirstReplyChecksIncomingEvenWhenMultiBubbleIsOff() {
         val first = AiBubblePolicy.Continuation("你还骗人 臭肥鱼", "", requiresMultiBubble = false)
         assertNull(AiBubblePolicy.settingsBlockReason(false, true, 2, false, first))
@@ -41,8 +102,8 @@ class AiBubblePolicyTest {
         assertTrue(parts.first().endsWith("。"))
         assertEquals(listOf(answer), AiBubblePolicy.split(answer, false))
     }
-    @Test fun keepsShortRepliesLinksCodeAndQuotedSentencesTogether() {
-        val samples = listOf("是鲸。你这标签本鱼不收。", "没标点的长回复".repeat(12),
+    @Test fun keepsLinksCodeAndQuotedSentencesTogether() {
+        val samples = listOf("没标点的长回复".repeat(12),
             "这个参考链接 https://example.com/a?b=c 先收好，后面的操作等你看完再说。别着急，我先把刚刚没讲清的地方补上。",
             "他说“这项目最离谱的是需求还没写完就催上线。先把必须做的那几项定下来别乱跑”然后就走了",
             "```val value = 3```，这个例子仅供参考。先把必须做的那几项定下来，别让截止日期替你写需求。")

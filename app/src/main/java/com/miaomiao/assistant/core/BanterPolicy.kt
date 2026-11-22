@@ -20,20 +20,21 @@ object BanterPolicy {
     /** 该档位至少要做几个动作。 */
     fun minActs(level: Int): Int = when (level.coerceIn(LIGHT, HEAVY)) {
         LIGHT -> 1
-        NORMAL -> 2
-        else -> 2
+        NORMAL -> 3
+        else -> 4
     }
 
     private val insultWords = listOf("废物", "废材", "废鱼", "杂鱼", "臭鱼", "臭肥鱼", "垃圾",
         "蠢货", "蠢鱼", "傻子", "笨蛋", "窝囊", "怂鱼", "没骨气", "没出息")
     /** 脏话只作语气和火力，不指向家人、外貌、身份、疾病或现实处境。 */
-    private val profanityWords = listOf("卧槽泥马", "草泥马", "泥马", "我草", "草你", "操你",
-        "他妈的", "妈的", "傻逼", "煞笔", "狗东西", "放屁", "扯淡", "脑子进水", "嘴臭", "欠骂", "找骂", "滚")
-    private val answerProfanity = Regex("卧槽|我草|草泥马|妈的|他妈|傻逼|煞笔|狗东西|滚|放屁|扯淡|脑子进水|嘴臭|欠骂|找骂|去你的|屁话")
+    private val profanityWords = listOf("卧槽泥马", "草泥马", "泥马", "我草", "草你", "操你", "操烂", "干你", "日你", "草你妈", "你妈的", "去你妈的",
+        "他妈", "他妈的", "你妈", "妈的", "傻逼", "煞笔", "狗东西", "放屁", "扯淡", "脑子进水", "嘴臭", "欠骂", "找骂", "滚",
+        "你爹", "老子", "贱", "欠操", "欠c", "狗日的", "杂种", "傻屌", "装逼", "逼样")
+    private val answerProfanity = Regex("卧槽|我草|草泥马|妈的|他妈|傻逼|煞笔|狗东西|滚|放屁|扯淡|脑子进水|嘴(?:这么|那么|真|挺)?臭|欠骂|找骂|去你的|屁话|你爹|老子|草你妈|你妈的|去你妈的|贱|欠操|欠c|狗日的|杂种|傻屌")
     private val leadTokens = Regex("^(?:你|您|这只|一条|一只|就是个|就是|真是|真|好|个)+")
     private val tailTokens = Regex("(?:大肥鱼|肥鱼|鱼|喵|啊|呀|吧|呢|了|的)+$")
     private val directedInsult = Regex("(?:你|您).{0,8}(?:废物|废材|废鱼|杂鱼|臭鱼|臭肥鱼|垃圾|蠢货|蠢鱼|傻子|笨蛋|窝囊|怂鱼|没骨气|没出息)")
-    private val taunt = Regex("怼我|开怼|怼天怼地|来怼|来骂|骂我|求骂|来喷|喷我|服不服|认怂|好欺负|就这|退群吧|说什么就认|说什么都认|没脾气|没立场|软骨头")
+    private val taunt = Regex("怼我|开怼|怼天怼地|来怼|来骂|骂我|求骂|来喷|喷我|服不服|认怂|好欺负|就这|退群吧|说什么就认|说什么都认|没脾气|没立场|软骨头|就知道|叫(?:声)?(?:爸爸|爹)|儿子|乖|摸摸头|不哭|宝宝|傲娇|嘴硬")
     private val quoted = Regex("他说|她说|有人说|引用|翻译|这句话|台词|[“\"「『]")
 
     /** 这轮是不是在贴标签或挑衅。认真求助、叫停、引用与台词不算。 */
@@ -63,6 +64,12 @@ object BanterPolicy {
         Regex("(?:你|您)").containsMatchIn(text) && profanityWords.any { it in text }
 
     fun hasProfanity(answer: String): Boolean = answerProfanity.containsMatchIn(answer)
+
+    private val hardProfanity = Regex("草你妈|我草泥马|操烂|操你|干你|日你|他妈|你妈|傻逼|煞笔|狗东西|杂种|傻屌|欠c|欠操|逼样|装逼|滚")
+
+    fun profanityCount(answer: String): Int = answerProfanity.findAll(answer).count()
+
+    fun hardProfanityCount(answer: String): Int = hardProfanity.findAll(answer).count()
 
     /** “臭肥鱼”“垃圾废鱼”“你真废物”这类整句只剩标签的消息。 */
     private fun onlyInsults(text: String): Boolean {

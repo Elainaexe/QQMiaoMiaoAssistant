@@ -11,7 +11,27 @@ import com.miaomiao.assistant.R
 /** The author's illustrated story, shared by both editions of the support page. */
 object AuthorStorySection {
     fun build(context: Context): View = with(context) {
-        val section = HomeDashboard(this).card(getString(R.string.author_story_title))
+        val dashboard = HomeDashboard(this)
+        val section = dashboard.card(getString(R.string.author_story_title))
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        section.addView(dashboard.button(getString(R.string.author_story_expand)) { button ->
+            val expanding = content.visibility != View.VISIBLE
+            if (expanding && content.childCount == 0) {
+                content.addView(story(this))
+                SettingsPageStyle.controls(content)
+            }
+            content.visibility = if (expanding) View.VISIBLE else View.GONE
+            button.setText(if (expanding) R.string.author_story_collapse else R.string.author_story_expand)
+        })
+        section.addView(content)
+        section
+    }
+
+    private fun story(context: Context): View = with(context) {
+        val section = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
         fun paragraph(resource: Int) {
             section.addView(UiAnnotations.content(TextView(this).apply {

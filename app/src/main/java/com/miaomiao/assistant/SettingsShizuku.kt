@@ -105,7 +105,7 @@ internal fun MainActivity.diagnoseDialog() {
         appendLine("文字改写：${if (cfg.masterEnabled) "已开启" else "未开启"}")
         appendLine("自动回复：${if (cfg.autoReplyEnabled) "已开启" else "未开启"}")
         appendLine("假息屏（把屏幕调到最暗）：${if (cfg.sleepStandby) "已开启" else "未开启"}")
-        appendLine("后台记消息：${if (cfg.backgroundReplyEnabled) "已开启" else "未开启"}")
+        appendLine("处理历史：${if (cfg.debugLogs) "详细排查日志" else "消息收发记录"}")
     }.trim()
 
     com.miaomiao.assistant.ui.SettingsDialogBuilder(this)

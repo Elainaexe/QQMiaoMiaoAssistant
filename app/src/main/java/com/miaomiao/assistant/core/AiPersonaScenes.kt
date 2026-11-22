@@ -9,7 +9,7 @@ object AiPersonaScenes {
         "natural" to listOf("看你这句消息呢", "雨天不出门是不是最舒服", "我投什么也不干一票", "这课是真耗人", "是自动回复 这句确实没接好"),
         "roast" to listOf("这开场白 倒是挺省事", "拖延症这个话题 明天再聊", "好巧 这话题也挺闲", "人到了就算全勤 灵魂另算", "自动回复 嘴欠版"),
         "tease" to listOf("等你先认输啊", "比谁先想出话题？这局算我让你", "这才多久就撑不住啦", "课没赢 起码人出来了", "是自动回复 这局算你看穿了"),
-        "yandere" to listOf("在看你这句消息。还挺舍不得划过去", "聊悬疑吧，笑着说没事的人最让人在意", "这时候倒想起我了呀", "今天这课占了你好久", "是自动回复。语气是病娇，不会真盯着你"),
+        "yandere" to listOf("在看你这句消息。看了三遍，还是舍不得划过去", "聊悬疑吧，笑着说没事的人最让人在意", "这时候倒想起我了。行，我记着", "这课占了你一天。下次先跟我说一声", "是自动回复。语气是病娇，不会真盯着你"),
         "riddler" to listOf("没脚却走得最快的东西刚溜走了。谜底：本想浪费的五分钟", "有个门一到周一就关上，钥匙叫放假", "若无聊有重量，此刻椅子已经塌了", "钟声是咒语，下课才解封", "谜底公布：自动回复。这回谜面还没铺好，底牌就被汝翻开了"),
         "echo" to listOf("干嘛，干嘛——这两个字在脑子里绕场三周，话题还没起跑", "聊啥？聊聊聊啥，再聊下去这个词要包浆了", "好无聊，无聊升级，无聊已把椅子坐穿", "上课累——累得课表开始替人申请退学", "人机，人机——自动回复已被回声出卖，复读本领倒是藏不住"),
         "woodfish" to listOf("敲一下。施主这声在干嘛，成功打断了木鱼的带薪发呆，功德+1", "今日修行议题：周一能不能超度掉。木鱼表示工作量过大", "敲。无聊也是一种空，施主已领先参悟三分钟", "早八渡劫，功德+8。下课钟一响，立地放生", "施主慧眼，这条是自动回复，电子木鱼暂时还没修出肉身"),
@@ -27,9 +27,9 @@ object AiPersonaScenes {
     internal fun builtinExamples(id: String): List<AiVoiceExample> =
         comparison.zip(scenarios[id].orEmpty()).map { (incoming, reply) -> AiVoiceExample(incoming, reply) } +
             if (id == "bigfish") listOf(AiVoiceExample("能不能开启怼天怼地的模式", "天先排队，你这句倒是挺着急。"),
-                AiVoiceExample("你怎么这么没骨气", "标签一贴就算论证？你这步骤跳得比本鱼还快。"),
-                AiVoiceExample("臭肥鱼", "标签不收，理由呢？贴得这么快，练过吧"),
-                AiVoiceExample("垃圾废鱼", "复读一遍就想定案？先把依据补上")) else emptyList()
+                AiVoiceExample("你怎么这么没骨气", "我草泥马，叫一声就算论证？你这步跳得比本鱼还快。"),
+                AiVoiceExample("臭肥鱼", "妈的，臭字贴得挺勤，理由呢？"),
+                AiVoiceExample("垃圾废鱼", "我草泥马，复读一遍就想定案？依据呢")) else emptyList()
 
     fun examples(persona: PersonaProvider.AiPersona, incoming: String, history: List<ChatMemoryMessage>): List<AiVoiceExample> {
         if (persona.customized || persona.serious) return emptyList()
@@ -37,11 +37,13 @@ object AiPersonaScenes {
         val move = AiChatStylePolicy.turn(incoming, history).move
         if (AiBigfishBehavior.active(persona) && AiBigfishBehavior.provoked(incoming))
             return persona.scenes.filter { it.incoming.contains("没骨气") || it.incoming.contains("怼天怼地") || it.incoming.contains("臭肥鱼") || it.incoming.contains("垃圾") }.take(1)
-        if (persona.id == "yandere") {
+        if (persona.id == "yandere" && text !in comparison) {
             val example = when {
-                Regex("别吓|有点吓|不喜欢这样|别这样").containsMatchIn(text) -> AiVoiceExample("你这样有点吓人", "那我收着点，不闹你了")
-                Regex("想一个人|去忙|先走|下线|不聊了|去睡").containsMatchIn(text) -> AiVoiceExample("我要去忙了", "去吧，没说我舍得")
-                Regex("朋友|别人").containsMatchIn(text) -> AiVoiceExample("我去和朋友玩了", "嗯，有点吃醋。你玩开心点")
+                Regex("去哪|在哪|干嘛|没回|不理我").containsMatchIn(text) -> AiVoiceExample("你去哪了", "找了你一晚上。下次带上我，不然我会想多")
+                Regex("睡|晚安|下线").containsMatchIn(text) -> AiVoiceExample("我要睡了", "睡吧，手机别静音。我会看着时间等你")
+                Regex("别吓|有点吓|不喜欢这样|别这样").containsMatchIn(text) -> AiVoiceExample("你这样有点吓人", "好，我收着点。但你别躲我")
+                Regex("想一个人|去忙|先走|不聊了").containsMatchIn(text) -> AiVoiceExample("我要去忙了", "去吧。忙完先回我一句，不然我会等")
+                Regex("朋友|别人").containsMatchIn(text) -> AiVoiceExample("我去和朋友玩了", "朋友？行，玩开心。回来跟我说清楚")
                 Regex("喜欢我|想我|在乎我").containsMatchIn(text) -> AiVoiceExample("你是不是很喜欢我", "喜欢。你非要听我亲口承认才满意呀")
                 Regex("喜欢你|想你了").containsMatchIn(text) -> AiVoiceExample("我有点想你了", "这句我可要当真了")
                 else -> null

@@ -126,7 +126,6 @@ class MainActivity : Activity() {
     private lateinit var cbSilent: CheckBox
 
     private lateinit var cbAutoReply: CheckBox
-    private lateinit var cbBackgroundReply: CheckBox
     private lateinit var replyChannelGroup: RadioGroup
     private lateinit var replyRulesInGroupModeGroup: RadioGroup
     private lateinit var replyRulesPolicyWarning: TextView
@@ -176,14 +175,12 @@ class MainActivity : Activity() {
     private val permChecks = mutableListOf<Triple<String, () -> Boolean, TextView>>()
     private lateinit var scopeGroup: RadioGroup
     private lateinit var etCooldown: EditText
-    private lateinit var cbGreeting: CheckBox
     private lateinit var cbReplyVariety: CheckBox
     private lateinit var cbMultiReply: CheckBox
     private lateinit var cbFallback: CheckBox
     private lateinit var cbReplyNonTextPrivate: CheckBox
     private lateinit var cbReplyStickers: CheckBox
     private lateinit var etFallback: EditText
-    private lateinit var etGreeting: EditText
     private lateinit var etAssistantName: EditText
     private lateinit var etContactCalls: EditText
 
@@ -714,6 +711,16 @@ class MainActivity : Activity() {
             maxHeight = dp(320)
             setPadding(dp(8), dp(8), dp(8), dp(8))
         }, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(320)))
+        p.addView(com.miaomiao.assistant.ui.UiAnnotations.content(TextView(this).apply {
+            autoLinkMask = android.text.util.Linkify.WEB_URLS
+            text = getString(R.string.support_open_source_note)
+            textSize = 15f
+            setTextColor(Color.parseColor("#4A3B32"))
+            setLinkTextColor(Color.parseColor("#A9472A"))
+            setLineSpacing(dp(5).toFloat(), 1f)
+            setPadding(0, dp(8), 0, dp(8))
+            movementMethod = android.text.method.LinkMovementMethod.getInstance()
+        }))
         p.addView(TextView(this).apply {
             text = "🐱 真的投喂了 ¥10 以上的巨额喵？欢迎加 QQ 群 1128880145，作者就在群里喵，随便骚扰喵～"
             setTextColor(Color.parseColor("#4A3B32"))
@@ -861,7 +868,7 @@ class MainActivity : Activity() {
         p.addView(replyChannelGroup)
         p.addView(hint("你正开着某个聊天时，只能在那个聊天里回；后台扫到的未读会话和 QQ 通知来的消息，助手会自己跳到对应会话去回。"))
         p.addView(checkBox("有新消息时在悬浮球上提示（QQ 不在前面时球上会亮「回」，点一下跳回那个会话）").also { cbBackgroundBadge = it })
-        p.addView(checkBox("后台消息日志（只把收到的 QQ 消息记下来，不回复）").also { cbBackgroundReply = it })
+        p.addView(hint("处理历史默认记录收到和发出的消息；需要排查页面、规则或 AI 问题时，在基础设置开启「记录详细日志」。"))
 
         p = rulesPage
         p.addView(sectionTitle("回复范围与规则"))
@@ -909,7 +916,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(4), 0, 0)
         }
         p.addView(replyRulesPolicyWarning)
-        p.addView(hint("推荐保持默认：规则、备用话术和打招呼跟随 AI 群名单。开启名单限制且名单为空时，不回复任何群；选「不限制」会让规则和备用话术独立于 AI 名单运行。"))
+        p.addView(hint("推荐保持默认：规则和备用话术跟随 AI 群名单。开启名单限制且名单为空时，不回复任何群；选「不限制」会让规则和备用话术独立于 AI 名单运行。"))
         ratePage.addView(sectionTitle("回复间隔"))
         ratePage.addView(rowEdit("同一会话两次回复的间隔（秒）", "默认 3 秒；同一批未读合并处理，新来信继续检查", 1) { etCooldown = it })
         p = rulesPage
@@ -927,8 +934,6 @@ class MainActivity : Activity() {
             setOnClickListener { replyRulesDialog() }
         })
         p.addView(hint("第一次启动会自动写入一批内置回复，可以逐条开关 / 修改 / 删除。\n大括号是会被自动替换的位置：{name}=对方昵称、{call}=专属称呼、{self}=你的名字、{time}=当前时间。"))
-        p.addView(checkBox("进群自动打招呼").also { cbGreeting = it })
-        p.addView(rowEdit("打招呼内容", "进入聊天窗口时发送", 2) { etGreeting = it })
         p.addView(checkBox("没有匹配到任何规则时，随机回一句（更活泼，默认关）").also { cbFallback = it })
         p.addView(checkBox("表情来信也可回复（默认开；群聊仍受名单与 @ 设置约束）").also { cbReplyStickers = it })
         p.addView(checkBox("私聊收到图片也回一句（默认关；不假装看到画面）").also { cbReplyNonTextPrivate = it })
@@ -1000,8 +1005,8 @@ class MainActivity : Activity() {
             })
         }
         p.addView(aiReplyLengthGroup)
-        p.addView(checkBox("AI 回复可分成两条气泡（默认关）").also { cbAiMultiBubble = it })
-        p.addView(hint("只在 24～240 字且有完整句子边界、每条至少 8 字时拆成最多两条；短句、链接、引用和代码不硬拆。每条仍占用发送限额，切会话、改人格、用户接手或来信变化会停下；已发送部分计入一次回复，剩余部分不补发。"))
+        p.addView(checkBox("AI 按来信条数自然分条回复（默认开）").also { cbAiMultiBubble = it })
+        p.addView(hint("按本轮实际读到的来信数：60% 多回 1 条、30% 少回 1 条、10% 多回 2 条，最少 1 条、最多 7 条。AI 直接分条生成，内容不足时不凑数，链接、引用和代码不硬拆。关闭后只回一条。每条仍占发送限额；切会话、改人格、用户接手或来信变化会停止续发，已发部分不重发。"))
         p.addView(hint("字数只作参考，不凑字数、不截断。私聊参考近期表达节奏，群聊参考当前页面节奏；随机近六成选极短，约八成选极短或少量。整活人格短闲聊参考私聊 40／群聊 25 字以内，超长时复核；解释、文案和具体求助优先答完整。人格卡优先遵循自己的机制。"))
         p = memoryPage
         p.addView(sectionTitle("聊天记忆（本地，可选）"))
@@ -1091,9 +1096,6 @@ class MainActivity : Activity() {
         p.addView(hint("档位是可数的反击动作，不是语气：轻微被冒犯才拆一句；中等必须否认标签再拆一个具体漏洞；大量要否认+拆漏洞+冷收尾，必要时追击一次。认真求助、明确叫停或对方示弱时收火，收火不等于认错。"))
         p.addView(Button(this).apply { text = "我的人格 · 新建 / 编辑喵"; setOnClickListener {
             saveFields(); startActivity(Intent(this@MainActivity, PersonaLibraryActivity::class.java))
-        } })
-        p.addView(Button(this).apply { text = "本地表情库 · 导入 / 标签喵"; setOnClickListener {
-            saveFields(); startActivity(Intent(this@MainActivity, StickerLibraryActivity::class.java))
         } })
         p.addView(sectionTitle("补充要求与试聊"))
         p.addView(rowEdit("AI 专属补充要求", "例如：回答具体问题，少卖萌，不要固定口头禅", 3) { etAiPromptExtra = it })
@@ -1297,7 +1299,6 @@ class MainActivity : Activity() {
             cfg.autoReplyEnabled = checked
             updateStatus()
         }
-        cbBackgroundReply.isChecked = cfg.backgroundReplyEnabled
         if (::cbMischief.isInitialized) cbMischief.isChecked = cfg.mischiefEnabled
         if (::cbAchievementToast.isInitialized) {
             cbAchievementToast.isChecked = cfg.achievementToastEnabled
@@ -1394,8 +1395,6 @@ class MainActivity : Activity() {
         etCooldown.setText(cfg.replyCooldownSec.toString())
         cbReplyVariety.isChecked = cfg.replyVariety
         cbMultiReply.isChecked = cfg.multiReply
-        cbGreeting.isChecked = cfg.greetingEnabled
-        etGreeting.setText(cfg.greetingText)
         etAssistantName.setText(cfg.assistantName)
         etContactCalls.setText(cfg.contactCalls)
         cbFallback.isChecked = cfg.fallbackEnabled
@@ -1453,7 +1452,6 @@ class MainActivity : Activity() {
 
         cfg.masterEnabled = cbRewrite.isChecked
         cfg.autoReplyEnabled = cbAutoReply.isChecked
-        cfg.backgroundReplyEnabled = cbBackgroundReply.isChecked
         if (::cbMischief.isInitialized) cfg.mischiefEnabled = cbMischief.isChecked
         cfg.backgroundBadgeEnabled = cbBackgroundBadge.isChecked
         cfg.fakeOffDurationSec = etFakeOffSec.text.toString().toIntOrNull() ?: 30
@@ -1560,9 +1558,6 @@ class MainActivity : Activity() {
         cfg.replyCooldownSec = etCooldown.text.toString().toIntOrNull() ?: cfg.replyCooldownSec
         cfg.replyVariety = cbReplyVariety.isChecked
         cfg.multiReply = cbMultiReply.isChecked
-        cfg.greetingEnabled = cbGreeting.isChecked
-        cfg.greetingText = normalizeMultilineInput(etGreeting.text.toString()).ifBlank { "大家好喵~" }
-        setTextIfChanged(etGreeting, cfg.greetingText)
         val previousAssistantName = cfg.assistantName
         cfg.assistantName = etAssistantName.text.toString().trim()
         if (cfg.assistantName.isNotBlank() && cfg.assistantName != previousAssistantName) {
@@ -1655,7 +1650,7 @@ class MainActivity : Activity() {
             append("无障碍服务：").append(if (enabled) "✅ 已开启" else "❌ 未开启")
             append("\n通知使用权：").append(if (isNotificationAccessEnabled()) "✅ 已开启" else "❌ 未开启")
             append("\n最近收到 QQ 通知：").append(QqSignal.summary() ?: "尚未收到")
-            append("\n后台日志：").append(if (cfg.backgroundReplyEnabled) "开启" else "关闭")
+            append("\n处理历史：").append(if (cfg.debugLogs) "详细排查日志" else "消息收发记录")
             append("\n").append(ShizukuBridge.describe())
         }
         btnEmergency.text = if (stop) "恢复运行（当前：已紧急停止）" else "紧急停止"
@@ -1773,7 +1768,7 @@ class MainActivity : Activity() {
         }
         val requirements = StartupRequirements.of(
             decision, cfg.autoReplyEnabled, cfg.masterEnabled,
-            cfg.masterEnabled && cfg.processingMode == AppConfig.MODE_SEND, cfg.backgroundReplyEnabled || cfg.backgroundBadgeEnabled
+            cfg.masterEnabled && cfg.processingMode == AppConfig.MODE_SEND, cfg.backgroundBadgeEnabled
         )
         if (requirements.accessibility && !runCatching { isAccessibilityServiceEnabled() }.getOrDefault(false)) {
             issues += StartupPermissionIssue(
@@ -1975,7 +1970,7 @@ class MainActivity : Activity() {
         }
         HistoryLog.add("一键启动：组合＝${startupSummary()}")
         val replyPersona = PersonaProvider.reply(cfg)
-        HistoryLog.add("AI 启动状态：可调用=${if (AiReply.ready(cfg)) "是" else "否"}；人格=${replyPersona.name}；" +
+        HistoryLog.add("AI 启动状态：自然分条=${if (cfg.aiMultiBubble) "开" else "关"}；可调用=${if (AiReply.ready(cfg)) "是" else "否"}；人格=${replyPersona.name}；" +
             "吐槽档位=${com.miaomiao.assistant.core.BanterPolicy.label(cfg.aiBanterLevel)}(${cfg.aiBanterLevel})；" +
             "继承改写人格=${if (cfg.aiPersonaInheritMain) "开" else "关"}；群名单限制=${if (cfg.aiGroupWhitelistOnly) "开" else "关"}；" +
             "名单=${cfg.aiGroupWhitelist.size} 个；群规则策略=${cfg.replyRulesInGroupMode}")
@@ -2036,11 +2031,11 @@ class MainActivity : Activity() {
             cfg.replyRulesInGroupMode == 0 ->
                 "⚠ 当前规则策略=不限制：规则仍可能回复 AI 白名单之外的群。"
             emptyWhitelist && cfg.aiGroupWhitelistOnly ->
-                "AI 群白名单为空：开启名单限制后，群聊规则、备用话术和打招呼都不回复任何群。"
+                "AI 群白名单为空：开启名单限制后，群聊规则和备用话术都不回复任何群。"
             !cfg.aiGroupWhitelistOnly ->
                 "AI 群名单限制未开启：规则与备用话术仍遵守黑名单和所选 @ 策略。"
             else ->
-                "规则、备用话术和打招呼会跟随 AI 群白名单（${cfg.aiGroupWhitelist.size} 个群）。"
+                "规则和备用话术会跟随 AI 群白名单（${cfg.aiGroupWhitelist.size} 个群）。"
         }
     }
 

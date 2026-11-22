@@ -118,6 +118,7 @@ class QQNotificationListener : NotificationListenerService() {
 
         // 防重复：同一条消息 QQ 有时连发两条相同通知，短窗口内只处理第一条
         if (isDuplicate(sbn.key, title, text)) return
+        HistoryLog.received(title, text, "notification:${sbn.key}:${sbn.postTime}")
 
         if (!AssistantRuntime.running) {
             HistoryLog.add("QQ 通知[$title]：助手没启动，只记录不处理")
@@ -126,11 +127,6 @@ class QQNotificationListener : NotificationListenerService() {
 
         val contentIntent: PendingIntent? = sbn.notification.contentIntent
         val qqForeground = QQAccessibilityService.isQQForeground()
-
-        // 后台消息日志（独立开关，只记录）
-        if (cfg.backgroundReplyEnabled) {
-            HistoryLog.add("后台消息[$title]（只记录）：${text.take(40)}")
-        }
 
         // 基础开关：急停 / 自动回复总开关 / 演示模式，对所有模式统一生效。
         // silentMode = 演示模式，UI 上承诺"只记录日志、不改写也不自动回复"，所以这里也必须拦：

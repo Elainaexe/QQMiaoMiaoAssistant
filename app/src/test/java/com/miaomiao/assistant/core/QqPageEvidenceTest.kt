@@ -99,9 +99,16 @@ class QqPageEvidenceTest {
     @Test fun dynamicHomeAndActualMomentHomeDoNotBorrowTheEditorTitle() {
         val dynamic = snapshot(node(54, "ivTitleName", "动态"), node(91, "letsTextView", "空间动态", clickable = false))
         assertEquals(QqPageEvidence.Page.DYNAMIC_HOME, QqPageEvidence.page(dynamic))
+        assertTrue(QqPageEvidence.isNonMessageHome(QqPageEvidence.chatNodes(dynamic), 1080, 2344))
+        val coveredDynamic = QqPageEvidence.chatNodes(dynamic).map { it.copy(visible = false) }
+        assertFalse(QqPageEvidence.isNonMessageHome(coveredDynamic, 1080, 2344))
+        assertTrue(QqPageEvidence.isNonMessageHome(coveredDynamic, 1080, 2344, allowOccluded = true))
         assertEquals(91, QqPageEvidence.targets(dynamic, QqPageEvidence.Action.OPEN_MOMENT_HOME).single().node.number)
         val home = snapshot(node(11, "1e8"), node(13, "zng"), node(29, desc = "空友爱看", cls = "Button"))
         assertEquals(QqPageEvidence.Page.MOMENT_HOME, QqPageEvidence.page(home))
+        assertTrue(QqPageEvidence.isNonMessageHome(QqPageEvidence.chatNodes(home), 1080, 2344))
+        assertFalse(QqPageEvidence.isNonMessageHome(QqPageEvidence.chatNodes(
+            snapshot(node(76, "aua", desc = "测试会话"), node(78, "aua", desc = "测试群"))), 1080, 2344))
         // This capture does not expose an editor entry; never substitute Settings.
         assertTrue(QqPageEvidence.targets(home, QqPageEvidence.Action.OPEN_MOMENT_EDITOR).isEmpty())
     }

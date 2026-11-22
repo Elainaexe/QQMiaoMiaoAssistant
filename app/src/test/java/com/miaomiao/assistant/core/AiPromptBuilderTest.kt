@@ -16,9 +16,9 @@ class AiPromptBuilderTest {
         assertTrue(medium.contains("怼天怼地"))
         assertTrue(medium.contains("行吧"))
         assertTrue(medium.contains("不认领"))
-        assertTrue(heavy.contains("两到三个动作"))
-        assertTrue(heavy.contains("20–35"))
-        assertFalse(light.contains("两到三个动作"))
+        assertTrue(heavy.contains("做满四个动作"))
+        assertTrue(heavy.contains("30–45"))
+        assertFalse(light.contains("做满四个动作"))
         assertNotEquals(medium, heavy)
     }
 

@@ -9,6 +9,14 @@ object HistoryLogPolicy {
     const val ENTRY_CHARACTERS = 4096
     const val PAGE_ENTRIES = 300
 
+    private val messageEntry = Regex("^\\[\\d{2}:\\d{2}:\\d{2}] (?:收到|发出)\\[")
+
+    fun visible(lines: List<String>, detailed: Boolean): List<String> =
+        if (detailed) lines else lines.filter { messageEntry.containsMatchIn(it) }
+
+    fun message(direction: String, chat: String, text: String): String =
+        "$direction[${chat.replace(Regex("[\\r\\n\\[\\]]"), " ").trim().ifBlank { "未命名会话" }}]：$text"
+
     fun line(text: String): String {
         val single = text.replace(Regex("[\\r\\n]+"), " ↵ ")
         if (single.length <= ENTRY_CHARACTERS) return single
@@ -38,4 +46,30 @@ object HistoryLogPolicy {
         val end = (lines.size - page.coerceIn(0, lastPage) * PAGE_ENTRIES).coerceAtLeast(0)
         return lines.subList((end - PAGE_ENTRIES).coerceAtLeast(0), end)
     }
+}
+
+/** Notification and page scanning can report the same incoming message. Never affects reply decisions. */
+class HistoryReceiptPolicy {
+    private data class Receipt(val at: Long, val occurrence: String)
+    private val recent = LinkedHashMap<Pair<String, String>, Receipt>()
+
+    fun accept(chat: String, text: String, occurrence: String = "", now: Long): Boolean {
+        if (text.isBlank()) return false
+        val key = chat.trim() to text.trim()
+        val previous = recent.remove(key)
+        val sameOccurrence = occurrence.isNotBlank() && previous?.occurrence == occurrence
+        val pageAndNotification = previous != null &&
+            (occurrence.startsWith("notification:") && previous.occurrence.startsWith("unread:") ||
+                occurrence.startsWith("unread:") && previous.occurrence.startsWith("notification:"))
+        val overlaps = previous != null && now - previous.at in 0L..10_000L &&
+            (occurrence.isBlank() || previous.occurrence.isBlank() || pageAndNotification)
+        // Notification identities distinguish genuine new same-text messages. Page-open timestamps do not.
+        val identity = if (overlaps && previous!!.occurrence.startsWith("notification:")) previous.occurrence
+            else occurrence.ifBlank { if (overlaps) previous?.occurrence.orEmpty() else "" }
+        recent[key] = Receipt(now, identity)
+        while (recent.size > 512) recent.remove(recent.keys.first())
+        return !sameOccurrence && !overlaps
+    }
+
+    fun clear() = recent.clear()
 }
