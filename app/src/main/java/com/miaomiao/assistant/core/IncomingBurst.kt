@@ -8,6 +8,13 @@ data class IncomingBurst(val texts: List<String>, val occurrenceIds: List<String
         require(if (complete) missing == 0 else missing == null || missing > 0)
     }
     val latest: String get() = texts.last()
+    fun excluding(excluded: (String) -> Boolean): IncomingBurst? {
+        val kept = texts.indices.filterNot { excluded(texts[it]) }
+        if (kept.isEmpty()) return null
+        if (kept.size == texts.size) return this
+        return copy(texts = kept.map { texts[it] }, occurrenceIds = kept.map { occurrenceIds[it] },
+            complete = false, missing = null)
+    }
     fun identified(prefix: String) = copy(occurrenceIds = texts.indices.map { "$prefix:$it" })
 
     /** Keep the newest message and its ending, then spend the remaining budget on earlier messages. */

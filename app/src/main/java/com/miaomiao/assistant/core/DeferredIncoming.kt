@@ -2,17 +2,19 @@ package com.miaomiao.assistant.core
 
 /** Retains up to five distinct observed messages while a reply is in flight; never crosses chat/type. */
 class DeferredIncoming {
-    data class Message(val conversation: ChatMemoryConversation, val text: String, val at: Long)
+    data class Message(val conversation: ChatMemoryConversation, val text: String, val at: Long, val occurrenceId: String)
+    private data class UnknownMessage(val text: String, val at: Long, val occurrenceId: String)
     private val pending = ArrayDeque<Message>()
     private var chatKey = ""
+    private var sequence = 0L
 
-    fun offer(conversation: ChatMemoryConversation?, text: String, now: Long, activeText: String = ""): Boolean {
+    fun offer(conversation: ChatMemoryConversation?, text: String, now: Long, activeText: String = "", occurrenceId: String = ""): Boolean {
         val value = text.trim()
-        if (conversation == null || value.isBlank() || value == activeText.trim()) return false
+        if (conversation == null || value.isBlank() || (occurrenceId.isBlank() && value == activeText.trim())) return false
         if (chatKey != conversation.key) clear()
         chatKey = conversation.key
-        if (pending.any { it.text == value }) return false
-        pending.addLast(Message(conversation, value, now))
+        if (pending.any { if (occurrenceId.isBlank()) it.text == value else it.occurrenceId == occurrenceId }) return false
+        pending.addLast(Message(conversation, value, now, occurrenceId.ifBlank { "deferred:$now:${++sequence}" }))
         while (pending.size > 5) pending.removeFirst()
         return true
     }
@@ -23,20 +25,21 @@ class DeferredIncoming {
         return message?.takeIf { it.conversation == conversation && now - it.at in 0L..60_000L }
     }
 
-    private val unknown = ArrayDeque<Pair<String, Long>>()
+    private val unknown = ArrayDeque<UnknownMessage>()
     fun hasBatch(chat: String, isGroup: Boolean?, now: Long): Boolean {
         val expected = ChatMemoryConversation.of(chat, isGroup)?.key ?: "unknown:" + chat.trim()
-        return expected == chatKey && (pending.any { now - it.at in 0L..60_000L } || unknown.any { now - it.second in 0L..60_000L })
+        return expected == chatKey && (pending.any { now - it.at in 0L..60_000L } || unknown.any { now - it.at in 0L..60_000L })
     }
-    fun offerChat(chat: String, isGroup: Boolean?, text: String, now: Long, activeText: String = ""): Boolean {
+    fun offerChat(chat: String, isGroup: Boolean?, text: String, now: Long, activeText: String = "", occurrenceId: String? = null): Boolean {
         val conversation = ChatMemoryConversation.of(chat, isGroup)
-        if (conversation != null) return offer(conversation, text, now, activeText)
+        if (conversation != null) return offer(conversation, text, now, activeText, occurrenceId.orEmpty())
         val key = "unknown:" + chat.trim()
-        if (chat.isBlank() || text.isBlank() || text == activeText) return false
+        if (chat.isBlank() || text.isBlank() || (occurrenceId.isNullOrBlank() && text == activeText)) return false
         if (key != chatKey) clear()
         chatKey = key
-        if (unknown.any { it.first == text.trim() }) return false
-        unknown.addLast(text.trim() to now)
+        val id = occurrenceId?.takeIf { it.isNotBlank() }
+        if (unknown.any { if (id == null) it.text == text.trim() else it.occurrenceId == id }) return false
+        unknown.addLast(UnknownMessage(text.trim(), now, id ?: "deferred:$now:${++sequence}"))
         while (unknown.size > 5) unknown.removeFirst()
         return true
     }
@@ -47,13 +50,22 @@ class DeferredIncoming {
         return burst
     }
 
+    /** Remove echoes that were captured before the successful send was recorded. */
+    fun discard(chat: String, isGroup: Boolean?, excluded: (String) -> Boolean) {
+        val expected = ChatMemoryConversation.of(chat, isGroup)?.key ?: "unknown:" + chat.trim()
+        if (expected != chatKey) return
+        pending.removeAll { excluded(it.text) }
+        unknown.removeAll { excluded(it.text) }
+    }
+
     /** Reading a waiting turn must not consume it before the reply cooldown has elapsed. */
     fun peekBatch(chat: String, isGroup: Boolean?, now: Long): IncomingBurst? {
         val expected = ChatMemoryConversation.of(chat, isGroup)?.key ?: "unknown:" + chat.trim()
         val messages = if (expected != chatKey) emptyList() else
-            (pending.map { it.text to it.at } + unknown).filter { now - it.second in 0L..60_000L }
+            (pending.map { Triple(it.text, it.at, it.occurrenceId) } + unknown.map { Triple(it.text, it.at, it.occurrenceId) })
+                .filter { now - it.second in 0L..60_000L }
         if (messages.isEmpty()) return null
-        return IncomingBurst(messages.map { it.first }, messages.map { "deferred:${it.second}" }, "observed_during_send", false, null)
+        return IncomingBurst(messages.map { it.first }, messages.map { it.third }, "observed_during_send", false, null)
     }
 
     fun clear() { pending.clear(); unknown.clear(); chatKey = "" }

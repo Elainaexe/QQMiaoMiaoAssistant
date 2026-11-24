@@ -4,6 +4,18 @@ package com.miaomiao.assistant.core
 object UnreadMessageSelector {
     data class Bubble(val text: String, val top: Int, val left: Int, val right: Int)
 
+    data class ReplyEvidence(val latestIncoming: String?, val visibleOutgoing: List<String>)
+
+    /** Sent-message evidence overrides ambiguous whole-row accessibility bounds. */
+    fun replyEvidence(bubbles: List<Bubble>, screenWidth: Int, screenHeight: Int,
+                      isAssistantMessage: (String) -> Boolean): ReplyEvidence {
+        if (screenWidth <= 0 || screenHeight <= 0) return ReplyEvidence(null, emptyList())
+        val visible = bubbles.filter { it.top in 0 until screenHeight }
+        val latest = incomingBubbles(visible, screenWidth).lastOrNull { !isAssistantMessage(it.text) }?.text
+        val outgoing = visible.filter { it.left > screenWidth * 0.55f || isAssistantMessage(it.text) }.map { it.text }
+        return ReplyEvidence(latest, outgoing)
+    }
+
     fun batchReadable(isGroup: Boolean?, scope: String): Boolean = isGroup == false ||
         (isGroup == null && com.miaomiao.assistant.config.AppConfig.normalizeAutoReplyScope(scope) == com.miaomiao.assistant.config.AppConfig.SCOPE_ALL)
 

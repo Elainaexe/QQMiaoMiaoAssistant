@@ -1,8 +1,8 @@
 package com.miaomiao.assistant.util
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -24,5 +24,19 @@ class ReplyIdentityTest {
     @Test fun aggregateNotificationAndRowUseSameChatKey() {
         assertEquals("彳亍", ReplyIdentity.normalizeChat("彳亍（2条新消息）"))
         assertEquals("彳亍", ReplyIdentity.normalizeChat("彳亍(1条通知)"))
+    }
+
+    @Test fun sameTextInDistinctUnreadOccurrencesGetsDistinctIdentity() {
+        assertNotEquals(
+            ReplyIdentity.key("会话", "重复来信", "unread:100:latest"),
+            ReplyIdentity.key("会话", "重复来信", "unread:200:latest")
+        )
+    }
+
+    @Test fun reprocessingTheSameObservedOccurrenceKeepsItsActionIdentity() {
+        assertEquals(
+            ReplyIdentity.key("会话", "重复来信", "chat:session:4"),
+            ReplyIdentity.key("会话", "重复来信", "chat:session:4")
+        )
     }
 }

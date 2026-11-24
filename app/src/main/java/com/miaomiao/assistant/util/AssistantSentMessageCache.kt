@@ -7,7 +7,7 @@ package com.miaomiao.assistant.util
  * 这种预览。这个缓存只在点击发送成功后写入，避免把未发送草稿误判成来信。
  */
 object AssistantSentMessageCache {
-    private const val CAPACITY = 8
+    private const val CAPACITY = 128
     private const val TTL_MS = 10 * 60_000L
 
     private data class Entry(val chat: String, val text: String, val at: Long)

@@ -934,10 +934,14 @@ class QQAccessibilityService : AccessibilityService() {
             val width = windowWidth(root)
             val height = windowHeight(root)
             val page = com.miaomiao.assistant.core.ChatPageReader.read(
-                com.miaomiao.assistant.core.ChatPageReader.normalizeForWindow(chatMonitor.captureChatNodes(root), width), width, height)
-            val latest = page?.let { com.miaomiao.assistant.core.UnreadMessageSelector.latestIncoming(it.bubbles, width, height) }
-            val outgoing = page?.bubbles.orEmpty().filter { it.left > width * 0.55f }.map { it.text }
-            com.miaomiao.assistant.core.AiBubblePolicy.continuationBlockReason(continuation, latest, outgoing)?.let { return it }
+                com.miaomiao.assistant.core.ChatPageReader.normalizeForWindow(chatMonitor.captureChatNodes(root), width), width, height,
+                com.miaomiao.assistant.core.ChatPageReader.Environment(
+                    FakeScreenOffService.isAlive(), isQQForeground(), isQQPackage(root.packageName?.toString())))
+            val evidence = com.miaomiao.assistant.core.UnreadMessageSelector.replyEvidence(
+                page?.bubbles.orEmpty(), width, height
+            ) { isRecentAssistantMessage(it, expectedChat) }
+            com.miaomiao.assistant.core.AiBubblePolicy.continuationBlockReason(
+                continuation, evidence.latestIncoming, evidence.visibleOutgoing)?.let { return it }
         }
         return null
     }

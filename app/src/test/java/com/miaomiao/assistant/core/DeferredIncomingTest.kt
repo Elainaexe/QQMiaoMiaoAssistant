@@ -55,4 +55,24 @@ class DeferredIncomingTest {
         queue.clear()
         assertNull(queue.take(private, 60_004L))
     }
+
+    @Test fun distinctObservedOccurrencesKeepRepeatedTextAndTheirOwnIds() {
+        val queue = DeferredIncoming()
+        assertTrue(queue.offer(private, "重复来信", 10L, "重复来信", "chat:one:1"))
+        assertTrue(queue.offer(private, "重复来信", 11L, "重复来信", "chat:one:2"))
+        assertFalse(queue.offer(private, "重复来信", 12L, "重复来信", "chat:one:2"))
+        val batch = queue.takeBatch(private.name, false, 13L)!!
+        assertEquals(listOf("重复来信", "重复来信"), batch.texts)
+        assertEquals(listOf("chat:one:1", "chat:one:2"), batch.occurrenceIds)
+    }
+
+    @Test fun unknownChatQueueAlsoKeepsRepeatedObservedOccurrences() {
+        val queue = DeferredIncoming()
+        assertTrue(queue.offerChat("待识别会话", null, "重复来信", 20L, "重复来信", "chat:unknown:1"))
+        assertTrue(queue.offerChat("待识别会话", null, "重复来信", 21L, "重复来信", "chat:unknown:2"))
+        assertFalse(queue.offerChat("待识别会话", null, "重复来信", 22L, "重复来信", "chat:unknown:2"))
+        val batch = queue.takeBatch("待识别会话", null, 23L)!!
+        assertEquals(listOf("重复来信", "重复来信"), batch.texts)
+        assertEquals(listOf("chat:unknown:1", "chat:unknown:2"), batch.occurrenceIds)
+    }
 }

@@ -625,6 +625,7 @@ class ChatMonitor {
     private var waitSendBeforeLeaving = false
     private val replyHandoff = ReplyHandoffPolicy()
     private val deferredIncoming = DeferredIncoming()
+    private val incomingTimeline = ChatIncomingTimeline()
     private var activeIncomingText = ""
 
     /** 息屏挂机：已经打过"判定为群聊"依据日志的会话名（每个会话只打一次，便于确认是否误判） */
@@ -850,6 +851,7 @@ class ChatMonitor {
         // 与本次挂机无关。重置的话每次开挂机都要从策略 0 重新试一遍，白费一轮点击和时间。
         waitSendBeforeLeaving = false
         deferredIncoming.clear()
+        incomingTimeline.reset("", emptyList())
         activeIncomingText = ""
         loggedGroupKeys.clear()
         headerDumps.clear()
@@ -1910,6 +1912,11 @@ class ChatMonitor {
     /** 聊天页：把刚点入会话里的最新一条回掉，然后返回列表；QQ 自己停着的聊天页只回真正的新消息 */
     private fun tickInChat(svc: QQAccessibilityService, cfg: AppConfig, r: ScanResult, now: Long) {
         if (svc.isUserTakeoverActive()) return
+        // Recheck queued messages after dispatch records the successful click.
+        // A deferred occurrence must never bypass the self-message guard.
+        deferredIncoming.discard(r.chatName, r.isGroup) {
+            svc.isRecentAssistantMessage(it, r.chatName) || it == svc.lastWrittenText()
+        }
         if (unreadBatchChat.isNotEmpty()) {
             if (r.chatName != unreadBatchChat) {
                 HistoryLog.add("自动回复：处理多条未读时会话被切换，停止剩下的回复")
@@ -1919,12 +1926,12 @@ class ChatMonitor {
                 unreadBatchAnyReply = false
                 unreadBatchMentionEvidence = false
             } else {
-                val visible = UnreadMessageSelector.visibleIncomingTexts(r.visibleBubbles, r.screenWidth, r.screenHeight)
-                val anchor = visible.indexOfLast { it == activeIncomingText }
-                val updates = if (anchor >= 0) visible.drop(anchor + 1).takeLast(5) else visible.takeLast(5)
-                updates.filter { !svc.isRecentAssistantMessage(it, r.chatName) && !ReplyWatermark.hasReplied(r.chatName, it) }.forEach {
-                    deferredIncoming.offerChat(r.chatName, r.isGroup, it, now, activeIncomingText)
+                incomingTimeline.capture(r.chatName,
+                    UnreadMessageSelector.visibleIncomingTexts(r.visibleBubbles, r.screenWidth, r.screenHeight)) {
+                    svc.isRecentAssistantMessage(it, r.chatName) || it == svc.lastWrittenText()
                 }
+                    .filter { !ReplyWatermark.hasReplied(r.chatName, it.text, it.occurrenceId) }
+                    .forEach { deferredIncoming.offerChat(r.chatName, r.isGroup, it.text, now, activeIncomingText, it.occurrenceId) }
                 if (!svc.isReplyPending() && !AutoReplyEngine.isAiPending()) {
                     if (deferredIncoming.hasBatch(r.chatName, r.isGroup, now) && unreadBatchSent) {
                         HistoryLog.add("自动回复：合并处理期间又有新来信，停止旧批重试，接着处理已观察的新来信")
@@ -2072,6 +2079,9 @@ class ChatMonitor {
             val isSelf = svc.isRecentAssistantMessage(incomingText, r.chatName) ||
                 incomingText == svc.lastWrittenText()
             val occurrenceId = if (openedListUnreadCount > 0) "unread:$openedListAt:latest" else null
+            val incomingBaseline = UnreadMessageSelector.visibleIncomingTexts(r.visibleBubbles, r.screenWidth, r.screenHeight)
+            incomingTimeline.reset(r.chatName,
+                if (incomingText.isNotBlank() && incomingBaseline.lastOrNull() != incomingText) incomingBaseline + incomingText else incomingBaseline)
             val already = ReplyWatermark.hasReplied(r.chatName, incomingText, occurrenceId)
             // A list row can briefly expose the assistant's own just-sent text
             // together with a stale unread badge. Enter the page to verify it,
@@ -2173,45 +2183,37 @@ class ChatMonitor {
             return
         }
         val busy = svc.isReplyPending() || AutoReplyEngine.isAiPending()
+        val timelineMessages = incomingTimeline.capture(
+            r.chatName, UnreadMessageSelector.visibleIncomingTexts(r.visibleBubbles, r.screenWidth, r.screenHeight)
+        ) { svc.isRecentAssistantMessage(it, r.chatName) || it == svc.lastWrittenText() }
+        var newlyQueued = 0
+        timelineMessages.filter { !ReplyWatermark.hasReplied(r.chatName, it.text, it.occurrenceId) }.forEach {
+            if (deferredIncoming.offerChat(r.chatName, r.isGroup, it.text, now, activeIncomingText, it.occurrenceId)) newlyQueued++
+        }
+        if (newlyQueued > 0) {
+            HistoryLog.add("自动回复：聊天页检测到 $newlyQueued 条新来信（按气泡位置区分），当前回复结束后继续处理")
+        }
         // A reply may have just finished between heartbeats. Capture new left-side
         // bubbles before using the earlier queue entry or marking this page as seen.
         if (!busy && (waitSendBeforeLeaving || deferredIncoming.hasBatch(r.chatName, r.isGroup, now))) {
             QqPendingMessages.peekTexts(r.chatName)
                 .filter { !svc.isRecentAssistantMessage(it, r.chatName) && !ReplyWatermark.hasReplied(r.chatName, it) }
                 .forEach { deferredIncoming.offerChat(r.chatName, r.isGroup, it, now, activeIncomingText) }
-            val visible = UnreadMessageSelector.visibleIncomingTexts(r.visibleBubbles, r.screenWidth, r.screenHeight)
-            val anchor = visible.indexOfLast { it == activeIncomingText }
-            val updates = if (UnreadMessageSelector.batchReadable(r.isGroup, cfg.autoReplyScope)) {
-                if (anchor >= 0) visible.drop(anchor + 1).takeLast(5) else visible.takeLast(1)
-            } else listOf(r.latestText)
-            updates.filter { it != activeIncomingText && !svc.isRecentAssistantMessage(it, r.chatName) &&
-                !ReplyWatermark.hasReplied(r.chatName, it) }.forEach {
-                deferredIncoming.offerChat(r.chatName, r.isGroup, it, now, activeIncomingText)
-            }
         }
         val deferred = if (!busy) deferredIncoming.peekBatch(r.chatName, r.isGroup, now) else null
         val notifications = QqPendingMessages.peekTexts(r.chatName)
         val hasPending = notifications.isNotEmpty() || deferred != null
         val incomingText = deferred?.latest ?: QqPendingMessages.peekText(r.chatName) ?: r.latestText
+        val occurrenceId = deferred?.occurrenceIds?.lastOrNull()?.takeIf { it.isNotBlank() }
         val isNew = !hasSeen(incomingText) || deferred != null
         val isSelf = svc.isRecentAssistantMessage(incomingText, r.chatName) ||
             incomingText == svc.lastWrittenText()
-        val already = ReplyWatermark.hasReplied(r.chatName, incomingText)
+        val already = ReplyWatermark.hasReplied(r.chatName, incomingText, occurrenceId)
         // AI 生成和发送延迟都属于同一条回复流程。聊天页刷新时可能把列表预览重新读成
         // 对方刚才的来信；在水位线写入之前先挡住重入，避免 cooldown=0 时重复请求 AI。
         if (busy) {
-            val visible = UnreadMessageSelector.visibleIncomingTexts(r.visibleBubbles, r.screenWidth, r.screenHeight)
-            val anchor = visible.indexOfLast { it == activeIncomingText }
-            val updates = if (UnreadMessageSelector.batchReadable(r.isGroup, cfg.autoReplyScope)) {
-                if (anchor >= 0) visible.drop(anchor + 1).takeLast(5) else visible.takeLast(5)
-            } else listOf(incomingText)
-            var added = false
-            updates.filter { !svc.isRecentAssistantMessage(it, r.chatName) && !ReplyWatermark.hasReplied(r.chatName, it) }.forEach {
-                if (deferredIncoming.offerChat(r.chatName, r.isGroup, it, now, activeIncomingText)) added = true
-            }
-            if (added) {
-                HistoryLog.add("自动回复：发送期间的新来信已暂存，当前回复完成后再处理：${incomingText.take(20)}")
-            }
+            // The timeline observes append-only incoming bubbles, including another bubble
+            // whose text exactly matches the in-flight message.
             noteChatIdle(svc, now, r.chatName, r.isGroup)
             return
         }
@@ -2246,7 +2248,12 @@ class ChatMonitor {
         val observed = deferred?.takeIf { it.latest == incomingText } ?: notifications.takeIf { it.size > 1 }?.let {
             IncomingBurst(it, evidence = "notification_source", complete = false, missing = null).identified("notification:$now")
         }
-        if (observed != null && observed.texts.size > 1 && UnreadMessageSelector.batchReadable(r.isGroup, cfg.autoReplyScope))
+        if (deferred != null && deferred.texts.size > 1 && UnreadMessageSelector.batchReadable(r.isGroup, cfg.autoReplyScope))
+            AutoReplyEngine.onBurst(svc, cfg, deferred, r.chatName, r.isGroup)
+        else if (deferred != null)
+            AutoReplyEngine.onNewMessage(svc, cfg, incomingText, r.chatName, r.isGroup,
+                sameUnreadBatch = true, occurrenceId = occurrenceId)
+        else if (observed != null && observed.texts.size > 1 && UnreadMessageSelector.batchReadable(r.isGroup, cfg.autoReplyScope))
             AutoReplyEngine.onBurst(svc, cfg, observed, r.chatName, r.isGroup)
         else AutoReplyEngine.onNewMessage(svc, cfg, incomingText, r.chatName, r.isGroup)
         if (svc.isReplyPending() || AutoReplyEngine.isAiPending()) {

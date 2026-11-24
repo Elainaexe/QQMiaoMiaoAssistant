@@ -30,4 +30,11 @@ class AssistantSentMessageCacheTest {
             )
         )
     }
+
+    @Test
+    fun aVisibleReplyStaysProtectedAfterMoreThanEightBubblesWereSent() {
+        repeat(20) { AssistantSentMessageCache.record("测试", "第${it}条助手消息", now = 1_000L + it) }
+        assertTrue(AssistantSentMessageCache.isLikelyAssistantMessage("第0条助手消息", "测试", now = 2_000L))
+        assertFalse(AssistantSentMessageCache.isLikelyAssistantMessage("真正新来信", "测试", now = 2_000L))
+    }
 }

@@ -8,6 +8,7 @@ import com.miaomiao.assistant.service.QQAccessibilityService
 import com.miaomiao.assistant.util.HistoryLog
 import com.miaomiao.assistant.util.ReplyIdentity
 import com.miaomiao.assistant.util.ReplyWatermark
+import com.miaomiao.assistant.util.AssistantSentMessageCache
 import kotlin.random.Random
 
 /**
@@ -44,7 +45,12 @@ object AutoReplyEngine {
 
     fun isAiPending(): Boolean = aiPending
 
-    fun onBurst(svc: QQAccessibilityService, cfg: AppConfig, burst: IncomingBurst, chatName: String, isGroup: Boolean?, mentionEvidence: Boolean = false) {
+    fun onBurst(svc: QQAccessibilityService, cfg: AppConfig, observed: IncomingBurst, chatName: String, isGroup: Boolean?, mentionEvidence: Boolean = false) {
+        val burst = observed.excluding { AssistantSentMessageCache.isLikelyAssistantMessage(it, chatName) }
+        if (burst == null) {
+            HistoryLog.add("自动回复跳过：这批内容都是助手自己的消息")
+            return
+        }
         if (!UnreadMessageSelector.batchReadable(isGroup, cfg.autoReplyScope)) return
         if (burst.texts.any { SafetyGuard.isSensitive(it) || SafetyGuard.isBlacklisted(cfg, it, chatName) }) {
             HistoryLog.add("自动回复：整批来信命中敏感内容或黑名单，未请求 AI、未标记已回复")
@@ -52,10 +58,13 @@ object AutoReplyEngine {
         }
         if (burst.texts.any { MessageDescriptionParser.mediaPreview(it) != null }) {
             HistoryLog.add("自动回复：未读批中有媒体占位，仅按最后一条的媒体设置处理；不猜图片或文件内容")
-            onNewMessage(svc, cfg, burst.latest, chatName, isGroup, occurrenceId = burst.occurrenceIds.last().takeIf { it.isNotBlank() }, mentionEvidence = mentionEvidence)
+            onNewMessage(svc, cfg, burst.latest, chatName, isGroup,
+                sameUnreadBatch = burst.evidence == "observed_during_send",
+                occurrenceId = burst.occurrenceIds.last().takeIf { it.isNotBlank() }, mentionEvidence = mentionEvidence)
             return
         }
         onNewMessage(svc, cfg, burst.latest, chatName, isGroup,
+            sameUnreadBatch = burst.evidence == "observed_during_send",
             occurrenceId = burst.occurrenceIds.last().takeIf { it.isNotBlank() }, mentionEvidence = mentionEvidence, burst = burst)
     }
 
@@ -89,6 +98,13 @@ object AutoReplyEngine {
         // 归一会话名：去掉 QQ 聚合通知的 "(N条新消息)" 尾巴，冷却/白名单/去重都按同一个人算
         val chat = normalizeChat(chatName)
         val normText = text.trim()
+        // An occurrence identifies a message instance, not its sender. Keep this
+        // final guard before history, AI requests, rule matching and fallbacks.
+        if (AssistantSentMessageCache.isLikelyAssistantMessage(normText, chat) ||
+            burst?.texts?.any { AssistantSentMessageCache.isLikelyAssistantMessage(it, chat) } == true) {
+            HistoryLog.add("自动回复跳过：助手自己的发送回显，不作为对方来信")
+            return
+        }
         val media = MessageDescriptionParser.mediaPreview(normText)
         if (media == MessageDescriptionParser.MediaPreview.OTHER ||
             (media == MessageDescriptionParser.MediaPreview.STICKER && !cfg.replyToStickers) ||
