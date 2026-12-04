@@ -1,3 +1,7 @@
+# Python maintenance tools
+__pycache__/
+*.pyc
+
 # Gradle
 .gradle/
 build/

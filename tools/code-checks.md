@@ -8,7 +8,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File ./tools/verify-code.ps1
 python ./tools/test_sync_common.py
 ```
 
-`verify-code.ps1` 在当前项目运行离线单元测试；Basic 同时运行 `lintRelease`。原项目可加 `-IncludeLint`。输出写入本项目 `verification/code-checks/<时间>/`，包括检查日志、验证 JSON，以及按运行相关/维护整理分类的 `lint-warnings.json`。分类仅用于安排复核，警告不代表已证实的运行故障；不新增 lint baseline、不关闭错误检查。
+`verify-code.ps1` 在当前项目运行离线单元测试与 `lintRelease`，两版均默认执行，避免原项目的专属路径漏检。旧的 `-IncludeLint` 参数仍兼容。输出写入本项目 `verification/code-checks/<时间>/`，包括检查日志、验证 JSON，以及按运行相关/维护整理分类的 `lint-warnings.json`。分类仅用于安排复核，警告不代表已证实的运行故障；不新增 lint baseline、不关闭错误检查。
 
 优先使用 `JAVA_HOME` 和 `ANDROID_HOME`；也可传 `-JavaHome`、`-SdkPath`。本机未配置环境变量时复用 D 盘现有 JDK/SDK。Gradle 默认使用两版项目同级的 `.gradle-home`，可用 `-GradleHome` 指定；临时目录在此缓存的 `tmp/` 下，不写全局缓存。`--offline` 不下载缺失依赖。
 

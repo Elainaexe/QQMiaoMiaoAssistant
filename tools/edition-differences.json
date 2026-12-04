@@ -130,6 +130,8 @@
     "tools/check-common-fixes.ps1",
     "tools/check-pet-assets.py",
     "tools/import-dsh-pet.py",
+    "tools/pet_alpha_bleed.py",
+    "tools/test_pet_alpha_bleed.py",
     "app/src/main/assets/dsh_pet/catalog.json",
     "app/src/main/assets/dsh_pet/NOTICE.txt",
     "app/src/main/assets/dsh_pet/LICENSE-MIT.txt",

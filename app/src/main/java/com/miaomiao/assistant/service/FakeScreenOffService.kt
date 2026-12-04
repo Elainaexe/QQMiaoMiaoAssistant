@@ -102,6 +102,7 @@ class FakeScreenOffService : Service() {
     override fun onCreate() {
         super.onCreate()
         live = this
+        com.miaomiao.assistant.pet.PetService.visibilityChanged()
         exitRequested = false
         FakeScreenOff.recoverIfNeeded(this)   // 先自愈上次因进程被杀残留的压黑，再开始本服务
         runCatching {
@@ -173,6 +174,7 @@ class FakeScreenOffService : Service() {
         runCatching { unregisterReceiver(screenOffReceiver) }
         restoreBrightness()
         hideOverlay()
+        com.miaomiao.assistant.pet.PetService.visibilityChanged()
         releaseWakeLock()
         super.onDestroy()
     }

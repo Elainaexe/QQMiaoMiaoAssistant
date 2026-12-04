@@ -756,7 +756,7 @@ class MainActivity : Activity() {
             setTextColor(AppTheme.color("#4A3B32"))
             setPadding(0, dp(4), 0, dp(4))
         })
-        p.addView(hint("核心功能永久免费，赞赏只是投喂，不影响任何功能。"))
+        p.addView(hint("核心功能永久免费，赞赏只是投喂，不影响任何功能。本应用不销售、不出售授权、不以宠物功能收费；赞赏不换取任何宠物相关权益。"))
         p.addView(com.miaomiao.assistant.ui.AuthorStorySection.build(this))
         p.addView(HomeDashboard(this).versionFooter())
         return p

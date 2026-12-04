@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.StatFs
 import android.provider.Settings
 import android.text.method.LinkMovementMethod
 import android.text.util.Linkify
@@ -48,6 +49,10 @@ class PetActivity : Activity() {
         }
         page.addView(title("🐋 大肥鱼宠物喵"))
         page.addView(infoText("待机、点击回应、拖动移动、睡觉和动作点播。纯本地播放，独立于 QQ 自动回复，无需 Shizuku 或 AI 密钥。"))
+        page.addView(hint(getString(R.string.pet_storage_notice)))
+        if (runCatching { StatFs(filesDir.absolutePath).availableBytes < 500L * 1024 * 1024 }.getOrDefault(false)) {
+            page.addView(infoText(getString(R.string.pet_storage_low)))
+        }
         catalog = runCatching { PetAssets.catalog(this) }.getOrDefault(emptyList())
         if (catalog.isNotEmpty()) {
             preview = PetAnimationView(this).also { view ->
@@ -108,6 +113,7 @@ class PetActivity : Activity() {
             setOnCheckedChangeListener { _, value -> preferences.edit().putBoolean("random", value).apply() }
         })
         appearance.addView(hint("关闭随机动作后，当前动作播完就回到待机。状态表演只用于点播，不代表真实 AI 工作状态或账户余额。"))
+        appearance.addView(hint(getString(R.string.pet_settings_transfer)))
         page.addView(appearance)
         val credits = dashboard.card("开源来源与形象授权")
         credits.addView(infoText(PetCredits.TEXT).apply {

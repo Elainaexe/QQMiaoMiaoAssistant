@@ -12,6 +12,7 @@ import android.view.ViewConfiguration
 
 /** Original-resolution local video with GPU alpha reconstruction, supported on API 24+. */
 class PetAnimationView(context: Context) : TextureView(context), TextureView.SurfaceTextureListener {
+    enum class Failure { ANIMATION, RENDERER }
     private data class Request(val animation: PetAssets.Animation, val repeat: Boolean, val ended: (() -> Unit)?, val token: Int)
     private val main = Handler(Looper.getMainLooper())
     private var renderer: PetVideoRenderer? = null
@@ -25,7 +26,7 @@ class PetAnimationView(context: Context) : TextureView(context), TextureView.Sur
     private var disposed = false
     private var paused = false
     private var loadTimeout: Runnable? = null
-    var failed: (() -> Unit)? = null
+    var failed: ((Failure) -> Unit)? = null
     /** Returns whether this gesture has crossed the drag threshold. Preview views leave this null. */
     var pointer: ((MotionEvent) -> Boolean)? = null
     private var longPressed = false
@@ -92,11 +93,11 @@ class PetAnimationView(context: Context) : TextureView(context), TextureView.Sur
         pending.ended?.invoke()
     }
 
-    private fun fail(token: Int) {
+    private fun fail(token: Int, failure: Failure = Failure.ANIMATION) {
         if (disposed || request?.token != token) return
         request = null
         releasePlayer()
-        failed?.invoke()
+        failed?.invoke(failure)
     }
 
     private fun releasePlayer() {
@@ -135,7 +136,7 @@ class PetAnimationView(context: Context) : TextureView(context), TextureView.Sur
                 videoSurface = input
                 startRequested()
             }
-        }, failed = { if (!disposed && token == surfaceGeneration) request?.let { fail(it.token) } })
+        }, failed = { if (!disposed && token == surfaceGeneration) request?.let { fail(it.token, Failure.RENDERER) } })
         startRequested()
     }
 

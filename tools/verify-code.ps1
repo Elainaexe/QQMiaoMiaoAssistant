@@ -3,7 +3,7 @@ param(
     [string]$SdkPath = $env:ANDROID_HOME,
     [string]$GradleHome,
     [switch]$SkipCommonCheck,
-    [switch]$IncludeLint
+    [switch]$IncludeLint # Compatibility alias: release lint is now required for both editions.
 )
 $ErrorActionPreference = 'Stop'
 $project = Split-Path -Parent $PSScriptRoot
@@ -29,7 +29,7 @@ if (-not $SkipCommonCheck) {
     & (Join-Path $PSScriptRoot 'check-common-fixes.ps1') *> (Join-Path $output 'common-check.log')
     $commonChecked = $true
 }
-$lintChecked = $projectName -eq 'QQMiaomiaoAssistant-Basic' -or $IncludeLint
+$lintChecked = $true
 $tasks = @('testDebugUnitTest')
 if ($lintChecked) { $tasks += 'lintRelease' }
 $arguments = @('-p', $project, '--offline', '--no-daemon', '-Pkotlin.compiler.execution.strategy=in-process', '--console=plain')

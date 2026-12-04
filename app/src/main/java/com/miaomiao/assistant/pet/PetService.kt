@@ -57,7 +57,6 @@ class PetService : Service() {
             if (finishing) return
             if (!Settings.canDrawOverlays(this@PetService)) { finish("悬浮窗权限已关闭，宠物已停止"); return }
             refreshVisibility()
-            main.postDelayed(this, 1_000L)
         }
     }
 
@@ -96,7 +95,16 @@ class PetService : Service() {
             }
             val view = PetAnimationView(this)
             pet = view
-            view.failed = { finish("动画无法读取，宠物已停止，请重新启动或更新应用") }
+            view.failed = { failure ->
+                if (failure == PetAnimationView.Failure.RENDERER) finish("透明动画渲染失败，宠物已停止，请重新启动")
+                else if (current == PetPolicy.IDLE) finish("待机动画无法读取，宠物已停止，请更新应用")
+                else {
+                    HistoryLog.add("宠物动画无法读取，已回到待机")
+                    animations = animations - current
+                    sleeping = false
+                    play(PetPolicy.IDLE, true)
+                }
+            }
             view.setOnClickListener {
                 if (sleeping) sleep(false) else play(PetPolicy.choose(PetPolicy.clicks, current, Random::nextInt))
             }
@@ -134,7 +142,7 @@ class PetService : Service() {
             }
             ContextCompat.registerReceiver(this, screen, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
             receiverRegistered = true
-            main.post(visibilityTick)
+            refreshVisibility()
             idle()
         } catch (error: Exception) {
             HistoryLog.add("宠物启动失败：${error.javaClass.simpleName}")
@@ -151,8 +159,9 @@ class PetService : Service() {
 
     private fun play(name: String, repeat: Boolean = false, ended: (() -> Unit)? = null) {
         if (finishing) return
-        val animation = animations[name] ?: return
-        current = name
+        if (name !in animations) sleeping = false
+        val animation = animations[name] ?: animations[PetPolicy.IDLE] ?: return
+        current = animation.name
         pet?.play(animation, repeat, ended ?: { if (sleeping) play(PetPolicy.SLEEP_LOOP, true) else idle() })
     }
 
@@ -179,12 +188,18 @@ class PetService : Service() {
     }
 
     private fun refreshVisibility() {
+        main.removeCallbacks(visibilityTick)
+        if (finishing) return
         val hidden = !getSystemService(PowerManager::class.java).isInteractive ||
             getSystemService(KeyguardManager::class.java).isKeyguardLocked || FakeScreenOffService.isRunning() || settingsVisible
-        if (hidden == screenHidden) return
-        screenHidden = hidden
-        pet?.visibility = if (hidden) View.GONE else View.VISIBLE
-        pet?.pause(hidden)
+        if (hidden != screenHidden) {
+            screenHidden = hidden
+            // Pause before hiding: TextureView may tear down its decoder surface when gone.
+            pet?.pause(hidden)
+            pet?.visibility = if (hidden) View.GONE else View.VISIBLE
+        }
+        // Screen broadcasts and the two local windows resume us; no polling while hidden.
+        if (!hidden) main.postDelayed(visibilityTick, 5_000L)
     }
 
     @Suppress("DEPRECATION")
@@ -272,6 +287,7 @@ class PetService : Service() {
             status = "已停止"
         }
         fun setSize(size: Int) { live?.resize(size) }
+        fun visibilityChanged() { live?.refreshVisibility() }
         fun setSleep(value: Boolean) { live?.sleep(value) }
         fun play(name: String) { live?.select(name) }
     }
