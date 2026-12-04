@@ -44,8 +44,6 @@ object BasicSettingsPage {
         extras.addView(hiddenHints)
         page.addView(extras)
 
-        page.addView(DisturbanceAudioCard.build(this))
-
         val maintenance = dashboard.card("运行与排查")
         val batteryReminder = dashboard.toggle("启动时提醒电池白名单")
         val debugLogs = dashboard.toggle("记录详细日志（只在排查问题时开启）")

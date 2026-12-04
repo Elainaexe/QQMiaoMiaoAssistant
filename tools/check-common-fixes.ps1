@@ -106,4 +106,18 @@ foreach ($relative in $rules.sharedBlocks.Keys) {
 foreach ($relative in $rules.extraExactFiles) {
     if ((Read-Normalized (Join-Path $sourceRoot $relative)) -cne (Read-Normalized (Join-Path $copyRoot $relative))) { throw "Shared test/resource differs: $relative" }
 }
+$petPrefix = 'app/src/main/assets/dsh_pet'
+$petCatalog = (Read-Normalized (Join-Path $copyRoot "$petPrefix/catalog.json")) | ConvertFrom-Json
+$petAssets = @($petCatalog.animations)
+if ($petAssets.Count -eq 0) { throw 'Pet animation catalog is empty.' }
+foreach ($entry in $petAssets) {
+    if ($entry.file -notmatch '^[a-f0-9]{20}\.gif$') { throw 'Invalid pet animation filename.' }
+    foreach ($root in @($sourceRoot, $copyRoot)) {
+        $file = Join-Path $root "$petPrefix/$($entry.file)"
+        if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ine $entry.sha256) {
+            throw "Pet animation missing/corrupt: $($entry.name) in $root"
+        }
+    }
+}
+Write-Output "PASS: $($petAssets.Count) pet animations match their SHA-256 in both editions."
 Write-Output "PASS: $exact identical Kotlin files; $blocks shared regions; $sharedTests identical tests; $($rules.extraExactFiles.Count) exact tests/resources/tools; $($allowed + $allowedTests) documented edition boundaries."

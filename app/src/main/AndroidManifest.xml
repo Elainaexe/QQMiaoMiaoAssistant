@@ -95,6 +95,7 @@
 
         <activity android:name=".DirectChatActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".PersonalizationActivity" android:exported="false" />
+        <activity android:name=".pet.PetActivity" android:exported="false" />
         <activity android:name=".DirectChatSettingsActivity" android:exported="false" />
 
         <!-- Shizuku 独立教程页（分机型详细步骤） -->
@@ -112,6 +113,11 @@
             android:name=".service.DisturbanceAudioService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
+
+        <service android:name=".pet.PetService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="用户手动启动的可交互本地动画宠物悬浮窗，通知可停止" />
+        </service>
 
         <!-- 核心：无障碍服务（QQ 消息改写 / 自动回复都靠它） -->
         <service

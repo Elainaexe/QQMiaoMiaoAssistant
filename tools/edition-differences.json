@@ -127,6 +127,13 @@
     "tools/sync-common.py",
     "tools/verify-code.ps1",
     "tools/test_sync_common.py",
-    "tools/check-common-fixes.ps1"
+    "tools/check-common-fixes.ps1",
+    "tools/check-pet-assets.py",
+    "tools/import-dsh-pet.py",
+    "app/src/main/assets/dsh_pet/catalog.json",
+    "app/src/main/assets/dsh_pet/NOTICE.txt",
+    "app/src/main/assets/dsh_pet/LICENSE-MIT.txt",
+    "app/src/main/res/values/pet_strings.xml",
+    "tools/edition-differences.md"
   ]
 }

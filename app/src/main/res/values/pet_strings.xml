@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="pet_running_status">%1$s\n当前动作：%2$s</string>
+    <string name="pet_window_width">小窗宽度：%1$d dp</string>
+</resources>

@@ -528,9 +528,17 @@ class MainActivity : Activity() {
     private fun buildBasicSettingsPage(): View {
         basicSettingsControls = BasicSettingsPage.build(this)
         basicSettingsControls.view.apply {
-            addView(homeNavButton("🌙 假息屏与 Shizuku 喵", 4), 1)
-            addView(homeNavButton("🛡 防打扰喵", 5), 2)
-            addView(homeNavButton("🧰 工具与数据喵", 6), 3)
+            addView(homeNavButton("🧰 工具与数据喵", 6))
+            addView(HomeDashboard(this@MainActivity).card("休息、声音与宠物喵").apply {
+                addView(homeNavButton("🌙 假息屏与 Shizuku 喵", 4))
+                addView(homeNavButton("🛡 防打扰喵", 5))
+                addView(com.miaomiao.assistant.ui.DisturbanceAudioCard.build(this@MainActivity))
+                addView(HomeDashboard(this@MainActivity).button("🐋 大肥鱼宠物 · 启动与设置") {
+                    saveFields()
+                    startActivity(Intent(this@MainActivity, com.miaomiao.assistant.pet.PetActivity::class.java))
+                })
+                addView(hint("宠物独立运行，支持点击、拖动、睡觉和动作点播；来源与形象授权见宠物设置。"))
+            })
         }
         cbFloating = basicSettingsControls.floating
         cbMischief = basicSettingsControls.mischief
