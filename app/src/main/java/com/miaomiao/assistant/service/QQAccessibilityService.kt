@@ -221,6 +221,8 @@ class QQAccessibilityService : AccessibilityService() {
     private var lastLaunchedQqPkg = ""
 
     private val chatMonitor = ChatMonitor()
+    // Basic：以下 runner/菜单均为无动作兼容桩，EditionAgent 不调度接管动作。
+    // 窗口/取消回调仍可调用但为空操作；动作入口返回禁用，busy/blocksAutomation 固定空闲，不表示功能已激活。
     private val momentDraftRunner = QqMomentDraftRunner(this)
     private val forwardRunner = com.miaomiao.assistant.core.QqForwardRunner(this)
     private val visualForwardMenu = com.miaomiao.assistant.core.QqVisualMenu(this)

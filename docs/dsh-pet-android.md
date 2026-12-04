@@ -46,7 +46,7 @@
 - `tools/check-common-fixes.ps1` 检查共享 Kotlin、共用区域、测试和所有宠物视频 SHA-256。
 - 运行应用不需要 Python、FFmpeg、Electron、WebView 或联网。
 
-当前版本：Basic 1.3.78.97 / 137897；默认 Debug 1.0.7 / 1007；原项目 2.0.6 / 7。
+当前版本：Basic 1.3.78.98 / 137898；默认 Debug 1.0.8 / 1008；原项目 2.0.6 / 7。
 
 素材已验证：115 段、27214 帧，两版视频一致。清晰度对比图由旧 GIF 与新视频各自还原后，在相同大小和白色背景上比较；文件在 Basic 的 `verification/pet-quality/quality-comparison.png`。
 

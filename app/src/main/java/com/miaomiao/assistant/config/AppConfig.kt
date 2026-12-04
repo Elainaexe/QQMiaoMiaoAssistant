@@ -884,33 +884,35 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
     var proactiveQuoteToday: Boolean
         get() = com.miaomiao.assistant.core.BasicEditionPolicy.booleanSetting(KEY_PROACTIVE_QUOTE_TODAY, sp.getBoolean(KEY_PROACTIVE_QUOTE_TODAY, false))
         set(v) = sp.edit().putBoolean(KEY_PROACTIVE_QUOTE_TODAY, com.miaomiao.assistant.core.BasicEditionPolicy.booleanSetting(KEY_PROACTIVE_QUOTE_TODAY, v)).apply()
+    // Basic：接管参数不读取旧配置，也不重新写回；许可关闭，保护开启，时段/间隔固定保守默认。
+    // 保护开关不能用 booleanSetting()，否则会把敏感内容/目标保护也一并关掉。
     var proactiveCountdown: Boolean
-        get() = sp.getBoolean(KEY_PROACTIVE_COUNTDOWN, true)
-        set(v) = sp.edit().putBoolean(KEY_PROACTIVE_COUNTDOWN, v).apply()
+        get() = true
+        set(@Suppress("UNUSED_PARAMETER") v) = Unit
     var proactiveTimeWindow: Boolean
-        get() = sp.getBoolean(KEY_PROACTIVE_TIME_WINDOW, true)
-        set(v) = sp.edit().putBoolean(KEY_PROACTIVE_TIME_WINDOW, v).apply()
+        get() = true
+        set(@Suppress("UNUSED_PARAMETER") v) = Unit
     var proactiveStartHour: Int
-        get() = sp.getInt(KEY_PROACTIVE_START_HOUR, 8).coerceIn(0, 23)
-        set(v) = sp.edit().putInt(KEY_PROACTIVE_START_HOUR, v.coerceIn(0, 23)).apply()
+        get() = 8
+        set(@Suppress("UNUSED_PARAMETER") v) = Unit
     var proactiveEndHour: Int
-        get() = sp.getInt(KEY_PROACTIVE_END_HOUR, 23).coerceIn(0, 23)
-        set(v) = sp.edit().putInt(KEY_PROACTIVE_END_HOUR, v.coerceIn(0, 23)).apply()
+        get() = 23
+        set(@Suppress("UNUSED_PARAMETER") v) = Unit
     var proactivePostIntervalMin: Int
-        get() = sp.getInt(KEY_PROACTIVE_POST_INTERVAL_MIN, 20).coerceAtLeast(0)
-        set(v) = sp.edit().putInt(KEY_PROACTIVE_POST_INTERVAL_MIN, v.coerceAtLeast(0)).apply()
+        get() = 20
+        set(@Suppress("UNUSED_PARAMETER") v) = Unit
     var proactiveForwardIntervalMin: Int
-        get() = sp.getInt(KEY_PROACTIVE_FORWARD_INTERVAL_MIN, 10).coerceAtLeast(0)
-        set(v) = sp.edit().putInt(KEY_PROACTIVE_FORWARD_INTERVAL_MIN, v.coerceAtLeast(0)).apply()
+        get() = 10
+        set(@Suppress("UNUSED_PARAMETER") v) = Unit
     var proactiveAllowPrivateForward: Boolean
-        get() = sp.getBoolean(KEY_PROACTIVE_ALLOW_PRIVATE_FORWARD, true)
-        set(v) = sp.edit().putBoolean(KEY_PROACTIVE_ALLOW_PRIVATE_FORWARD, v).apply()
+        get() = false
+        set(@Suppress("UNUSED_PARAMETER") v) = Unit
     var proactiveSensitiveGuard: Boolean
-        get() = sp.getBoolean(KEY_PROACTIVE_SENSITIVE_GUARD, true)
-        set(v) = sp.edit().putBoolean(KEY_PROACTIVE_SENSITIVE_GUARD, v).apply()
+        get() = true
+        set(@Suppress("UNUSED_PARAMETER") v) = Unit
     var proactiveTargetGuard: Boolean
-        get() = sp.getBoolean(KEY_PROACTIVE_TARGET_GUARD, true)
-        set(v) = sp.edit().putBoolean(KEY_PROACTIVE_TARGET_GUARD, v).apply()
+        get() = true
+        set(@Suppress("UNUSED_PARAMETER") v) = Unit
     var aiPersonaPreset: String
         get() {
             val stored = AiPersonaSettings.preset(sp)

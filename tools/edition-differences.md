@@ -29,6 +29,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File ./tools/check-common-fixes.ps1
 - BasicEditionMigration 在应用启动时尝试一次清理旧接管配置，避免每次构造 AppConfig 都同步写盘。清理失败会写处理历史并保留待迁移文件；页面/服务创建配置对象不应执行清理。
 - 副本不继承完整版的每小时动作预算或目标间隔，只沿用既有回复限频和冷却，并额外保留按会话连续发送失败 3 次后退避 10 分钟。该记录不决定是否执行任何主动接管动作。
 - QQAccessibilityService 中少数旧私有接管实现暂留以保持和完整版的结构相近，入口由本版 stub 阻断。已在代码附近标记为不可达；不得从 Basic 新增调用点。
+- Basic 的接管倒计时、时段限制、敏感内容保护、目标保护固定开启，私聊转发许可固定关闭；时段固定 08–23 点，说说/转发间隔固定 20/10 分钟。这九个兼容属性不读磁盘，setter 为空操作，避免旧配置影响或写回接管参数。完整版继续使用其用户配置。
 - Basic 的所有两版共有单测逐文件检查。测试差异写入 testDifferences，接管独有测试写入 testFullOnly，副本专有测试写入 testBasicOnly。
 - 原项目 `app/src/test` 目录当前对本机账号不可写（文件属主是另一账户且带低完整性标签），本轮新增的傲娇日常场景测试只能先落在副本 `core/TsundereDailyChatTest.kt` 并登记 testBasicOnly；权限恢复后应并入 `TsundereVoiceTest` 改为共用。
 
