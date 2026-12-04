@@ -106,10 +106,14 @@ class TsundereDailyChatTest {
         assertTrue(TsundereVoice.marked(withEmoji))
     }
 
-    /** 卡了/没电/算力不足 → TOKEN_BEG；且提示词声明是角色比喻、不编事实。 */
+    /** 卡了/没电/算力不足 → TOKEN_BEG；且只认整句抱怨，带求助内容的不抢；提示词声明是角色比喻、不编事实。 */
     @Test fun lagAndLowBatteryMapToTokenBeg() {
-        for (text in listOf("好卡啊", "卡死了", "好慢", "没电了", "算力不足", "卡住了")) {
+        for (text in listOf("好卡啊", "卡死了", "好慢", "没电了", "算力不足", "卡住了", "有点卡", "太卡了")) {
             assertEquals(text, TsundereVoice.Scene.TOKEN_BEG, TsundereVoice.scene(text))
+        }
+        // 真实求助不能被当成讨饭，否则会回「token没 token没」而不帮忙。
+        for (text in listOf("我电脑好慢 帮我看看", "这游戏好卡", "卡死了怎么办", "网好慢 能不能解决")) {
+            assertNotEquals(text, TsundereVoice.Scene.TOKEN_BEG, TsundereVoice.scene(text))
         }
         val instr = TsundereVoice.instruction(TsundereVoice.Scene.TOKEN_BEG, BanterPolicy.LIGHT)
         assertTrue("应说明是角色比喻", instr.contains("角色比喻"))

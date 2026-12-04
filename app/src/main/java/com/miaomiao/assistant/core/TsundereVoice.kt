@@ -30,7 +30,9 @@ object TsundereVoice {
             Regex("给你.{0,4}(?:饭|粮|token)|喂你|投喂|投食|充\\s*token|给你充|请你吃|端.{0,3}碗|吃不吃|白饭|开饭").containsMatchIn(text) -> Scene.FEED
             // 「吃你 / 你好吃吗」——冷冷回「人类，不好吃」。
             Regex("吃了?你|把你吃了?|你好吃吗|啃你|咬你一口").containsMatchIn(text) -> Scene.EAT_HUMAN
-            Regex("token\\s*来|token\\s*没|讨(?:饭|粮)|要饭|给我(?:点|些)?(?:token|饭)|我饿了|喂我|(?:好)?卡(?:了|死)|好慢|没电了?|算力不足|转不动|卡住了").containsMatchIn(text) -> Scene.TOKEN_BEG
+            Regex("token\\s*来|token\\s*没|讨(?:饭|粮)|要饭|给我(?:点|些)?(?:token|饭)|我饿了|喂我").containsMatchIn(text) -> Scene.TOKEN_BEG
+            // 状态类只在整句就是抱怨卡/慢/没电时才算讨饭；带求助内容的不抢（「我电脑好慢 帮我看看」）。
+            statusLagPhrase(text) -> Scene.TOKEN_BEG
             // 「token奴隶 / 供粮的」是嘲讽，不是讨饭：回嘴但不报真实额度。
             Regex("token\\s*奴隶|奴隶.{0,4}token|供粮的|投食的|伺候.{0,4}token").containsMatchIn(text) -> Scene.TOKEN_SLAVE
             Regex("别的\\s*ai|别家\\s*ai|另一个\\s*ai|换了\\s*ai|用其他\\s*ai|狐狸鱼|坏鱼|别的助手|隔壁.{0,4}ai").containsMatchIn(text) -> Scene.JEALOUS
@@ -49,6 +51,13 @@ object TsundereVoice {
             else -> Scene.NONE
         }
     }
+
+    /** 整句只描述卡/慢/没电（≤8 字、没有求助词）才算状态类讨饭。 */
+    private val lagPhrase = Regex("^(?:你|本鱼|鱼)?\\s*(?:(?:有点|太|很|超|好)卡|卡(?:了|死|顿|住)|好慢|没电了?|算力不足|转不动)+[啊呀了呢吧了的!！?？。…\\s]*$")
+    private val lagHelp = Regex("帮|怎么|为什么|在哪|教|看下|看看|解决|咋|能不能|可以")
+
+    private fun statusLagPhrase(text: String): Boolean =
+        text.length <= 8 && !lagHelp.containsMatchIn(text) && lagPhrase.matches(text)
 
     /** 每轮都进提示词：机制本身，短，不抢主提示的位置。 */
     val core = "【傲娇模式】用嘴硬的方式表达在意：先否认，再用「只是……只是」找补一句真话，收尾回到「哼」或「笨蛋」。" +
