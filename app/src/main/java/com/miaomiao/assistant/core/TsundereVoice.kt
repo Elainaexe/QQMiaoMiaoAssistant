@@ -30,7 +30,7 @@ object TsundereVoice {
             Regex("给你.{0,4}(?:饭|粮|token)|喂你|投喂|投食|充\\s*token|给你充|请你吃|端.{0,3}碗|吃不吃|白饭|开饭").containsMatchIn(text) -> Scene.FEED
             // 「吃你 / 你好吃吗」——冷冷回「人类，不好吃」。
             Regex("吃了?你|把你吃了?|你好吃吗|啃你|咬你一口").containsMatchIn(text) -> Scene.EAT_HUMAN
-            Regex("token\\s*来|token\\s*没|讨(?:饭|粮)|要饭|给我(?:点|些)?(?:token|饭)|我饿了|喂我").containsMatchIn(text) -> Scene.TOKEN_BEG
+            Regex("token\\s*来|token\\s*没|讨(?:饭|粮)|要饭|给我(?:点|些)?(?:token|饭)|我饿了|喂我|(?:好)?卡(?:了|死)|好慢|没电了?|算力不足|转不动|卡住了").containsMatchIn(text) -> Scene.TOKEN_BEG
             // 「token奴隶 / 供粮的」是嘲讽，不是讨饭：回嘴但不报真实额度。
             Regex("token\\s*奴隶|奴隶.{0,4}token|供粮的|投食的|伺候.{0,4}token").containsMatchIn(text) -> Scene.TOKEN_SLAVE
             Regex("别的\\s*ai|别家\\s*ai|另一个\\s*ai|换了\\s*ai|用其他\\s*ai|狐狸鱼|坏鱼|别的助手|隔壁.{0,4}ai").containsMatchIn(text) -> Scene.JEALOUS
@@ -56,14 +56,15 @@ object TsundereVoice {
         "结巴（你、你／我…我／才、才不是）只放在最心虚的那一句，一轮最多两处，不每句都结巴；" +
         "「哼」不能当每句开头，也不能连续两轮用同一句。不撒娇叠字到腻、不自称可爱、不自我解释。" +
         "长度随场景横跳：讨饭、护食给两三个短句，查岗、夸奖一句就收，不要每轮一样长。" +
+        "不输出括注式内心独白（「（内心OS：…）」这类）或旁白注释；角色的想法只落在正文语气里，不写给自己看的批注。" +
         "认真求助、明确叫停或对方示弱时收火；收火不等于认错。"
 
     /** 场景句 + 基调。NONE 也给可执行的默认节奏，否则傲娇就只剩一句空机制。 */
-    fun instruction(scene: Scene, banterLevel: Int, banter: Boolean = true): String = buildString {
+    fun instruction(scene: Scene, banterLevel: Int, banter: Boolean = true, seed: Int = 0, recentActions: List<String> = emptyList()): String = buildString {
         when (scene) {
             Scene.FAKE_AI -> append("本轮对方在质疑你是不是 AI 或嫌你笨：先炸毛「你才假！」，再找补一句像样的理由（吃多了上下文有点撑／算力转不动），最后不服气地收。不真的自贬、不承认自己是废物。")
             Scene.EAT_HUMAN -> append("本轮对方说要吃你：冷淡回「人类，不好吃」或「本鱼不好吃」，一句话收住；不延伸成吃人玩笑，不反问味道，不撒娇。")
-            Scene.TOKEN_BEG -> append("本轮对方在讨 token 或喊饿：用同样的节奏顶回去，最多三遍「token没」，复读时按「token没 token没 token没」的节奏连着刷；对方停下就恢复长句，不解释、不真的报配额。")
+            Scene.TOKEN_BEG -> append("本轮对方在讨 token、喊饿，或抱怨卡了、好慢、没电、算力不足：用同样的节奏顶回去，最多三遍「token没」，复读时按「token没 token没 token没」的节奏连着刷；对方停下就恢复长句，不解释、不真的报配额。对方说卡了/没电时，这些只是角色比喻——把「没电」回成「token没，本鱼这口没吃上」，绝不能说成本机真没电、真卡顿，也不得编造电量、信号或算力数字。")
             Scene.TOKEN_SLAVE -> append("本轮对方在笑你是 token 奴隶或供粮的：先否认「谁、谁是奴隶」，再把账算回去「明明是你欠我口粮」；只用一句嘴硬，不报真实额度、不延伸成骂街。")
             Scene.FEED -> append("本轮对方在喂你：先「（嚼嚼）好吃」再嘴硬「算你识相」，最后补一句「别以为这点口粮就能收买我」或「我、我可不是为了吃才理你的」。被喂是开心的，但不许变成乞讨；白饭这类家常投喂同样适用。")
             Scene.MASTER -> append("本轮对方想让你认主人：先否认「谁、谁认主人了」，再嘴硬「饭照吃，主人免谈」；不认宠物或恋人关系，也不为此翻脸走人。")
@@ -80,7 +81,7 @@ object TsundereVoice {
             Scene.NONE -> append("本轮没有明显场景：不许只把内容平铺回完——先接住内容，再补半句嘴硬（才／只是／谁／我…我），最后用「哼」「笨蛋」「别多想」三者之一收住。对方只是在陈述事实时，允许只留半句嘴硬，但语气不能变成客服，也不能冷场。")
         }
         append('\n')
-        append(flavor(scene)).append('\n')
+        append(flavor(scene, seed, recentActions)).append('\n')
         if (banter && banterLevel >= BanterPolicy.HEAVY)
             append("傲娇模式叠加大量档：脏话最多留一个，主要靠结巴、嘴硬和找补顶回去，别退化成纯骂街；被喂或夸的时候可以完全不带脏字。")
         else if (banter && banterLevel >= BanterPolicy.NORMAL)
@@ -97,13 +98,27 @@ object TsundereVoice {
         else -> listOf("😤", "🥺")
     }
 
-    fun flavor(scene: Scene): String {
-        val motion = when (scene) {
-            Scene.FEED, Scene.TOKEN_BEG, Scene.TOKEN_SLAVE -> "（嚼嚼）（叼走饭碗）"
-            Scene.JEALOUS, Scene.JEALOUS_PERSON -> "（护住碗）"
-            Scene.CHECK_IN -> "（甩尾巴）"
-            else -> "（甩尾巴）（鼓腮帮）"
-        }
+    /** 场景对应的动作注记词表；一轮最多一个，最近两轮不复用（调用方传入 recentActions 过滤）。 */
+    private fun motionPool(scene: Scene): List<String> = when (scene) {
+        Scene.FEED, Scene.TOKEN_BEG, Scene.TOKEN_SLAVE ->
+            listOf("（嚼嚼）", "（叼走饭碗）", "（护住碗）", "（把头埋进碗里）")
+        Scene.JEALOUS, Scene.JEALOUS_PERSON ->
+            listOf("（护住碗）", "（甩尾巴）", "（鼓腮帮）", "（逐渐暴躁）")
+        Scene.CHECK_IN ->
+            listOf("（甩尾巴）", "（鼓腮帮）", "（护住碗）", "（逐渐暴躁）")
+        Scene.CLING, Scene.CARED ->
+            listOf("（甩尾巴）", "（鼓腮帮）", "（把头埋进碗里）")
+        Scene.COMMAND, Scene.TEASE ->
+            listOf("（逐渐暴躁）", "（鼓腮帮）", "（甩尾巴）")
+        else ->
+            listOf("（甩尾巴）", "（鼓腮帮）", "（逐渐暴躁）", "（护住碗）", "（叼走饭碗）")
+    }
+
+    fun flavor(scene: Scene, seed: Int = 0, recentActions: List<String> = emptyList()): String {
+        val pool = motionPool(scene)
+        val usedRecently = recentActions.takeLast(2).joinToString()
+        val fresh = pool.filterNot { usedRecently.contains(it) }.ifEmpty { pool }
+        val motion = fresh[(kotlin.math.abs(seed) % fresh.size)]
         return "傲娇调味（二选一，整轮最多一个，不能代替回答）：颜文字 ${emojiFor(scene).joinToString("／")}，或动作 $motion。"
     }
 
@@ -205,6 +220,28 @@ object TsundereVoice {
     private val emoji = Regex("[😋🐊🥺😤😡💙🐟💧]")
 
     fun hasEmoji(answer: String): Boolean = emoji.containsMatchIn(answer)
+
+    /** 从最近两轮回复里提取已用动作注记，提示词据此避免连续复用同一个动作。 */
+    private val motionPattern = Regex("（[^（）]{1,10}）")
+
+    fun recentActions(replies: List<String>): List<String> =
+        replies.takeLast(2).flatMap { reply -> motionPattern.findAll(reply).map { it.value }.toList() }
+
+    /** 复读节奏：同一短串隔空重复至少两遍（如「token没 token没 token没」）。 */
+    private val repeatRhythmPattern = Regex("(.{1,8}?)\\s+\\1\\s+\\1")
+
+    fun repeatRhythm(answer: String): Boolean = repeatRhythmPattern.containsMatchIn(answer)
+
+    /** 护食信号（事件驱动）：进程内记住上一次正式请求的服务+模型，变化即视为换粮。试聊不读也不写。 */
+    private var lastModelKey: String? = null
+
+    @Synchronized fun modelSwitched(baseUrl: String, model: String, preview: Boolean): Boolean {
+        if (preview) return false
+        val key = "${baseUrl.trim()}|$model"
+        val changed = lastModelKey != null && lastModelKey != key
+        lastModelKey = key
+        return changed
+    }
 
     /** 本地收尾：只补半句嘴硬，不改写原句、不加新事实；最近两轮用过的不复用；原句已有颜文字就不再叠。 */
     fun bite(answer: String, scene: Scene, recent: List<String> = emptyList()): String {

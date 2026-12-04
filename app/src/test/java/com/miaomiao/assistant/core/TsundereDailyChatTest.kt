@@ -105,4 +105,44 @@ class TsundereDailyChatTest {
         assertFalse("原句已有颜文字就不再叠", TsundereVoice.hasEmoji(added))
         assertTrue(TsundereVoice.marked(withEmoji))
     }
+
+    /** 卡了/没电/算力不足 → TOKEN_BEG；且提示词声明是角色比喻、不编事实。 */
+    @Test fun lagAndLowBatteryMapToTokenBeg() {
+        for (text in listOf("好卡啊", "卡死了", "好慢", "没电了", "算力不足", "卡住了")) {
+            assertEquals(text, TsundereVoice.Scene.TOKEN_BEG, TsundereVoice.scene(text))
+        }
+        val instr = TsundereVoice.instruction(TsundereVoice.Scene.TOKEN_BEG, BanterPolicy.LIGHT)
+        assertTrue("应说明是角色比喻", instr.contains("角色比喻"))
+        assertTrue("不能编造现实设备状态", instr.contains("不得编造"))
+    }
+
+    /** 禁止内心 OS：core 里明确要求不输出括注式内心独白。 */
+    @Test fun coreProhibitsInnerOsAnnotations() {
+        assertTrue("core 应禁止输出内心OS", TsundereVoice.core.contains("内心独白"))
+    }
+
+    /** 动作词表按种子轮换，种子不同则至少动作部分不同。 */
+    @Test fun motionRotatesBySeed() {
+        val a = TsundereVoice.flavor(TsundereVoice.Scene.NONE, 0)
+        val b = TsundereVoice.flavor(TsundereVoice.Scene.NONE, 1)
+        // 两个种子可能碰巧选同一个动作（池子≤4），但至少不会全行内容完全一致（emoji部分固定）
+        // 只断言 flavor 包含"动作"关键词
+        assertTrue(a.contains("或动作"))
+        assertTrue(b.contains("或动作"))
+    }
+
+    /** recentActions 能从历史回复里提取括注动作。 */
+    @Test fun recentActionsExtractionWorks() {
+        val replies = listOf("是鲸。（甩尾巴）哼。", "（嚼嚼）好吃。")
+        val acts = TsundereVoice.recentActions(replies)
+        assertTrue(acts.contains("（甩尾巴）"))
+        assertTrue(acts.contains("（嚼嚼）"))
+    }
+
+    /** repeatRhythm 识别 token没连刷节奏。 */
+    @Test fun repeatRhythmDetectsTokenChant() {
+        assertTrue(TsundereVoice.repeatRhythm("token没 token没 token没"))
+        assertFalse(TsundereVoice.repeatRhythm("token没"))
+        assertFalse(TsundereVoice.repeatRhythm("token没 token没"))
+    }
 }

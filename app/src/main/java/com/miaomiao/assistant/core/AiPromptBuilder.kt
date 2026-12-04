@@ -38,7 +38,9 @@ object AiPromptBuilder {
         banterLevel: Int = if (banter) 1 else 0,
         tsundere: Boolean = false,
         tsundereScene: TsundereVoice.Scene = TsundereVoice.Scene.NONE,
-        tsundereSeed: Int = 0
+        tsundereSeed: Int = 0,
+        tsundereRecentActions: List<String> = emptyList(),
+        tsundereModelChanged: Boolean = false
     ): String = buildString {
         append("你正在替用户回复 QQ 消息，以第一人称参与聊天。\n")
         append(capabilityInstruction).append('\n')
@@ -110,7 +112,8 @@ object AiPromptBuilder {
         // 傲娇不依赖吐槽开关：关了吐槽也要有嘴硬底色，场景与参考句随轮次变化。
         if (TsundereVoice.applies(persona, tsundere)) {
             append(TsundereVoice.core).append('\n')
-            append(TsundereVoice.instruction(tsundereScene, banterLevel, banter))
+            append(TsundereVoice.instruction(tsundereScene, banterLevel, banter, tsundereSeed, tsundereRecentActions))
+            if (tsundereModelChanged) append("本轮主人刚换了别的服务或模型（哼，本鱼的口粮被抢走了）：先来一句护食吃醋，再照常接话；只针对换模型这件事，不攻击真人，也不因吃醋拒绝帮忙。\n")
             append("傲娇语气参考（只学节奏，不照抄）：")
                 .append(TsundereVoice.examplesFor(tsundereScene, tsundereSeed).joinToString("；")).append("。\n")
         }
