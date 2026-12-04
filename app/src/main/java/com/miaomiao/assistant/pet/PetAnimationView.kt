@@ -1,28 +1,30 @@
 package com.miaomiao.assistant.pet
 
 import android.content.Context
-import android.graphics.Canvas
-import android.graphics.Movie
-import android.os.SystemClock
-import android.view.View
+import android.graphics.SurfaceTexture
+import android.media.MediaPlayer
+import android.os.Handler
+import android.os.Looper
 import android.view.MotionEvent
+import android.view.Surface
+import android.view.TextureView
 import android.view.ViewConfiguration
-import java.util.concurrent.Executors
 
-/** Native GIF playback also works on API 24; no WebView, network or desktop runtime. */
-@Suppress("DEPRECATION")
-class PetAnimationView(context: Context) : View(context) {
-    private val decoder = Executors.newSingleThreadExecutor()
-    private val cache = object : LinkedHashMap<String, Movie>(3, .75f, true) {
-        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Movie>?): Boolean = size > 2
-    }
-    private var movie: Movie? = null
-    private var began = 0L
-    @Volatile private var generation = 0
-    @Volatile private var disposed = false
+/** Original-resolution local video with GPU alpha reconstruction, supported on API 24+. */
+class PetAnimationView(context: Context) : TextureView(context), TextureView.SurfaceTextureListener {
+    private data class Request(val animation: PetAssets.Animation, val repeat: Boolean, val ended: (() -> Unit)?, val token: Int)
+    private val main = Handler(Looper.getMainLooper())
+    private var renderer: PetVideoRenderer? = null
+    private var videoSurface: Surface? = null
+    private var player: MediaPlayer? = null
+    private var request: Request? = null
+    private var generation = 0
+    private var surfaceGeneration = 0
+    private var prepared = false
+    private var waitingCompletion = false
+    private var disposed = false
     private var paused = false
-    private var loop = true
-    private var completed: (() -> Unit)? = null
+    private var loadTimeout: Runnable? = null
     var failed: (() -> Unit)? = null
     /** Returns whether this gesture has crossed the drag threshold. Preview views leave this null. */
     var pointer: ((MotionEvent) -> Boolean)? = null
@@ -30,39 +32,128 @@ class PetAnimationView(context: Context) : View(context) {
     private val longPress = Runnable { if (!disposed && !paused) longPressed = performLongClick() }
 
     init {
-        setLayerType(LAYER_TYPE_SOFTWARE, null)
+        isOpaque = false
+        surfaceTextureListener = this
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         contentDescription = "大肥鱼宠物，点击互动，拖动移动，长按打开设置"
     }
 
     fun play(animation: PetAssets.Animation, repeat: Boolean, ended: (() -> Unit)? = null) {
         if (disposed) return
-        val token = ++generation
-        loop = repeat
-        completed = ended
-        fun install(value: Movie?) {
-            if (disposed || token != generation) return
-            if (value == null) { failed?.invoke(); return }
-            cache[animation.file] = value
-            movie = value
-            began = SystemClock.uptimeMillis()
-            invalidate()
+        generation++
+        releasePlayer()
+        request = Request(animation, repeat, ended, generation)
+        startRequested()
+    }
+
+    private fun startRequested() {
+        val pending = request ?: return
+        if (disposed || paused) return
+        if (!prepared && loadTimeout == null) {
+            loadTimeout = Runnable { fail(pending.token) }.also { main.postDelayed(it, 8_000L) }
         }
-        cache[animation.file]?.let { install(it); return }
-        movie = null
-        invalidate()
-        decoder.execute {
-            if (disposed || token != generation) return@execute
-            val loaded = runCatching { context.assets.open("dsh_pet/${animation.file}").use(Movie::decodeStream) }.getOrNull()
-            post { install(loaded) }
+        val surface = videoSurface ?: return
+        if (player != null) return
+        try {
+            val video = MediaPlayer()
+            player = video
+            video.setSurface(surface)
+            video.setVolume(0f, 0f)
+            video.isLooping = pending.repeat
+            video.setOnPreparedListener {
+                if (player !== video || request?.token != pending.token || disposed) return@setOnPreparedListener
+                loadTimeout?.let(main::removeCallbacks); loadTimeout = null
+                prepared = true
+                if (!paused) runCatching { video.start() }.onFailure { fail(pending.token) }
+            }
+            video.setOnCompletionListener {
+                if (player === video && request?.token == pending.token && !disposed) {
+                    if (paused) waitingCompletion = true else complete(pending)
+                }
+            }
+            video.setOnErrorListener { _, _, _ ->
+                if (player === video) fail(pending.token)
+                true
+            }
+            video.setOnVideoSizeChangedListener { _, width, height ->
+                if (player === video && width > 0 && height > 0 && (width != 1280 || height != 360)) fail(pending.token)
+            }
+            context.assets.openFd("dsh_pet/${pending.animation.file}").use {
+                video.setDataSource(it.fileDescriptor, it.startOffset, it.length)
+            }
+            video.prepareAsync()
+        } catch (_: Exception) { fail(pending.token) }
+    }
+
+    private fun complete(pending: Request) {
+        if (request?.token != pending.token || disposed) return
+        request = null
+        releasePlayer()
+        pending.ended?.invoke()
+    }
+
+    private fun fail(token: Int) {
+        if (disposed || request?.token != token) return
+        request = null
+        releasePlayer()
+        failed?.invoke()
+    }
+
+    private fun releasePlayer() {
+        loadTimeout?.let(main::removeCallbacks); loadTimeout = null
+        val video = player
+        player = null
+        prepared = false
+        waitingCompletion = false
+        video?.let {
+            it.setOnPreparedListener(null); it.setOnCompletionListener(null)
+            it.setOnErrorListener(null); it.setOnVideoSizeChangedListener(null)
+            runCatching { it.release() }
         }
     }
 
     fun pause(value: Boolean) {
-        if (paused == value) return
+        if (disposed || paused == value) return
         paused = value
-        if (value) removeCallbacks(longPress)
-        if (!value) { began = SystemClock.uptimeMillis(); invalidate() }
+        if (value) {
+            removeCallbacks(longPress)
+            loadTimeout?.let(main::removeCallbacks); loadTimeout = null
+            if (prepared) runCatching { player?.pause() }.onFailure { request?.let { fail(it.token) } }
+        } else {
+            val pending = request
+            if (waitingCompletion && pending != null) complete(pending)
+            else if (prepared) runCatching { player?.start() }.onFailure { pending?.let { fail(it.token) } }
+            else startRequested()
+        }
+    }
+
+    override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+        if (disposed) return
+        val token = ++surfaceGeneration
+        renderer = PetVideoRenderer(surface, width, height, ready = { input ->
+            if (!disposed && token == surfaceGeneration) {
+                videoSurface = input
+                startRequested()
+            }
+        }, failed = { if (!disposed && token == surfaceGeneration) request?.let { fail(it.token) } })
+        startRequested()
+    }
+
+    override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
+        renderer?.resize(width, height)
+    }
+
+    override fun onSurfaceTextureUpdated(surface: SurfaceTexture) = Unit
+
+    override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+        surfaceGeneration++
+        // Release the codec before the SurfaceTexture it writes into. The GL worker releases output last.
+        releasePlayer()
+        videoSurface = null
+        val old = renderer
+        renderer = null
+        if (old != null) old.close() else surface.release()
+        return false
     }
 
     override fun performClick(): Boolean = super.performClick()
@@ -85,36 +176,14 @@ class PetAnimationView(context: Context) : View(context) {
         return true
     }
 
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        val frame = movie ?: return
-        val duration = frame.duration().coerceAtLeast(1)
-        val elapsed = (SystemClock.uptimeMillis() - began).coerceAtLeast(0L)
-        frame.setTime(if (!loop && elapsed >= duration) duration - 1 else (elapsed % duration).toInt())
-        val scale = minOf(width.toFloat() / frame.width().coerceAtLeast(1), height.toFloat() / frame.height().coerceAtLeast(1))
-        canvas.save()
-        canvas.translate((width - frame.width() * scale) / 2, (height - frame.height() * scale) / 2)
-        canvas.scale(scale, scale)
-        frame.draw(canvas, 0f, 0f)
-        canvas.restore()
-        if (paused || disposed) return
-        if (!loop && elapsed >= duration) {
-            val callback = completed
-            completed = null
-            val token = generation
-            callback?.let { post { if (!disposed && token == generation) it() } }
-        } else postInvalidateDelayed(83L)
-    }
-
     fun dispose() {
         disposed = true
         generation++
-        completed = null
+        request = null
         failed = null
         pointer = null
         removeCallbacks(longPress)
-        movie = null
-        cache.clear()
-        decoder.shutdownNow()
+        releasePlayer()
+        // TextureView teardown calls onSurfaceTextureDestroyed; do not release its output while attached.
     }
 }

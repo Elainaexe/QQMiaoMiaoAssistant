@@ -111,7 +111,7 @@ $petCatalog = (Read-Normalized (Join-Path $copyRoot "$petPrefix/catalog.json")) 
 $petAssets = @($petCatalog.animations)
 if ($petAssets.Count -eq 0) { throw 'Pet animation catalog is empty.' }
 foreach ($entry in $petAssets) {
-    if ($entry.file -notmatch '^[a-f0-9]{20}\.gif$') { throw 'Invalid pet animation filename.' }
+    if ($entry.file -notmatch '^[a-f0-9]{20}\.mp4$') { throw 'Invalid pet animation filename.' }
     foreach ($root in @($sourceRoot, $copyRoot)) {
         $file = Join-Path $root "$petPrefix/$($entry.file)"
         if ((Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash -ine $entry.sha256) {

@@ -95,7 +95,7 @@
 
         <activity android:name=".DirectChatActivity" android:exported="false" android:windowSoftInputMode="adjustResize" />
         <activity android:name=".PersonalizationActivity" android:exported="false" />
-        <activity android:name=".pet.PetActivity" android:exported="false" />
+        <activity android:name=".pet.PetActivity" android:exported="false" android:hardwareAccelerated="true" />
         <activity android:name=".DirectChatSettingsActivity" android:exported="false" />
 
         <!-- Shizuku 独立教程页（分机型详细步骤） -->

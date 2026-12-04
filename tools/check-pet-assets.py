@@ -1,45 +1,9 @@
-"""Verify both Android editions ship identical, complete, transparent pet animations (no APK)."""
+"""Verify both editions ship complete original-resolution RGB/alpha videos (no APK)."""
+import concurrent.futures
 import hashlib
 import json
-import struct
+import subprocess
 from pathlib import Path
-
-
-def inspect_gif(data):
-    if data[:6] not in (b"GIF87a", b"GIF89a"):
-        raise ValueError("Not GIF")
-    width, height, packed = struct.unpack_from("<HHB", data, 6)
-    pos = 13 + (3 * (2 ** ((packed & 7) + 1)) if packed & 128 else 0)
-    frames = duration = 0
-    transparent = False
-
-    def skip_blocks(index):
-        while data[index]:
-            index += data[index] + 1
-        return index + 1
-
-    while pos < len(data):
-        kind = data[pos]
-        pos += 1
-        if kind == 0x3B:
-            break
-        if kind == 0x21:
-            label = data[pos]
-            pos += 1
-            if label == 0xF9:
-                transparent |= bool(data[pos + 1] & 1)
-                duration += struct.unpack_from("<H", data, pos + 2)[0]
-            pos = skip_blocks(pos)
-        elif kind == 0x2C:
-            packed = data[pos + 8]
-            pos += 9 + (3 * 2 ** ((packed & 7) + 1) if packed & 128 else 0)
-            pos = skip_blocks(pos + 1)  # LZW code size then image data
-            frames += 1
-        else:
-            raise ValueError(f"Unexpected GIF block {kind:x}")
-    if not (width == 220 and height > 0 and frames > 1 and transparent and duration > 0):
-        raise ValueError(f"Invalid/opaque animation: {width}x{height}, {frames} frames, transparent={transparent}")
-    return frames
 
 
 def main():
@@ -47,20 +11,40 @@ def main():
     roots = [workspace / name / "app/src/main/assets/dsh_pet" for name in ("QQMiaomiaoAssistant-Basic", "QQMiaomiaoAssistant")]
     catalog = roots[0].joinpath("catalog.json").read_bytes()
     assert catalog == roots[1].joinpath("catalog.json").read_bytes(), "Catalogs differ"
-    rows = json.loads(catalog)["animations"]
+    data = json.loads(catalog)
+    assert data["format"] == "rgb-alpha-h264-v1"
+    assert (data["width"], data["height"], data["fps"]) == (640, 360, 24)
+    rows = data["animations"]
     names = {row["name"] for row in rows}
     assert len(names) == len(rows) == 115
     assert {"待机呼吸休闲", "睡觉-开始", "睡觉-循环", "睡觉-起来", "被鼠标拖拽悬空反馈"} <= names
-    total = frames = 0
-    for row in rows:
+    expected = {row["file"] for row in rows}
+    for root in roots:
+        assert {path.name for path in root.glob("*.mp4")} == expected
+        assert not list(root.glob("*.gif")), "Old low-resolution GIFs still bundled"
+
+    def verify(row):
         left, right = (root.joinpath(row["file"]).read_bytes() for root in roots)
         assert left == right, f"Edition mismatch: {row['name']}"
         assert hashlib.sha256(left).hexdigest() == row["sha256"], f"Corrupt asset: {row['name']}"
-        frames += inspect_gif(left)
-        total += len(left)
+        result = subprocess.run(["ffprobe", "-v", "error", "-threads", "1", "-count_frames",
+            "-show_entries", "stream=codec_name,width,height,r_frame_rate,nb_read_frames,profile",
+            "-of", "json", str(roots[0] / row["file"])], capture_output=True, check=True, timeout=30)
+        streams = json.loads(result.stdout)["streams"]
+        assert len(streams) == 1, "Pet videos must contain no audio"
+        stream = streams[0]
+        assert stream["codec_name"] == "h264" and "Baseline" in stream["profile"]
+        assert (stream["width"], stream["height"], stream["r_frame_rate"]) == (1280, 360, "24/1"), row["name"]
+        frames = int(stream["nb_read_frames"])
+        assert frames > 1, row["name"]
+        return frames, len(left)
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        results = list(pool.map(verify, rows))
     for filename in ("LICENSE-MIT.txt", "NOTICE.txt"):
         assert roots[0].joinpath(filename).read_bytes() == roots[1].joinpath(filename).read_bytes()
-    print(f"PASS: {len(rows)} animations; {frames} frames; {total / 1024 / 1024:.1f} MiB; alpha, hashes and credits match in both editions")
+    print(f"PASS: {len(rows)} animations; {sum(x[0] for x in results)} decoded frames; "
+          f"{sum(x[1] for x in results) / 1024 / 1024:.1f} MiB; 640x360 + alpha at 24fps, no audio, both editions match")
 
 
 if __name__ == "__main__":

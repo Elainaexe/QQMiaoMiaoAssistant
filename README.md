@@ -153,6 +153,6 @@ QQMiaoMiaoAssistant（QQ喵喵助手）是一款面向 Android QQ 的聊天辅�
 
 设置最底部「休息、声音与宠物喵」提供宠物、假息屏、防打扰及音频工具。宠物支持本地透明动画、点击回应、拖动、睡觉与动作点播，需悬浮窗权限，由用户手动启动；息屏和假息屏时暂停。
 
-宠物功能基于 [PC2005-cloud/dsh-pet](https://github.com/PC2005-cloud/dsh-pet) 0.4.11 适配，代码 MIT，形象和素材 CC BY-NC-SA 4.0（署名、非商业、相同方式共享），非 DeepSeek 官方形象。原型「溟月」出自 B 站 @上善无形，DeepSeek 版女仆鲸鱼娘设计出自 @ZipZipPipe。动画转换为 Android 兼容的透明 GIF，保持原内容。
+宠物功能基于 [PC2005-cloud/dsh-pet](https://github.com/PC2005-cloud/dsh-pet) 0.4.11 适配，代码 MIT，形象和素材 CC BY-NC-SA 4.0（署名、非商业、相同方式共享），非 DeepSeek 官方形象。原型「溟月」出自 B 站 @上善无形，DeepSeek 版女仆鲸鱼娘设计出自 @ZipZipPipe。动画保留原始 640×360、24fps，以 Android 兼容视频和 GPU 还原全彩、柔和透明边缘，保持原内容。
 
 基于本项目的宠物衍生、改版或换皮作品，须在 GitHub 仓库、产品官网等公开渠道附上原作者地址：https://github.com/PC2005-cloud/dsh-pet 。[完整来源、授权原文与改动说明](docs/dsh-pet-android.md)也可在应用宠物设置页查看。

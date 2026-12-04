@@ -104,13 +104,13 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File ./tools/check-common-fixes.ps1
 
 ## 测试包编号
 
-副本 release 固定名称 1.3.78.94、versionCode 137894；debug 使用可传参数：
+副本 release 固定名称 1.3.78.95、versionCode 137895；debug 使用可传参数：
 
 ```powershell
-./gradlew.bat -PtestBuild=1005 assembleDebug
+./gradlew.bat -PtestBuild=1006 assembleDebug
 ```
 
-1004 对应 1.0.4，1005 对应 1.0.5；范围 1001～9999。本轮默认 1005，后续交付必须显式递增。相同参数用于可复现同一轮构建，不自动生成随时钟变化的编号。原项目 2.0.3 / 4。
+1005 对应 1.0.5，1006 对应 1.0.6；范围 1001～9999。本轮默认 1006，后续交付必须显式递增。相同参数用于可复现同一轮构建，不自动生成随时钟变化的编号。原项目 2.0.4 / 5。
 
 release 元信息验证只做本地编译，不发布；缺少正式签名时产物为 unsigned，不能当作已签名安装包交付。
 
@@ -124,4 +124,4 @@ D:/.gradle 等既有缓存只做读取核对；未覆盖、移动或删除其它
 
 ## 大肥鱼宠物
 
-两版共用 pet/ 源码、设置底部工具区和 115 段动画。共用检查同时校验素材 SHA-256；`python tools/check-pet-assets.py` 进一步检查透明 GIF 帧和许可文件。来源与非商业形象授权见 [宠物来源声明](../docs/dsh-pet-android.md)。
+两版共用 pet/ 源码、设置底部工具区和 115 段动画。共用检查同时校验素材 SHA-256；`python tools/check-pet-assets.py` 进一步解码核对 H.264 帧、原始分辨率/帧率和许可文件。来源与非商业形象授权见 [宠物来源声明](../docs/dsh-pet-android.md)。

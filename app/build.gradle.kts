@@ -20,8 +20,8 @@ android {
         applicationId = "com.miaomiao.assistant.basic"
         minSdk = 24
         targetSdk = 34
-        versionCode = 137894
-        versionName = "1.3.78.94"
+        versionCode = 137895
+        versionName = "1.3.78.95"
         buildConfigField("long", "BUILD_TIME_MS", "${System.currentTimeMillis()}L")
     }
 
@@ -54,6 +54,8 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+    // MediaPlayer streams packaged clips through AssetFileDescriptor, without copying to storage.
+    androidResources { noCompress += "mp4" }
     buildFeatures { buildConfig = true }
 }
 
@@ -77,8 +79,8 @@ dependencies {
 androidComponents {
     onVariants(selector().withBuildType("debug")) { variant ->
         variant.outputs.forEach { output ->
-            val testCode = providers.gradleProperty("testBuild").orElse("1005").get().toInt()
-            require(testCode in 1001..9999) { "testBuild must be 1001..9999 (below release 137894)" }
+            val testCode = providers.gradleProperty("testBuild").orElse("1006").get().toInt()
+            require(testCode in 1001..9999) { "testBuild must be 1001..9999 (below release 137895)" }
             output.versionName.set("1.0.${testCode - 1000}")
             output.versionCode.set(testCode)
         }

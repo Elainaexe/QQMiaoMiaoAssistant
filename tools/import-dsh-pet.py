@@ -1,4 +1,4 @@
-"""Convert upstream VP9-alpha animations to transparent GIFs supported since Android 7.
+"""Convert VP9-alpha to Android-compatible H.264 with RGB and alpha packed side by side.
 
 Usage: python tools/import-dsh-pet.py /path/to/dsh-pet-source --ffmpeg /path/to/ffmpeg
 Only media is imported. Electron, Node services, API keys and desktop tools are not bundled.
@@ -27,18 +27,25 @@ def main():
 
     def convert(source):
         digest = hashlib.sha256(source.read_bytes()).hexdigest()
-        filename = digest[:20] + ".gif"
+        filename = digest[:20] + ".mp4"
         target = output / filename
         if args.overwrite or not target.is_file():
-            subprocess.run([
-                args.ffmpeg, "-nostdin", "-y", "-hide_banner", "-loglevel", "error",
-                "-threads", "1", "-c:v", "libvpx-vp9", "-i", str(source),
-                "-filter_complex_threads", "1", "-filter_complex",
-                "fps=10,scale=220:-1:flags=lanczos,split[a][b];"
-                "[a]palettegen=max_colors=96:reserve_transparent=1[p];"
-                "[b][p]paletteuse=dither=bayer:bayer_scale=3:alpha_threshold=128",
-                "-loop", "0", str(target)
-            ], check=True)
+            temporary = target.with_suffix(".tmp.mp4")
+            try:
+                subprocess.run([
+                    args.ffmpeg, "-nostdin", "-y", "-hide_banner", "-loglevel", "error",
+                    "-threads", "1", "-c:v", "libvpx-vp9", "-i", str(source),
+                    "-filter_complex_threads", "1", "-filter_complex",
+                    "[0:v]split[c][a];[c]format=yuv420p[rgb];"
+                    "[a]alphaextract,format=yuv420p[alpha];[rgb][alpha]hstack=inputs=2[v]",
+                    "-map", "[v]", "-an", "-c:v", "libx264", "-threads", "2",
+                    "-preset", "medium", "-crf", "18", "-profile:v", "baseline",
+                    "-level", "3.1", "-pix_fmt", "yuv420p", "-g", "48",
+                    "-movflags", "+faststart", str(temporary)
+                ], check=True, timeout=120)
+                temporary.replace(target)
+            finally:
+                temporary.unlink(missing_ok=True)
         return {"name": source.stem, "file": filename, "sourceSha256": digest,
                 "sha256": hashlib.sha256(target.read_bytes()).hexdigest()}
 
@@ -46,7 +53,8 @@ def main():
         animations = list(pool.map(convert, sources))
     (output / "catalog.json").write_text(json.dumps({
         "source": "https://github.com/PC2005-cloud/dsh-pet", "version": "0.4.11",
-        "changes": "VP9 alpha → GIF, 220px wide, 10fps, 96 colors; original animation content unchanged",
+        "format": "rgb-alpha-h264-v1", "width": 640, "height": 360, "fps": 24,
+        "changes": "VP9 alpha → H.264 baseline CRF18; original 640x360/24fps, RGB left / grayscale alpha right in a 1280x360 frame; original content unchanged",
         "animations": animations
     }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     shutil.copyfile(args.source / "LICENSE", output / "LICENSE-MIT.txt")
