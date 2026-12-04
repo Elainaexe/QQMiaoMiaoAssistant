@@ -61,19 +61,21 @@ class ListScrollPolicyTest {
         assertEquals(ListScrollPolicy.Outcome.BOTTOM, boundary.observe("a", "a", 7000, 9000, true, true, false))
     }
 
-    @Test fun fullWindowListDoesNotStartOnTitleOrBottomTabsFromLatestTrace() {
-        val range = ListScrollPolicy.gestureRange(0, 2344, 0, 2344)!!
-        org.junit.Assert.assertTrue(range.top > 235)
-        org.junit.Assert.assertTrue(range.bottom < 2071)
-        org.junit.Assert.assertTrue(range.bottom - range.top > 1000)
+    @Test fun fullWindowFallbackUsesAShortCentralGestureAwayFromAppletHeaderAndTabs() {
+        val range = ListScrollPolicy.gestureRange(0, 2092, 0, 2344)!!
+        assertEquals(836, range.top)
+        assertEquals(1464, range.bottom)
+        org.junit.Assert.assertTrue(range.top >= (2092 * 0.40f).toInt())
+        org.junit.Assert.assertTrue(range.bottom <= (2092 * 0.70f).toInt())
+        org.junit.Assert.assertTrue(range.bottom - range.top <= 2092 * 0.31f)
     }
 
     @Test fun gestureStaysInsideListAndUsesAbsoluteWindowCoordinates() {
         val list = ListScrollPolicy.gestureRange(0, 2400, 600, 1800)!!
         org.junit.Assert.assertTrue(list.top > 600 && list.bottom < 1800)
         val floating = ListScrollPolicy.gestureRange(800, 1800, 800, 1800)!!
-        assertEquals(980, floating.top)
-        assertEquals(1620, floating.bottom)
+        assertEquals(1200, floating.top)
+        assertEquals(1500, floating.bottom)
         org.junit.Assert.assertNull(ListScrollPolicy.gestureRange(0, 0, 0, 2400))
         org.junit.Assert.assertNull(ListScrollPolicy.gestureRange(0, 2400, 2200, 2400))
     }

@@ -91,7 +91,10 @@ class AiBubblePolicyTest {
         val expected = AiBubblePolicy.Continuation("要怎么改", "先把需求定下来。")
         assertNull(AiBubblePolicy.continuationBlockReason(expected, "要怎么改", listOf("先把需求定下来。")))
         assertNotNull(AiBubblePolicy.continuationBlockReason(expected, "别发了，我改主意了", listOf("先把需求定下来。")))
-        assertNotNull(AiBubblePolicy.continuationBlockReason(expected, null, listOf("先把需求定下来。")))
+        assertTrue(AiBubblePolicy.continuationBlockReason(expected, "别发了，我改主意了", emptyList())!!
+            .startsWith("INCOMING_CHANGED"))
+        assertTrue(AiBubblePolicy.continuationBlockReason(expected, null, listOf("先把需求定下来。"))!!
+            .startsWith("INCOMING_UNREADABLE"))
         assertNotNull(AiBubblePolicy.continuationBlockReason(expected, "要怎么改", listOf("另一轮旧回复")))
     }
     @Test fun splitsTwoCompleteSentencesWithoutAddingOrLosingText() {

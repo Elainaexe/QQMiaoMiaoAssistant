@@ -20,8 +20,8 @@ android {
         applicationId = "com.miaomiao.assistant.basic"
         minSdk = 24
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.3.78.91"
+        versionCode = 137892
+        versionName = "1.3.78.92"
         buildConfigField("long", "BUILD_TIME_MS", "${System.currentTimeMillis()}L")
     }
 
@@ -61,6 +61,7 @@ dependencies {
     testImplementation("junit:junit:4.13.2")
     implementation("androidx.core:core-ktx:1.12.0")
     implementation("androidx.appcompat:appcompat:1.6.1")
+    implementation("androidx.drawerlayout:drawerlayout:1.1.1")
     implementation("com.google.android.material:material:1.11.0")
     // Shizuku（路线 2：免 root 的 adb-shell 级能力，用于假息屏/解锁/input 兜底）
     implementation("dev.rikka.shizuku:api:13.1.5")
@@ -70,4 +71,16 @@ dependencies {
     // 以前只靠 api/provider 传递依赖带进来 —— 上游一旦调整传递依赖（或开了依赖约束/裁剪），
     // 编译会直接报 "unresolved reference: server"，而且这种失败很难一眼看出原因。
     implementation("dev.rikka.shizuku:aidl:13.1.5")
+}
+
+// Debug is the independent experimental line; release keeps the fixed public version.
+androidComponents {
+    onVariants(selector().withBuildType("debug")) { variant ->
+        variant.outputs.forEach { output ->
+            val testCode = providers.gradleProperty("testBuild").orElse("1003").get().toInt()
+            require(testCode in 1001..9999) { "testBuild must be 1001..9999 (below release 137892)" }
+            output.versionName.set("1.0.${testCode - 1000}")
+            output.versionCode.set(testCode)
+        }
+    }
 }

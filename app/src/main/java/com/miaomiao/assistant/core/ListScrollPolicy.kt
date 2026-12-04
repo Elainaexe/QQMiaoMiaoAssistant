@@ -39,15 +39,13 @@ object ListScrollPolicy {
         }
     }
 
-    /** QQ sometimes reports a full-window list. Keep both endpoints clear of
-     * its title and bottom tabs, including when the window is vertically offset. */
+    /** Keep fallback gestures in the central list lane, away from the applet header and bottom tabs. */
     fun gestureRange(windowTop: Int, windowBottom: Int, listTop: Int, listBottom: Int): GestureRange? {
         val height = windowBottom - windowTop
         if (height < 300 || listBottom <= listTop) return null
-        val listInset = ((listBottom - listTop) * 0.08f).toInt()
-        val windowInset = (height * 0.18f).toInt()
-        val top = maxOf(windowTop + windowInset, listTop + listInset)
-        val bottom = minOf(windowBottom - windowInset, listBottom - listInset)
+        val listHeight = listBottom - listTop
+        val top = maxOf(windowTop + (height * 0.40f).toInt(), listTop + (listHeight * 0.12f).toInt())
+        val bottom = minOf(windowTop + (height * 0.70f).toInt(), listBottom - (listHeight * 0.12f).toInt())
         return if (bottom - top >= 160) GestureRange(top, bottom) else null
     }
 

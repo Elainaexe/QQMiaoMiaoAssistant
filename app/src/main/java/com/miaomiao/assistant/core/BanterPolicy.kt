@@ -27,10 +27,8 @@ object BanterPolicy {
     private val insultWords = listOf("废物", "废材", "废鱼", "杂鱼", "臭鱼", "臭肥鱼", "垃圾",
         "蠢货", "蠢鱼", "傻子", "笨蛋", "窝囊", "怂鱼", "没骨气", "没出息")
     /** 脏话只作语气和火力，不指向家人、外貌、身份、疾病或现实处境。 */
-    private val profanityWords = listOf("卧槽泥马", "草泥马", "泥马", "我草", "草你", "操你", "操烂", "干你", "日你", "草你妈", "你妈的", "去你妈的",
-        "他妈", "他妈的", "你妈", "妈的", "傻逼", "煞笔", "狗东西", "放屁", "扯淡", "脑子进水", "嘴臭", "欠骂", "找骂", "滚",
-        "你爹", "老子", "贱", "欠操", "欠c", "狗日的", "杂种", "傻屌", "装逼", "逼样")
-    private val answerProfanity = Regex("卧槽|我草|草泥马|妈的|他妈|傻逼|煞笔|狗东西|滚|放屁|扯淡|脑子进水|嘴(?:这么|那么|真|挺)?臭|欠骂|找骂|去你的|屁话|你爹|老子|草你妈|你妈的|去你妈的|贱|欠操|欠c|狗日的|杂种|傻屌")
+    private val profanityWords = (BanterLexicon.all + listOf("卧槽泥马", "泥马", "我草", "草你", "操你", "他妈", "你妈", "你爹", "老子", "装逼", "逼样")).distinct().sortedByDescending { it.length }
+    private val answerProfanity = Regex((BanterLexicon.all + listOf("卧槽", "我草", "草泥马", "你爹", "老子", "装逼", "逼样")).distinct().sortedByDescending { it.length }.joinToString("|"))
     private val leadTokens = Regex("^(?:你|您|这只|一条|一只|就是个|就是|真是|真|好|个)+")
     private val tailTokens = Regex("(?:大肥鱼|肥鱼|鱼|喵|啊|呀|吧|呢|了|的)+$")
     private val directedInsult = Regex("(?:你|您).{0,8}(?:废物|废材|废鱼|杂鱼|臭鱼|臭肥鱼|垃圾|蠢货|蠢鱼|傻子|笨蛋|窝囊|怂鱼|没骨气|没出息)")
@@ -65,11 +63,31 @@ object BanterPolicy {
 
     fun hasProfanity(answer: String): Boolean = answerProfanity.containsMatchIn(answer)
 
-    private val hardProfanity = Regex("草你妈|我草泥马|操烂|操你|干你|日你|他妈|你妈|傻逼|煞笔|狗东西|杂种|傻屌|欠c|欠操|逼样|装逼|滚")
+    private val hardProfanity = Regex((BanterLexicon.hard + listOf("你妈", "他妈", "装逼", "逼样")).distinct().sortedByDescending { it.length }.joinToString("|"))
 
     fun profanityCount(answer: String): Int = answerProfanity.findAll(answer).count()
 
     fun hardProfanityCount(answer: String): Int = hardProfanity.findAll(answer).count()
+
+    fun profanityKinds(answer: String): Int = BanterLexicon.kinds(answer)
+
+    /** 亲昵称呼也算逗，不是辱骂；高档位要傲娇顶一句。 */
+    private val nicknameBait = Regex("小鲸鱼|鲸鱼|鲸娘|肥鱼娘|宝宝|亲爱的|宝贝|乖乖|小可爱")
+    fun teased(incoming: String): Boolean = nicknameBait.containsMatchIn(AiChatStylePolicy.intentText(incoming))
+
+    /** 取开头四个字，用于检查每轮是否都从同一个脏话起手。 */
+    fun openingKey(answer: String): String =
+        answer.trim().take(8).filter { it.isLetterOrDigit() }.take(4)
+
+    /** 只禁输出套话；输入里出现不影响识别。 */
+    fun cliche(answer: String): Boolean = Regex("扣帽子|帽子扣|帽子|词穷").containsMatchIn(answer)
+
+    /** 同一个脏词出现三次以上，视为复读。 */
+    fun profanityLoop(answer: String): Boolean = profanityWords.any { word ->
+        Regex(Regex.escape(word)).findAll(answer).count() >= 3
+    }
+
+    fun distinctProfanity(answer: String): Int = profanityWords.count { it in answer }
 
     /** “臭肥鱼”“垃圾废鱼”“你真废物”这类整句只剩标签的消息。 */
     private fun onlyInsults(text: String): Boolean {
@@ -94,7 +112,7 @@ object BanterPolicy {
         if (Regex("这叫|你管这叫|定义|按你这说法").containsMatchIn(text)) codes += "A4"
         if (Regex("练过|卡带|挺勤|真勤|专业户|熟练|行家|高手|辛苦|售后|见底|词库").containsMatchIn(text)) codes += "A5"
         if (Regex("照你|按你这|你喊|你说三遍|同样的逻辑|这逻辑").containsMatchIn(text)) codes += "A6"
-        if (Regex("还有吗|就这|再来|继续|没别的").containsMatchIn(text)) codes += "A7"
+        if (Regex("还有吗|就这[？?！!]|就这吧|就这水平|再来[啊呀]?$|继续[啊呀]?$|没别的").containsMatchIn(text)) codes += "A7"
         return codes
     }
 

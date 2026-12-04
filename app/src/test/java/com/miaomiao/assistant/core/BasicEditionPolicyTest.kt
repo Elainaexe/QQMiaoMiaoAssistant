@@ -4,6 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class BasicEditionPolicyTest {
+    @Test fun oneTimeMigrationPlanIncludesOnlyForbiddenKeysAndExistingLegacyFiles() {
+        val plan = BasicEditionPolicy.migrationPlan(
+            setOf("proactive_enabled", "bridge_token", "ai_enabled", "astrbot_path"),
+            setOf("proactive_queue.json", "unrelated.json")
+        )
+        assertEquals(listOf("astrbot_path", "bridge_token", "proactive_enabled"), plan.forbiddenKeys)
+        assertEquals(listOf("proactive_queue.json"), plan.legacyFiles)
+    }
+
     @Test fun fullEditionNumericsTextQueuesAndFutureFlagsAreStrippedTogether() {
         val imported = StructuredJson.obj("""{"proactive_enabled":true,"proactive_post_interval_min":5,
             "proactive_persona":"bigfish","proactive_queue_json":"old work","proactive_new_future_flag":true,

@@ -41,7 +41,7 @@ object ChatMemoryStore {
     /** 用户可纠正/补充长期信息；不会修改开关或近期消息，也不创建群成员档案。 */
     @Synchronized
     fun saveFact(cfg: AppConfig, conversation: ChatMemoryConversation, original: ChatMemoryFact?, text: String): Boolean {
-        if (conversation.isGroup || text.trim().length !in 2..80 || !ChatMemoryPolicy.safeText(text)) return false
+        if (conversation.isGroup || text.trim().length !in 2..ChatMemoryPolicy.MAX_FACT_TEXT || !ChatMemoryPolicy.safeText(text)) return false
         prepare(cfg)
         val profiles = readProfiles(cfg)
         val old = profiles[conversation.key] ?: run {
@@ -50,11 +50,11 @@ object ChatMemoryStore {
         }
         if (original != null && original !in old.facts) return false
         val nextFacts = old.facts.filterNot { it == original }
-        if (nextFacts.size >= ChatMemoryPolicy.MAX_FACTS) return false
+        if (nextFacts.size >= ChatMemoryPolicy.MAX_FACTS && nextFacts.all { it.key.startsWith("手动:") }) return false
         // 已编辑的自动事实变为手动条目，后续自动提取不能覆盖用户的修正。
         val newKey = original?.key?.takeIf { it.startsWith("手动:") } ?: "手动:${original?.key ?: "备注"}:${UUID.randomUUID()}"
-        profiles[conversation.key] = old.copy(facts = nextFacts + ChatMemoryFact(newKey,
-            ChatMemoryPolicy.clean(text), System.currentTimeMillis()), updatedAt = System.currentTimeMillis())
+        profiles[conversation.key] = old.copy(facts = ChatMemoryPolicy.mergeFact(nextFacts, ChatMemoryFact(newKey,
+            ChatMemoryPolicy.clean(text), System.currentTimeMillis(), "用户手动确认")), updatedAt = System.currentTimeMillis())
         writeProfiles(cfg, profiles)
         HistoryLog.add("聊天记忆[${conversation.label}]：已保存一条用户确认的长期信息")
         return true
@@ -219,7 +219,7 @@ object ChatMemoryStore {
             profiles[conversation.key] = ChatMemoryPolicy.restoreSettings(
                 existing ?: ChatMemoryProfile(conversation),
                 settings.optBoolean("enabled", existing?.enabled ?: false),
-                settings.optInt("maxMessages", existing?.maxMessages ?: 20)
+                settings.optInt("maxMessages", existing?.maxMessages ?: ChatMemoryPolicy.DEFAULT_MESSAGES)
             )
         }
         writeProfiles(cfg, profiles)
@@ -245,7 +245,7 @@ object ChatMemoryStore {
             val item = root.optJSONObject(key) ?: return@forEach
             val conversation = decodeConversation(key, item) ?: return@forEach
             if (result.size >= ChatMemoryPolicy.MAX_CHATS) return@forEach
-            val max = ChatMemoryPolicy.capacity(item.optInt("maxMessages", 20))
+            val max = ChatMemoryPolicy.capacity(item.optInt("maxMessages", ChatMemoryPolicy.DEFAULT_MESSAGES))
             // 兼容本轮最初的 name -> {json: "..."} 结构。
             val content = if (item.has("json")) parseLegacy(item.optString("json")) else
                 parseContent(item, max, conversation.isGroup)
@@ -290,7 +290,9 @@ object ChatMemoryStore {
             val key = ChatMemoryPolicy.clean(item.optString("key")).take(100)
             val raw = item.optString("text")
             if (key.isBlank() || !ChatMemoryPolicy.safeText(raw)) return@mapNotNull null
-            ChatMemoryFact(key, ChatMemoryPolicy.clean(raw).take(80), item.optLong("at", 0L).coerceAtLeast(0L))
+            val source = item.optString("source").takeIf { ChatMemoryPolicy.safeText(it) }.orEmpty()
+            ChatMemoryFact(key, ChatMemoryPolicy.clean(raw).take(ChatMemoryPolicy.MAX_FACT_TEXT),
+                item.optLong("at", 0L).coerceAtLeast(0L), ChatMemoryPolicy.clean(source))
         }.distinctBy { it.key to it.text }.takeLast(ChatMemoryPolicy.MAX_FACTS)
         return parsedMessages to parsedFacts
     }
@@ -298,14 +300,14 @@ object ChatMemoryStore {
     private fun encodeProfiles(profiles: Map<String, ChatMemoryProfile>): JSONObject = JSONObject().apply {
         profiles.values.forEach { profile ->
             put(profile.conversation.key, JSONObject()
-                .put("version", 3)
+                .put("version", 4)
                 .put("name", profile.conversation.name).put("isGroup", profile.conversation.isGroup)
                 .put("enabled", profile.enabled).put("maxMessages", profile.maxMessages)
                 .put("updatedAt", profile.updatedAt)
                 .put("messages", JSONArray(profile.messages.map { JSONObject()
                     .put("role", it.role).put("text", it.text).put("at", it.at) }))
                 .put("facts", JSONArray(profile.facts.map { JSONObject()
-                    .put("key", it.key).put("text", it.text).put("at", it.at) })))
+                    .put("key", it.key).put("text", it.text).put("at", it.at).put("source", it.source) })))
         }
     }
 

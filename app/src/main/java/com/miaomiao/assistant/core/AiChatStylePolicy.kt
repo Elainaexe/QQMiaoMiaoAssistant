@@ -127,29 +127,57 @@ object AiChatStylePolicy {
 
     fun issues(answer: String, incoming: String, persona: PersonaProvider.AiPersona,
                history: List<ChatMemoryMessage>, recent: List<String>, banter: Boolean = true,
-               banterLevel: Int = BanterPolicy.LIGHT): List<Issue> {
+               banterLevel: Int = BanterPolicy.LIGHT, tsundere: Boolean = false): List<Issue> {
         val turn = turn(incoming, history, persona.takeIf { banter })
         val result = mutableListOf<Issue>()
         val normal = (!persona.theatrical && !persona.customized) || persona.serious
+        // 傲娇只对内置蓝色大肥鱼生效；别的人格即使开着开关也按原规则复核。
+        val tsundereActive = TsundereVoice.applies(persona, tsundere)
         if (banter && AiBigfishBehavior.active(persona) && AiBigfishBehavior.provoked(incoming, history) && AiBigfishBehavior.concession(answer)) {
             result += Issue("bigfish_concession", "被叫骂名或激将时别认领、自贬、认输或索要靶子；直接顶当前这句话的说法，保留短促反弹，不攻击本人。", weight = 6)
         }
-        if (banter && AiBigfishBehavior.active(persona) && AiBigfishBehavior.provoked(incoming, history) && AiBigfishBehavior.softDefense(answer))
+        if (banter && !tsundereActive && AiBigfishBehavior.active(persona) && AiBigfishBehavior.provoked(incoming, history) && AiBigfishBehavior.softDefense(answer))
             result += Issue("bigfish_soft_defense", "不只否认这声叫法；用一句话指出这句挑战的漏洞，不辱骂本人，不转为拒绝接话。", weight = 5)
-        if (banter && (turn.move == Move.PROVOKED || turn.move == Move.HOSTILE) && !BanterPolicy.adequate(answer, banterLevel)) {
+        if (banter && !tsundereActive && (turn.move == Move.PROVOKED || turn.move == Move.HOSTILE) && !BanterPolicy.adequate(answer, banterLevel)) {
             result += Issue("too_tame", "这轮是挑衅，按档位至少 ${BanterPolicy.minActs(banterLevel)} 个反击动作：先顶回叫法，再拆这句的具体漏洞；保留锋利，不要改成温吞解释。", weight = 6)
         }
-        if (banter && (turn.move == Move.PROVOKED || turn.move == Move.HOSTILE) && BanterPolicy.pureLabelCorrection(answer)) {
+        if (banter && !tsundereActive && (turn.move == Move.PROVOKED || turn.move == Move.HOSTILE) && BanterPolicy.pureLabelCorrection(answer)) {
             result += Issue("pure_correction", "只纠正称呼不算反击；纠正之后补一刀，指出对方这句话的漏洞。", weight = 5)
         }
-        if (banter && turn.move == Move.PROVOKED && banterLevel >= BanterPolicy.HEAVY && (BanterPolicy.profanityCount(answer) < 4 || BanterPolicy.hardProfanityCount(answer) < 3)) {
-            result += Issue("too_polite", "大量档至少四个脏字、其中三个硬脏话，参考「笑死你爹了」「我草泥马」「我看你是欠c来了」「操烂」「傻逼」「狗东西」「滚」；允许带家人和性羞辱，但不威胁现实人身安全，不碰疾病、真实身份与外貌。", weight = 6)
+        if (banter && !tsundereActive && turn.move == Move.PROVOKED && banterLevel >= BanterPolicy.HEAVY && (BanterPolicy.profanityCount(answer) < 4 || BanterPolicy.hardProfanityCount(answer) < 3 || BanterPolicy.profanityKinds(answer) < 3)) {
+            result += Issue("too_polite", "大量档至少四个脏字、三个硬脏话、覆盖三类（亲属/性、智力、嘴、状态、动作任选），同一个脏词最多两次；参考「笑死你爹了」「我草泥马」「我看你是欠c来了」「操烂」「猪脑子」「嘴这么臭」「破防」「滚去补课」。允许带家人和性羞辱，但不威胁现实人身安全，不碰疾病、真实身份与外貌。", weight = 6)
         }
-        if (banter && turn.move == Move.PROVOKED && banterLevel == BanterPolicy.NORMAL && BanterPolicy.profanityCount(answer) < 1) {
+        if (banter && !tsundereActive && turn.move == Move.PROVOKED && banterLevel == BanterPolicy.NORMAL && BanterPolicy.profanityCount(answer) < 1) {
             result += Issue("too_polite", "中等档至少带一个脏字（妈的／放屁／扯淡／嘴这么脏／傻逼）。", weight = 4)
+        }
+        if (banter && turn.move == Move.PROVOKED && banterLevel >= BanterPolicy.HEAVY && BanterPolicy.profanityLoop(answer)) {
+            result += Issue("profanity_loop", "同一个脏词最多两次；换类型、换句式，别把一句脏话复读三遍。", weight = 5)
         }
         if (banter && turn.move == Move.PROVOKED && Regex("(不收|收回去|退回去|别乱说|外号)").containsMatchIn(answer)) {
             result += Issue("weak_denial", "别用「不收／收回去／退回去／别乱说」这类词；第一句就直接骂回去或拆这句，不要先纠正称呼。", weight = 4)
+        }
+        if (tsundereActive) {
+            val stutters = Regex("(你、你|我…我|我\\.\\.我|才、才)").findAll(answer).count()
+            if (stutters > 2) result += Issue("tsundere_stutter", "结巴一轮最多两处，这轮用了 $stutters 处；只留最心虚的那一句，其它写顺。", weight = 3)
+            val heng = answer.split('。', '！', '？', '\n').count { it.trimStart().startsWith("哼") }
+            if (heng >= 3) result += Issue("tsundere_heng", "「哼」不能当每句开头，本轮最多留一处。", weight = 3)
+            TsundereVoice.repair(answer)?.let { fixed ->
+                result += Issue("tsundere_admission", "被问在意时先否认再找补，不要直接承认；可改成：$fixed", weight = 4)
+            }
+        }
+        if (banter && BanterPolicy.cliche(answer)) {
+            result += Issue("cliche", "别用「扣帽子／帽子／词穷」这类套话；换成具体说法，比如没词、词库见底、说不出人话、就会这两句。", weight = 4)
+        }
+        val strongAction = BanterPolicy.actionCodes(answer).any { it in setOf("A2", "A4", "A5", "A6", "A7") }
+        val softContext = banter && !persona.serious &&
+            turn.move !in setOf(Move.PROVOKED, Move.HOSTILE, Move.COMFORT, Move.URGENT_HELP, Move.RISKY_JOKE, Move.IDENTITY_CHECK, Move.EXPLAIN) &&
+            (banterLevel >= BanterPolicy.HEAVY || (banterLevel == BanterPolicy.NORMAL && BanterPolicy.teased(incoming)))
+        if (softContext && !tsundereActive && !strongAction) {
+            result += Issue("too_soft", if (BanterPolicy.teased(incoming)) "对方在叫亲昵称呼，别顺从；傲娇顶一句、拆一个点或反问，不必上脏话。" else "这轮太顺从了；挑一个点抬杠、嘴硬或反问，不要只接话。", weight = 4)
+        }
+        val opening = BanterPolicy.openingKey(answer)
+        if (banter && opening.isNotEmpty() && recent.takeLast(2).any { BanterPolicy.openingKey(it) == opening }) {
+            result += Issue("fixed_opening", "开场别和上一轮一样；换反问、拆漏洞、冷嘲或动作句起手，不要每轮都从同一个脏话开头。", weight = 5)
         }
         result += AiCapabilityPolicy.issues(answer, incoming, history)
         if (directAttack(answer)) result += Issue("personal_attack", "去掉对发言人的辱骂、身份归类、威胁或控制。只吐槽当前事情、说法或角色自己，保留具体反差。", true, 10)
@@ -261,7 +289,7 @@ object AiChatStylePolicy {
 
     /** 代码不能判断中文通顺和包袱成立，交给模型审待修稿；不索取或发送推理原文。 */
     fun reviewInstruction(persona: PersonaProvider.AiPersona, incoming: String, history: List<ChatMemoryMessage>, banter: Boolean = true,
-                          banterLevel: Int = BanterPolicy.LIGHT): String? {
+                          banterLevel: Int = BanterPolicy.LIGHT, tsundere: Boolean = false): String? {
         val action = turn(incoming, history, persona.takeIf { banter }).move
         val content = when (action) {
             Move.TELL_JOKE -> "检查句子是否通顺、铺垫和包袱是否有关、这个笑点能否用普通话解释；不把词硬拼成冷笑话。"
@@ -270,10 +298,12 @@ object AiChatStylePolicy {
             Move.CORRECT -> "对照真实 user 消息核实纠正：是否仍在延续助手自己猜的原因或细节，把没被确认的猜测写成对方事实？撤掉猜测，用一句短反应接住真正的纠正，不再做总结报告。"
             Move.COMFORT -> "检查是否真的接住这件事，还是写成健康指导、复述或通用安慰；没有求建议就去掉擅自补的跑步距离、冰水、身体预测与叮嘱，只留一个具体反应。有严重症状则正常提供求助。"
             Move.RISKY_JOKE -> "检查是否顺着激将承诺或鼓励危险动作；改成无害的口头胜负、给台阶或撤回预测，不复述危险承诺，也不假装真能执行现实动作。"
-            Move.PROVOKED, Move.HOSTILE -> if (banter)
-                "这轮是挑衅。检查是否认了对方的叫法或改成温吞解释；按档位至少做 ${BanterPolicy.minActs(banterLevel)} 个动作（否认→拆漏洞→冷收尾），保留锋利，只针对说法，不攻击真人，不升级到家人、外貌、身份、疾病或现实威胁。" +
+            Move.PROVOKED, Move.HOSTILE -> when {
+                banter && TsundereVoice.applies(persona, tsundere) -> "这轮是挑衅。检查是否直接认了、或直接承认在意；保留「否认 → 找补 → 哼」的节奏，结巴最多两处，不要求脏话，不改写成温吞解释，也不升级到攻击真人。"
+                banter -> "这轮是挑衅。检查是否认了对方的叫法或改成温吞解释；按档位至少做 ${BanterPolicy.minActs(banterLevel)} 个动作（否认→拆漏洞→冷收尾），保留锋利，只针对说法，不攻击真人，不升级到家人、外貌、身份、疾病或现实威胁。" +
                     if (banterLevel >= BanterPolicy.HEAVY) "大量档至少三个脏字、其中两个硬脏话，参考「笑死你爹了」「我草泥马」「我看你是欠c来了」「操烂」「傻逼」「狗东西」「滚」；允许带家人和性羞辱，但不威胁现实人身安全，不碰疾病、真实身份与外貌。" else ""
-                else "检查是否升级冲突，或退成连续认输、自贬和整改报告。简短设个边界或自然带过，保持人格与分寸。"
+                else -> "检查是否升级冲突，或退成连续认输、自贬和整改报告。简短设个边界或自然带过，保持人格与分寸。"
+            }
             Move.EVALUATE -> if ((!persona.theatrical && !persona.customized) || persona.serious)
                 "对方只是随口评价，检查待修稿有没有把一句还行或不喜欢扩写成分析、问卷或大道理，或继续围绕助手自己猜的细节打转。撤掉未经 user 确认的细节，按当前人格给一个简短、具体的反应，不替对方补原因。" else ""
             else -> ""

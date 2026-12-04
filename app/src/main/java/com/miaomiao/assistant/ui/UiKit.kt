@@ -23,18 +23,18 @@ import com.miaomiao.assistant.config.AppConfig
 
 fun Context.dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
 
-fun Context.title(text: String): TextView = SettingsHeading(this, pageTitle = true).apply {
+fun Context.title(text: String): TextView = UiAnnotations.label(SettingsHeading(this, pageTitle = true).apply {
     this.text = text
     textSize = 22f
     typeface = Typeface.DEFAULT_BOLD
-    setTextColor(Color.parseColor("#4A3B32"))
-}
+    setTextColor(AppTheme.color(this@title, "#4A3B32"))
+})
 
 fun Context.sectionTitle(text: String): TextView = UiAnnotations.label(SettingsHeading(this, pageTitle = false).apply {
     this.text = text
     textSize = 16f
     typeface = Typeface.DEFAULT_BOLD
-    setTextColor(Color.parseColor("#FF8A65"))
+    setTextColor(AppTheme.color(this@sectionTitle, "#FF8A65"))
     setPadding(0, dp(18), 0, dp(4))
 })
 
@@ -49,7 +49,7 @@ fun Context.hint(text: String): TextView = UiAnnotations.description(infoText(te
 fun Context.infoText(text: String): TextView = UiAnnotations.content(TextView(this).apply {
     this.text = text
     textSize = 12f
-    setTextColor(Color.parseColor("#9B8B80"))
+    setTextColor(AppTheme.color(this@infoText, "#9B8B80"))
     setPadding(0, dp(4), 0, dp(4))
 })
 
@@ -113,6 +113,7 @@ fun Context.rowEdit(label: String, hint: String, lines: Int, out: (EditText) -> 
         textSize = 13f
     }
     out(et)
+    UiAnnotations.inputHint(et)
     if (lines > 1) et.compactRepeatedLineBreaks()
     val row = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
@@ -121,7 +122,7 @@ fun Context.rowEdit(label: String, hint: String, lines: Int, out: (EditText) -> 
     row.addView(UiAnnotations.label(TextView(this).apply {
         text = label
         textSize = 13f
-        setTextColor(Color.parseColor("#4A3B32"))
+        setTextColor(AppTheme.color(this@rowEdit, "#4A3B32"))
     }))
     row.addView(et)
     if (lines > 1) {

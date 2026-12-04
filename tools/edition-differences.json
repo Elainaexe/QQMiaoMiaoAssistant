@@ -1,0 +1,131 @@
+{
+  "differences": {
+    "AssistantApplication.kt": "副本启动时执行一次性接管配置迁移；原项目保留其接管设置",
+    "config/AppConfig.kt": "AstrBot/接管配置与副本导入隔离；标记内基础配置必须相同",
+    "core/AiCapabilityPolicy.kt": "桥接/接管动作能力声明",
+    "core/AiReply.kt": "AstrBot请求、主动提议、收藏；标记内生成/审稿/直连必须相同",
+    "core/AssistantRuntime.kt": "停止时原项目额外关闭桥接",
+    "core/AutoReplyEngine.kt": "桥接真实会话键及动作提议",
+    "core/ChatMonitor.kt": "接管调度与桥接会话键",
+    "core/ProactiveEngine.kt": "接管提议器与副本禁用桩",
+    "core/ProactiveQueue.kt": "接管队列与副本禁用桩",
+    "core/QqActionStartResult.kt": "接管动作回执",
+    "core/QqFavoriteRunner.kt": "收藏执行器与禁用桩",
+    "core/QqForwardRunner.kt": "转发执行器与禁用桩",
+    "core/QqMomentDraftRunner.kt": "说说执行器与禁用桩",
+    "core/QqVisualMenu.kt": "接管转发菜单OCR与禁用桩",
+    "core/StartupPlan.kt": "AstrBot模式不启动页面扫描",
+    "MainActivity.kt": "原项目AstrBot及接管页面；基础UI受标记检查",
+    "PersonaLibraryActivity.kt": "副本人格卡只用于 AI 回复，不显示已禁用的接管槽位；保留完整卡片字段",
+    "service/EditionAgent.kt": "接管服务入口与禁用桩；自动回复发送前保留按会话失败退避",
+    "service/QQAccessibilityService.kt": "接管动作与截图/桥接隔离；未连接的旧接管实现仅作标注保留",
+    "service/QQNotificationListener.kt": "桥接模式不重复处理QQ通知",
+    "SettingsDialogs.kt": "专属教程与基础版范围说明",
+    "SettingsShizuku.kt": "AstrBot诊断分支"
+  },
+  "fullOnly": {
+    "StickerLibraryActivity.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "bridge/AgentSettingsActivity.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "bridge/AstrBotRuntime.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "bridge/BridgeActionActivity.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "bridge/BridgeActions.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "bridge/BridgeBurstBuffer.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "bridge/BridgeCodec.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "bridge/BridgeController.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "bridge/BridgeDiagnostics.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "bridge/BridgeGroupEvents.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "bridge/BridgeHttp.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "bridge/BridgePolicy.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "bridge/BridgeRuntimeService.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "bridge/BridgeSettingsActivity.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "bridge/BridgeStore.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "bridge/BridgeVision.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "bridge/BridgeWebActivity.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "bridge/BridgeWebEndpoint.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "bridge/BridgeWorldModel.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "bridge/EnvironmentPackage.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "bridge/GuestArchivePaths.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "core/AiTokenEstimate.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "core/AssistantTutorial.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "core/ReplyPort.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "core/StickerPolicy.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "core/StickerStore.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "core/agent/ActionBus.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "core/agent/AgentBudget.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "core/agent/AgentRiskPolicy.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "core/agent/AgentScheduler.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "core/agent/AgentSchedules.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "core/agent/CapabilityMatrix.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口",
+    "service/AgentService.kt": "AstrBot、接管执行/预算、收藏表情或专属教程支持；ReplyPort 为桥接抽象接口"
+  },
+  "basicOnly": {
+    "core/BasicEditionPolicy.kt": "副本配置禁用桥接与接管",
+    "core/BasicAssistantTutorial.kt": "副本使用教程与新手指南共用的单一文案来源",
+    "core/BasicDispatchBackoff.kt": "副本仅保留按会话短期发送失败退避，不恢复接管动作预算",
+    "config/BasicEditionMigration.kt": "应用启动时一次性清理旧版接管配置，不在 AppConfig 构造函数中写盘",
+    "service/BasicDispatchGuard.kt": "持久化副本发送失败退避状态"
+  },
+  "testDifferences": {
+    "core/AiCapabilityPolicyTest.kt": "副本断言仅文字能力的诚实声明；原项目覆盖接入的主动动作",
+    "core/usage/AiMoneyBudgetTest.kt": "副本断言接管键清理边界；原项目断言 AI 价目设置保留"
+  },
+  "testFullOnly": {
+    "bridge/BridgeBurstBufferTest.kt": "AstrBot 桥接行为",
+    "bridge/BridgeCodecTest.kt": "AstrBot 桥接行为",
+    "bridge/BridgePolicyTest.kt": "AstrBot 桥接行为",
+    "bridge/BridgeWebEndpointTest.kt": "AstrBot 桥接行为",
+    "bridge/GuestArchivePathsTest.kt": "AstrBot 桥接行为",
+    "core/AiTokenEstimateTest.kt": "接管预算 token 估算",
+    "core/BridgeStartupTest.kt": "AstrBot 桥接启动策略",
+    "core/StickerPolicyTest.kt": "自动收藏表情策略",
+    "core/agent/AgentBudgetPolicyTest.kt": "接管动作预算策略",
+    "core/agent/AgentPolicyTest.kt": "接管动作风险策略"
+  },
+  "testBasicOnly": {
+    "core/BasicAssistantTutorialTest.kt": "副本单源教程和新手指南契约",
+    "core/BasicDispatchBackoffTest.kt": "副本的按会话自动回复失败退避",
+    "core/BasicEditionPolicyTest.kt": "副本的接管配置清理与禁用边界"
+  },
+  "sharedBlocks": {
+    "MainActivity.kt": [
+      "ui.tsundere-field",
+      "ui.basic-settings",
+      "ui.support",
+      "ui.service",
+      "ui.tsundere",
+      "ui.tsundere-load",
+      "ui.tsundere-save",
+      "ui.tsundere-visibility",
+      "ui.budget-warning-field",
+      "ui.budget-warning-refresh",
+      "ui.budget-warning-host",
+      "ui.budget-warning-layout"
+    ],
+    "config/AppConfig.kt": [
+      "config.tsundere",
+      "config.persona-export",
+      "config.persona-import"
+    ],
+    "core/AiReply.kt": [
+      "reply.prompt",
+      "reply.tsundere-log",
+      "reply.style-issues",
+      "reply.review",
+      "reply.direct-transport",
+      "reply.final-repair"
+    ]
+  },
+  "extraExactFiles": [
+    "app/src/test/java/com/miaomiao/assistant/core/TsundereVoiceTest.kt",
+    "app/src/test/java/com/miaomiao/assistant/core/TsundereReviewTest.kt",
+    "app/src/test/java/com/miaomiao/assistant/core/usage/ClaudeCachePricingTest.kt",
+    "app/src/test/java/com/miaomiao/assistant/chat/AiConnectionProbeTest.kt",
+    "app/src/main/res/values/author_story.xml",
+    "app/src/test/java/com/miaomiao/assistant/core/AiFailurePolicyTest.kt",
+    "app/src/test/java/com/miaomiao/assistant/core/usage/AiBudgetDiagnosticsTest.kt",
+    "tools/sync-common.py",
+    "tools/verify-code.ps1",
+    "tools/test_sync_common.py",
+    "tools/check-common-fixes.ps1"
+  ]
+}

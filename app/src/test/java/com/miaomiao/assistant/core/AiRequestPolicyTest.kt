@@ -8,6 +8,17 @@ class AiRequestPolicyTest {
     private fun plan(mode: String, incoming: String = "你好", retry: Boolean = false, compatible: Boolean = false) =
         AiRequestPolicy.plan(AiEndpoint.DEEPSEEK_BASE_URL, "deepseek-chat", mode, "low", incoming, false, retry, length, compatible)
 
+    @Test fun currentDeepSeekModelsUseTheSameExplicitThinkingSwitchAndReserveThinkingBudget() {
+        for (model in listOf("deepseek-flash", "deepseek-v4-flash", "deepseek-v4-flash-vision-exp", "deepseek-v4-pro")) {
+            val disabled = AiRequestPolicy.plan(AiEndpoint.DEEPSEEK_BASE_URL, model, "off", "low", "你好", false, false, length)
+            assertEquals(mapOf("type" to "disabled"), disabled.parameters["thinking"])
+            assertFalse(disabled.mayReason)
+            val followed = AiRequestPolicy.plan(AiEndpoint.DEEPSEEK_BASE_URL, model, "follow", "low", "你好", false, false, length)
+            assertTrue(followed.mayReason)
+            assertTrue(followed.parameters["max_tokens"] as Int > 2048)
+        }
+    }
+
     @Test fun automaticThinkingControlsSimpleAndComplexTurnsDifferently() {
         assertEquals(mapOf("type" to "disabled"), plan("auto").parameters["thinking"])
         val complex = plan("auto", "这件事为什么会发生，我现在应该怎么办")

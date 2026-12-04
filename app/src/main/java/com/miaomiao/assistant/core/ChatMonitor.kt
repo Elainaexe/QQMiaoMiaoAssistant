@@ -103,8 +103,9 @@ class ChatMonitor {
         /** 同一行最多尝试几次（= 几种点击策略），超过就拉黑，避免在回不了的会话上死循环 */
         const val MAX_ROW_TRIES = 7
 
-        /** 进会话后没有排队回复时的冷却，避免规则未命中的群聊反复占满扫描周期。 */
-        const val NO_REPLY_ROW_COOLDOWN_MS = 3 * 60_000L
+        /** 进会话后没有排队回复时的冷却，避免规则未命中的群聊反复占满扫描周期。
+         *  用秒级，测试时不用干等；扫描周期本身是 1 秒，20 秒足够隔开同一行又不拖慢整轮。 */
+        const val NO_REPLY_ROW_COOLDOWN_MS = 20_000L
 
         /** 点击策略总数：0 行自身 / 1 行内最大容器(≥60%,非菜单) / 2 标题可点祖先 /
          *  3 行内容器(≥25%,非菜单) / 4 行内最大容器(≥60%) / 5 行尺寸祖先 / 6 真实触摸注入 */
@@ -892,7 +893,7 @@ class ChatMonitor {
         if (name.isBlank()) return
         val key = ConversationListState.key(name)
         listState.postpone(key, now, NO_REPLY_ROW_COOLDOWN_MS, contentKey)
-        HistoryLog.debug("自动回复：会话[$key]进入无回复冷却 ${NO_REPLY_ROW_COOLDOWN_MS / 60_000} 分钟")
+        HistoryLog.debug("自动回复：会话[$key]进入无回复冷却 ${NO_REPLY_ROW_COOLDOWN_MS / 1000} 秒")
     }
 
     private fun hasSeen(text: String): Boolean = seen.contains(text)
@@ -2982,8 +2983,7 @@ class ChatMonitor {
         // QQ 部分版本找到的列表节点不实现 ACTION_SCROLL_*，或只返回 false。
         // 用真实滑动兜底，坐标优先取列表容器，找不到时取窗口中间的安全区域。
         val area = listBounds?.takeIf { it.width() > 200 && it.height() > 300 } ?: bounds
-        // A full-window list can include QQ's title and tabs. An 8% screen
-        // inset still landed on both in the latest trace (187..2157).
+        // A full-window fallback can include QQ's title and tabs; keep the gesture in the central lane.
         val screenHeight = svc.screenHeightPx()
         val windowTop = bounds.top.coerceAtLeast(0)
         val windowBottom = bounds.bottom.coerceAtMost(screenHeight)

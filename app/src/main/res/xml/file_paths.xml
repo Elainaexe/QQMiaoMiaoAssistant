@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- FileProvider 路径：用于把内置 Shizuku APK 暴露给系统安装器 -->
 <paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <files-path name="chat_attachments" path="direct_chat/attachments/" />
     <cache-path name="apk" path="apk/" />
   <files-path name="logs" path="exports/" />
 </paths>

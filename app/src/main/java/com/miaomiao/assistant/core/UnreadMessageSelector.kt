@@ -6,14 +6,25 @@ object UnreadMessageSelector {
 
     data class ReplyEvidence(val latestIncoming: String?, val visibleOutgoing: List<String>)
 
+    fun replyEvidence(bubbles: List<Bubble>, screenWidth: Int, screenHeight: Int,
+                      isAssistantMessage: (String) -> Boolean): ReplyEvidence =
+        replyEvidence(bubbles, screenWidth, screenHeight, null, "", isAssistantMessage)
+
     /** Sent-message evidence overrides ambiguous whole-row accessibility bounds. */
     fun replyEvidence(bubbles: List<Bubble>, screenWidth: Int, screenHeight: Int,
+                      expectedIncoming: String?, previousReply: String,
                       isAssistantMessage: (String) -> Boolean): ReplyEvidence {
         if (screenWidth <= 0 || screenHeight <= 0) return ReplyEvidence(null, emptyList())
         val visible = bubbles.filter { it.top in 0 until screenHeight }
-        val latest = incomingBubbles(visible, screenWidth).lastOrNull { !isAssistantMessage(it.text) }?.text
+        val latest = incomingBubbles(visible, screenWidth).lastOrNull { !isAssistantMessage(it.text) }
+        val previousTop = visible.filter { previousReply.isNotEmpty() && sameText(it.text, previousReply) &&
+            (it.left > screenWidth * 0.55f || isAssistantMessage(it.text)) }.maxOfOrNull { it.top }
+        // Keyboard/scrolling can expose an older incoming bubble above our previous reply.
+        // Its different text is not evidence of a NEW incoming message.
+        val stale = latest != null && expectedIncoming != null && !sameText(latest.text, expectedIncoming) &&
+            previousTop != null && latest.top < previousTop
         val outgoing = visible.filter { it.left > screenWidth * 0.55f || isAssistantMessage(it.text) }.map { it.text }
-        return ReplyEvidence(latest, outgoing)
+        return ReplyEvidence(if (stale) null else latest?.text, outgoing)
     }
 
     fun batchReadable(isGroup: Boolean?, scope: String): Boolean = isGroup == false ||

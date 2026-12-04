@@ -332,10 +332,13 @@ class FakeScreenOffService : Service() {
             // 触摸全部自己处理：没开 tapLock 时轻触即退出；开了则点屏只锁定、长按 3 秒才退出
             setOnTouchListener { _, ev -> onOverlayTouch(ev) }
         }
+        @Suppress("DEPRECATION")
+        val overlayType = if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            else WindowManager.LayoutParams.TYPE_PHONE
         val lp = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            overlayType,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
                 WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or

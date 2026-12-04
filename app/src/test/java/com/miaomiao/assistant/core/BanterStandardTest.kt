@@ -37,6 +37,35 @@ class BanterStandardTest {
         assertFalse(BanterPolicy.hasProfanity("直接说重点，理由呢"))
     }
 
+    @Test fun nicknamesTeaseAndClichesAreFlagged() {
+        assertTrue(BanterPolicy.teased("小鲸鱼"))
+        assertTrue(BanterPolicy.teased("小鲸鱼不哭不哭喵"))
+        assertFalse(BanterPolicy.teased("鲸落"))
+        assertTrue(BanterPolicy.cliche("这帽子扣得挺顺手，词穷了吧"))
+        val fish = AiPersonaCatalog.resolve("bigfish")
+        val soft = AiChatStylePolicy.issues("嗯，在端着碗呢，尾巴不收，就这么应你", "小鲸鱼", fish, emptyList(), emptyList(), true, BanterPolicy.HEAVY)
+        assertTrue(soft.any { it.code == "too_soft" })
+        val opening = AiChatStylePolicy.issues("我草泥马，傻逼，滚远点", "臭肥鱼", fish, emptyList(),
+            listOf("我草泥马，你妈的，滚"), true, BanterPolicy.HEAVY)
+        assertTrue(opening.any { it.code == "fixed_opening" })
+    }
+
+    @Test fun everyPersonaHasItsOwnFlavorPool() {
+        val personas = AiPersonaCatalog.all.filter { it.scenes.isNotEmpty() }
+        assertTrue(personas.size >= 10)
+        for (persona in personas) {
+            assertTrue(persona.id, BanterLexicon.flavor(persona).size >= 10)
+        }
+        assertTrue(BanterLexicon.flavor(AiPersonaCatalog.resolve("bigfish")).size >= 30)
+    }
+
+    @Test fun repeatedProfanityIsFlagged() {
+        val fish = AiPersonaCatalog.resolve("bigfish")
+        val loop = AiChatStylePolicy.issues("我草泥马，傻逼傻逼傻逼，嘴这么臭，滚去补课", "臭肥鱼", fish, emptyList(), emptyList(), true, BanterPolicy.HEAVY)
+        assertTrue(loop.any { it.code == "profanity_loop" })
+        assertFalse(BanterPolicy.profanityLoop("我草泥马，傻逼，嘴这么臭"))
+    }
+
     @Test fun weakDenialAndWeakWordsAreFlagged() {
         val fish = AiPersonaCatalog.resolve("bigfish")
         val weak = AiChatStylePolicy.issues("这称呼不收，理由呢？我草泥马，傻逼，还有别的吗", "臭肥鱼", fish, emptyList(), emptyList(), true, BanterPolicy.HEAVY)
@@ -49,7 +78,7 @@ class BanterStandardTest {
         assertFalse(BanterPolicy.adequate("理由呢？", BanterPolicy.LIGHT))
         assertTrue(BanterPolicy.adequate("这称呼不收。理由呢", BanterPolicy.LIGHT))
         assertFalse(BanterPolicy.adequate("直接说重点", BanterPolicy.NORMAL))
-        assertTrue(BanterPolicy.adequate("我草泥马，你妈的，理由呢？练过吧，还有吗", BanterPolicy.HEAVY))
+        assertTrue(BanterPolicy.adequate("我草泥马，你妈的，嘴这么臭，理由呢？练过吧，还有吗", BanterPolicy.HEAVY))
     }
 
     @Test fun pureLabelCorrectionIsFlagged() {
@@ -64,6 +93,15 @@ class BanterStandardTest {
             else listOf(AiChatStylePolicy.Issue("clause_piling", "堆句", weight = 3))
         }
         assertEquals("sharp", AiChatStylePolicy.better("sharp", "tame", evaluate = evaluate))
+    }
+
+    @Test fun lexiconOffersSeveralKindsAndPersonaFlavors() {
+        assertEquals(3, BanterPolicy.profanityKinds("我草泥马，傻逼，嘴这么臭"))
+        assertEquals(1, BanterPolicy.profanityKinds("傻逼傻逼傻逼"))
+        val fish = AiPersonaCatalog.resolve("bigfish")
+        assertTrue(BanterLexicon.flavor(fish).isNotEmpty())
+        assertTrue(BanterLexicon.examples(fish).toSet().size >= 6)
+        assertTrue(BanterLexicon.menu().contains("亲属"))
     }
 
     @Test fun heavyPromptRequiresFourHitsAndStrongLanguage() {

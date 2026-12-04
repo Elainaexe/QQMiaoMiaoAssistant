@@ -796,10 +796,10 @@ object FloatingWindow {
         v.background = GradientDrawable().apply {
             shape = GradientDrawable.OVAL
             if (v.tag == "hub_ball" && colorHex == "#CC4A3B32") {
-                colors = intArrayOf(Color.parseColor("#FFFFB74D"), Color.parseColor(colorHex), Color.parseColor("#FF6D4C41"))
+                colors = intArrayOf(AppTheme.color("#FFFFB74D"), AppTheme.color(colorHex), AppTheme.color("#FF6D4C41"))
                 orientation = GradientDrawable.Orientation.TL_BR
                 setStroke(dp(v.context, 2), Color.argb(220, 255, 255, 255))
-            } else setColor(Color.parseColor(colorHex))
+            } else setColor(AppTheme.color(colorHex))
         }
     }
 
@@ -807,7 +807,7 @@ object FloatingWindow {
         v.background = GradientDrawable().apply {
             shape = GradientDrawable.RECTANGLE
             cornerRadius = dp(v.context, 14).toFloat()
-            setColor(Color.parseColor(colorHex))
+            setColor(AppTheme.color(colorHex))
         }
     }
 

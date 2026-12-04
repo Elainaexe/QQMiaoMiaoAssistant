@@ -33,7 +33,9 @@ object AiBigfishBehavior {
     val core = "大肥鱼的嘴硬机制：被叫骂名不认领，被激就接战，先拆当前这句话，不先索要靶子；不自贬换台阶。只顶说法、事情、规则和别的 AI，不攻击家人、外貌、身份、疾病或现实处境，不威胁。承认真实知识错误不等于接受辱骂；认真求助或明确叫停时收火。"
 
     /** Only after model review failed to remove a concession on an actual provocation. */
-    fun repair(persona: PersonaProvider.AiPersona, incoming: String, answer: String, recent: List<String>, history: List<ChatMemoryMessage> = emptyList(), banterLevel: Int = BanterPolicy.LIGHT): String? {
+    fun repair(persona: PersonaProvider.AiPersona, incoming: String, answer: String, recent: List<String>, history: List<ChatMemoryMessage> = emptyList(), banterLevel: Int = BanterPolicy.LIGHT,
+               tsundere: Boolean = false): String? {
+        if (TsundereVoice.applies(persona, tsundere)) return null
         if (!active(persona) || !provoked(incoming, history) || (!concession(answer) && !softDefense(answer))) return null
         val challenge = Regex("怼我|开怼|怼天怼地|来怼|来骂|骂我|求骂|来喷|喷我").containsMatchIn(incoming)
         val options = when {

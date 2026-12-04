@@ -137,7 +137,7 @@ internal fun MainActivity.selfTestDialog() {
         setText("在吗")
     }
     com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
-        .setTitle("🧪 模拟来消息（只测匹配，不真发）")
+        .annotatedTitle("🧪 模拟来消息（只测匹配，不真发）")
         .setView(com.miaomiao.assistant.ui.UiAnnotations.watch(et))
         .setPositiveButton("测试") { _, _ ->
             val txt = et.text.toString().trim()
@@ -209,7 +209,7 @@ internal fun MainActivity.shareLatestQqNodeProbe() {
     val archives = QqNodeProbe.history(this)
     if (archives.isNotEmpty()) {
         val format = java.text.SimpleDateFormat("MM-dd HH:mm:ss", java.util.Locale.getDefault())
-        com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle("选择 QQ 页面采集记录（最近 12 次）")
+        com.miaomiao.assistant.ui.SettingsDialogBuilder(this).annotatedTitle("选择 QQ 页面采集记录（最近 12 次）")
             .setItems(archives.map { "${format.format(java.util.Date(it.lastModified()))} · ${it.length() / 1024} KB" }.toTypedArray()) { _, index ->
                 shareQqProbeFile(archives[index])
             }.setNegativeButton("取消", null).show()
@@ -297,9 +297,11 @@ internal fun MainActivity.installBundledShizuku() {
 }
 
 internal fun MainActivity.openUnknownAppSources() {
-    runCatching {
-        startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
-        return
+    if (android.os.Build.VERSION.SDK_INT >= 26) {
+        runCatching {
+            startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            return
+        }
     }
     startActivity(Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS))
 }

@@ -33,6 +33,7 @@ class RewriteProfileActivity : Activity() {
     private var dirty = false
 
     override fun onCreate(state: Bundle?) {
+        com.miaomiao.assistant.ui.AppTheme.apply(this)
         super.onCreate(state)
         cfg = AppConfig(this)
         list()

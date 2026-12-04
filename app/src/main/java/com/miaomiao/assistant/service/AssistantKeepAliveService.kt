@@ -41,18 +41,27 @@ object SessionRecovery {
         app = context.applicationContext
         if (!context.getSharedPreferences("assistant_session", 0).getBoolean("armed", false)) return false
         val cfg = AppConfig(context)
-        if (cfg.emergencyStop) { disarm(); return false }
+        if (cfg.emergencyStop) {
+            HistoryLog.add("后台恢复停止：紧急停止已开启")
+            disarm(); return false
+        }
         if (!AssistantRuntime.running) {
             val snapshot = runCatching { org.json.JSONObject(context.getSharedPreferences("assistant_session", 0).getString("settings", "{}")!!) }
                 .getOrElse { disarm(); HistoryLog.add("后台恢复停止：启动快照损坏，请重新启动助手"); return false }
             val baseline = EditionAgent.settings(cfg)
-            if (EditionAgent.isBridge(baseline) != snapshot.optBoolean("bridge", false)) { disarm(); return false }
+            if (EditionAgent.isBridge(baseline) != snapshot.optBoolean("bridge", false)) {
+                HistoryLog.add("后台恢复停止：当前 AI 通道与启动时不同，请重新启动助手")
+                disarm(); return false
+            }
             val settings = baseline.copy(keepScreenOff = snapshot.optBoolean("keepScreenOff", false),
                 standbyScanEnabled = snapshot.optBoolean("scan", false), triggerCurrentPage = snapshot.optBoolean("current", false),
                 triggerHeartbeat = snapshot.optBoolean("heartbeat", false), triggerNotification = snapshot.optBoolean("notification", false),
                 replyChannel = runCatching { ReplyChannel.valueOf(snapshot.optString("channel")) }.getOrDefault(baseline.replyChannel))
             val decision = StartupPlan.decide(settings)
-            if (decision.blocker != null) { disarm(); return false }
+            if (decision.blocker != null) {
+                HistoryLog.add("后台恢复停止：启动条件不满足（${decision.blocker}）")
+                disarm(); return false
+            }
             if (runCatching { ActionJournal.get(context) }.isFailure) {
                 HistoryLog.add("后台恢复停止：账本不可读取，原始数据保留")
                 disarm(); return false
@@ -60,6 +69,7 @@ object SessionRecovery {
             AssistantRuntime.start(settings, decision)
             HistoryLog.add("后台恢复：恢复用户上次启动的会话；未知结果不补发，历史消息不重放")
             if (settings.keepScreenOff && !FakeScreenOff.start(context, cfg.fakeOffDurationSec, persistent = true, tapLock = cfg.sleepTapLock)) {
+                HistoryLog.add("后台恢复失败：假息屏窗口启动失败；会话未开始自动操作")
                 AssistantRuntime.stop(); return false
             }
             EditionAgent.restored(context)
@@ -77,8 +87,9 @@ open class AssistantKeepAliveService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         override fun run() {
-            val restored = runCatching { SessionRecovery.restore(this@AssistantKeepAliveService) }.getOrElse {
-                DecisionLog.event("service", "", "restore", "FAILED_CLOSED")
+            val restored = runCatching { SessionRecovery.restore(this@AssistantKeepAliveService) }.getOrElse { problem ->
+                HistoryLog.add("后台恢复异常：保活服务阶段=${problem.javaClass.simpleName}")
+                DecisionLog.event("service", "", "restore", problem.javaClass.simpleName)
                 SessionRecovery.disarm(); false
             }
             if (!restored) { stopSelf(); return }

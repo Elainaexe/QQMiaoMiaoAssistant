@@ -29,8 +29,8 @@ fun Activity.showPersonaChoices(title: String, choices: List<Pair<String, String
             setPadding(dp(16), dp(14), dp(16), dp(14))
             background = GradientDrawable().apply {
                 cornerRadius = dp(12).toFloat()
-                setColor(Color.parseColor(if (index == selected) "#FFF0E6" else "#F6F4F2"))
-                setStroke(dp(1), Color.parseColor(if (index == selected) "#DF895D" else "#E7E1DC"))
+                setColor(AppTheme.color(this@showPersonaChoices, if (index == selected) "#FFF0E6" else "#F6F4F2"))
+                setStroke(dp(1), AppTheme.color(this@showPersonaChoices, if (index == selected) "#DF895D" else "#E7E1DC"))
             }
             val heading = LinearLayout(this@showPersonaChoices).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -40,19 +40,19 @@ fun Activity.showPersonaChoices(title: String, choices: List<Pair<String, String
                 text = name
                 textSize = 17f
                 typeface = Typeface.DEFAULT_BOLD
-                setTextColor(Color.parseColor("#4A3B32"))
+                setTextColor(AppTheme.color(this@showPersonaChoices, "#4A3B32"))
             }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
             if (index == selected) heading.addView(TextView(this@showPersonaChoices).apply {
                 text = "已选"
                 textSize = 13f
-                setTextColor(Color.parseColor("#A6532B"))
+                setTextColor(AppTheme.color(this@showPersonaChoices, "#A6532B"))
                 setPadding(dp(12), 0, 0, 0)
             })
             addView(heading)
             if (description.isNotBlank()) addView(TextView(this@showPersonaChoices).apply {
                 text = description
                 textSize = 14f
-                setTextColor(Color.parseColor("#6E625B"))
+                setTextColor(AppTheme.color(this@showPersonaChoices, "#6E625B"))
                 setLineSpacing(dp(3).toFloat(), 1f)
                 setPadding(0, dp(8), 0, 0)
             })

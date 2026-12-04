@@ -54,10 +54,10 @@ internal class GenshinLaunchCue(context: Context, private val handler: Handler) 
                 try {
                     if (requestFocus()) {
                         ready.start()
-                        HistoryLog.add("原神启动彩蛋：音频已开始，约1秒后显示启动提示")
+                        HistoryLog.add("原神启动提示：音频已开始，约1秒后显示启动提示")
                     } else {
                         releaseAudio()
-                        HistoryLog.add("原神启动彩蛋：当前音频焦点不可用，保留文字提示")
+                        HistoryLog.add("原神启动提示：当前音频焦点不可用，保留文字提示")
                     }
                 } catch (_: Exception) { releaseAudio() }
                 scheduleNotice()

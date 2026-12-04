@@ -18,7 +18,7 @@ data class ChatMemoryConversation(val name: String, val isGroup: Boolean) {
 }
 
 data class ChatMemoryMessage(val role: String, val text: String, val at: Long)
-data class ChatMemoryFact(val key: String, val text: String, val at: Long)
+data class ChatMemoryFact(val key: String, val text: String, val at: Long, val source: String = "")
 data class ChatMemoryContext(
     val messages: List<ChatMemoryMessage> = emptyList(),
     val facts: List<ChatMemoryFact> = emptyList(),
@@ -28,7 +28,7 @@ data class ChatMemoryContext(
 data class ChatMemoryProfile(
     val conversation: ChatMemoryConversation,
     val enabled: Boolean = false,
-    val maxMessages: Int = 20,
+    val maxMessages: Int = ChatMemoryPolicy.DEFAULT_MESSAGES,
     val messages: List<ChatMemoryMessage> = emptyList(),
     val facts: List<ChatMemoryFact> = emptyList(),
     val updatedAt: Long = 0L
@@ -47,7 +47,7 @@ data class ChatMemoryProfile(
         val next = (messages + ChatMemoryMessage("user", user, now) +
             ChatMemoryMessage("assistant", assistant, now)).takeLast(ChatMemoryPolicy.capacity(maxMessages))
         var nextFacts = if (conversation.isGroup) emptyList() else facts
-        if (!conversation.isGroup) ChatMemoryPolicy.extractFacts(incoming.take(500), now).forEach { fact ->
+        if (!conversation.isGroup) ChatMemoryPolicy.extractFacts(incoming.take(4000), now).forEach { fact ->
             nextFacts = ChatMemoryPolicy.mergeFact(nextFacts, fact)
         }
         return copy(messages = next, facts = nextFacts.takeLast(ChatMemoryPolicy.MAX_FACTS), updatedAt = now.coerceAtLeast(0L))
@@ -57,7 +57,11 @@ data class ChatMemoryProfile(
 /** 纯 Kotlin 逻辑，便于离线检验会话隔离、容量、迁移归属和敏感内容过滤。 */
 object ChatMemoryPolicy {
     const val MAX_CHATS = 100
-    const val MAX_FACTS = 16
+    const val MAX_FACTS = 128
+    const val DEFAULT_MESSAGES = 200
+    const val MAX_MESSAGES = 1000
+    const val MAX_CONTEXT_FACTS = 12
+    const val MAX_FACT_TEXT = 160
     const val MAX_CONTEXT_MESSAGES = 20
     private val credentials = Regex("验证码|校验码|动态密码|身份证|银行卡|API\\s*KEY|api[_-]?key|密钥|密码|token|secret|sk-[a-zA-Z0-9]{10,}", RegexOption.IGNORE_CASE)
     private val identityNumber = Regex("(?<!\\d)\\d{17}[\\dXx](?!\\d)")
@@ -65,11 +69,18 @@ object ChatMemoryPolicy {
         "称呼" to Regex("^(?:我叫|我的名字是|你可以叫我)\\s*(.{1,24})$"),
         "喜欢" to Regex("^(?:我喜欢|我爱好|我常玩)\\s*(.{1,40})$"),
         "不喜欢" to Regex("^(?:我不喜欢|我讨厌)\\s*(.{1,40})$"),
+        "不喜欢" to Regex("^我(?:已经)?不再喜欢\\s*(.{1,40})$"),
+        "喜欢" to Regex("^我(?:现在|其实|最)喜欢\\s*(.{1,40})$"),
         "近况" to Regex("^(?:我最近在玩|我最近在做|我正在做)\\s*(.{1,40})$"),
+        "学习" to Regex("^(?:我最近在学|我正在学|我在学|我学的专业是|我的专业是)\\s*(.{1,60})$"),
+        "项目" to Regex("^(?:我的项目是|我的项目叫|我正在开发|我在开发|我正在研究)\\s*(.{1,80})$"),
+        "计划" to Regex("^(?:我计划|我打算|我的目标是)\\s*(.{1,80})$"),
+        "饮食" to Regex("^我(?:(?:不吃|不能吃).{1,40}|对.{1,24}过敏)$"),
+        "生日" to Regex("^(?:我的生日是|我生日是)\\s*(.{1,24})$"),
         "身份" to Regex("^(?:我是|我的职业是)\\s*(.{1,32})$")
     )
 
-    fun capacity(value: Int): Int = value.coerceIn(4, 100).let { it - it % 2 }
+    fun capacity(value: Int): Int = value.coerceIn(4, MAX_MESSAGES).let { it - it % 2 }
     fun clean(value: String): String = value.replace('\u0000', ' ').trim().replace(Regex("\\s+"), " ").take(500)
     fun safeText(value: String): Boolean = value.isNotBlank() && !SafetyGuard.isSensitive(value) &&
         !credentials.containsMatchIn(value) && !identityNumber.containsMatchIn(value) &&
@@ -107,14 +118,16 @@ object ChatMemoryPolicy {
             val raw = sentence.value.trim()
             if (raw.endsWith('？') || raw.endsWith('?')) return@forEach
             val statement = raw.trimEnd('，', ',', '。', '.', '！', '!').trim()
+                .replace(Regex("^(?:请)?(?:帮我)?记住[：:，,]?\\s*"), "")
             if (statement.any { it in "“”\"「」『』" } ||
-                Regex("(?:吗|么|呢)$|^(?:如果|假如|要是)|我(?:以前|曾经)|我是不是|我叫(?:你|他|她)|我是(?:不是|觉得|说|想|希望)")
+                Regex("(?:吗|么|呢)$|^(?:如果|假如|要是)|我(?:以前|曾经|可能|也许|大概|好像)|我是不是|我叫(?:你|他|她)|我是(?:不是|觉得|说|想|希望)")
                     .containsMatchIn(statement)) return@forEach
             factPatterns.forEach patternLoop@ { (key, pattern) ->
                 val match = pattern.find(statement) ?: return@patternLoop
-                val value = clean(match.groupValues[1]).trim(' ', '，', ',', '。', '.', '！', '!', '？', '?').take(80)
-                if (value.length >= 2 && value !in setOf("什么", "怎么", "哪里", "吗", "呢") && safeText(value)) {
-                    result += ChatMemoryFact(key, "$key：$value", now)
+                val value = (if (key == "饮食") statement.removePrefix("我") else clean(match.groupValues[1]))
+                    .trim(' ', '，', ',', '。', '.', '！', '!', '？', '?').take(MAX_FACT_TEXT)
+                if (value.length >= (if (key == "称呼") 1 else 2) && value !in setOf("什么", "怎么", "哪里", "吗", "呢") && safeText(value)) {
+                    result += ChatMemoryFact(key, "$key：$value", now, clean(statement))
                 }
             }
         }
@@ -123,16 +136,46 @@ object ChatMemoryPolicy {
 
     internal fun mergeFact(existing: List<ChatMemoryFact>, fact: ChatMemoryFact): List<ChatMemoryFact> {
         if (existing.any { it.key.startsWith("手动:${fact.key}:") }) return existing
-        val preferences = fact.key in setOf("喜欢", "不喜欢")
+        val multiple = fact.key in setOf("喜欢", "不喜欢", "学习", "项目", "计划", "饮食")
         val opposite = if (fact.key == "喜欢") "不喜欢" else "喜欢"
         val value = fact.text.substringAfter('：')
         val merged = existing.filterNot {
-            if (preferences) (it.key == fact.key && it.text == fact.text) ||
-                (it.key == opposite && it.text.substringAfter('：') == value)
+            if (multiple) (it.key == fact.key && it.text == fact.text) ||
+                (fact.key in setOf("喜欢", "不喜欢") && it.key == opposite && it.text.substringAfter('：') == value)
             else it.key == fact.key
         } + fact
         val manual = merged.filter { it.key.startsWith("手动:") }
-        return manual + merged.filterNot { it.key.startsWith("手动:") }.takeLast((MAX_FACTS - manual.size).coerceAtLeast(0))
+        val core = merged.filter { it.key in setOf("称呼", "身份", "生日") }
+            .takeLast((MAX_FACTS - manual.size).coerceAtLeast(0))
+        return manual + core + merged.filterNot { it.key.startsWith("手动:") || it in core }
+            .takeLast((MAX_FACTS - manual.size - core.size).coerceAtLeast(0))
+    }
+
+    /** 保存容量与请求预算独立：核心身份少量常驻，其余按本轮话题检索。 */
+    fun relevantFacts(facts: List<ChatMemoryFact>, incoming: String): List<ChatMemoryFact> {
+        val safe = facts.filter { safeText(it.text) }
+        val terms = searchTerms(incoming)
+        val categories = mapOf(
+            "称呼" to listOf("名字", "叫什么", "称呼"), "身份" to listOf("职业", "身份", "工作"),
+            "喜欢" to listOf("爱好", "兴趣", "喜欢"), "不喜欢" to listOf("讨厌", "不喜欢"),
+            "学习" to listOf("学习", "专业", "学什么", "学的"), "项目" to listOf("项目", "开发", "进展"),
+            "计划" to listOf("计划", "打算", "目标"), "饮食" to listOf("饮食", "吃什么", "忌口", "过敏"),
+            "生日" to listOf("生日", "出生")
+        ).filterValues { words -> words.any(incoming::contains) }.keys
+        val core = safe.filter { it.key == "称呼" || it.key == "身份" ||
+            it.key.startsWith("手动:称呼:") || it.key.startsWith("手动:身份:") }.takeLast(3)
+        val ranked = safe.filter { it !in core }.map { fact ->
+            val category = if (fact.key.startsWith("手动:")) fact.key.substringAfter(':').substringBefore(':') else fact.key
+            val score = searchTerms(fact.text + " " + fact.source).intersect(terms).size + if (category in categories) 2 else 0
+            fact to score
+        }.filter { it.second > 0 }.sortedWith(compareByDescending<Pair<ChatMemoryFact, Int>> { it.second }
+            .thenByDescending { it.first.key.startsWith("手动:") }.thenByDescending { it.first.at }).map { it.first }
+        val fallback = safe.filter { it !in core && it !in ranked }
+            .sortedWith(compareByDescending<ChatMemoryFact> { it.key.startsWith("手动:") }.thenByDescending { it.at }).take(3)
+        var budget = 1200
+        return (core + ranked + fallback).distinct().take(MAX_CONTEXT_FACTS).filter {
+            if (it.text.length > budget) false else { budget -= it.text.length; true }
+        }
     }
 
     /** 最近六轮必带；更早的往来只挑和当前正文相关的四轮，保持角色顺序且限制请求体积。 */

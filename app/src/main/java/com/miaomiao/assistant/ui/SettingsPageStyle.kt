@@ -27,15 +27,10 @@ import com.miaomiao.assistant.R
 import java.lang.ref.WeakReference
 
 /** Presentation markers only; control values, IDs, tags and listeners stay with their owners. */
-internal class SettingsHeading(context: Context, val pageTitle: Boolean) : TextView(context)
+internal class SettingsHeading(context: Context, val pageTitle: Boolean) : androidx.appcompat.widget.AppCompatTextView(context)
 
-/** The home palette applied only to secondary pages and their custom dialog content. */
+/** Shared palette and spacing for secondary pages and their custom dialog content. */
 object SettingsPageStyle {
-    private val ink = Color.parseColor("#4A3B32")
-    private val muted = Color.parseColor("#77695F")
-    private val accent = Color.parseColor("#A9472A")
-    private val canvas = Color.parseColor("#FFFBF7")
-    private val disabled = Color.parseColor("#B8AAA0")
     private class PageHeader(context: Context) : LinearLayout(context)
 
     private fun Context.surface(fill: Int, radius: Int, stroke: Int? = null) = GradientDrawable().apply {
@@ -44,15 +39,13 @@ object SettingsPageStyle {
         if (stroke != null) setStroke(dp(1), stroke)
     }
 
-    private fun textColors(normal: Int) = ColorStateList(
-        arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()),
-        intArrayOf(disabled, normal)
-    )
-
     /** Group existing top-level sections without changing control order or RadioGroup children. */
     fun page(page: LinearLayout) {
         if (page.childCount == 0 || page.getChildAt(0) is PageHeader) return
         val context = page.context
+        val ink = AppTheme.color(context, "#4A3B32")
+        val muted = AppTheme.color(context, "#77695F")
+        val canvas = AppTheme.color(context, "#FFFBF7")
         val children = (0 until page.childCount).map(page::getChildAt)
         page.removeAllViews()
         page.setBackgroundColor(canvas)
@@ -67,13 +60,16 @@ object SettingsPageStyle {
         if (hasHeading) {
             val header = PageHeader(context).apply {
                 orientation = LinearLayout.VERTICAL
-                background = context.surface(Color.parseColor("#FFE8D7"), 18)
-                setPadding(context.dp(18), context.dp(18), context.dp(18), context.dp(16))
-                layoutParams = LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = context.dp(16) }
+                background = context.surface(AppTheme.color(context, "#FFE8D7"), 18)
+                setPadding(context.dp(18), context.dp(24), context.dp(18), context.dp(22))
+                layoutParams = LinearLayout.LayoutParams(-1, -2).apply {
+                    topMargin = context.dp(8); bottomMargin = context.dp(20)
+                }
             }
             heading!!.apply {
                 textSize = 21f
                 typeface = Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
                 setTextColor(ink)
                 setPadding(0, 0, 0, 0)
                 setLineSpacing(context.dp(3).toFloat(), 1f)
@@ -90,6 +86,7 @@ object SettingsPageStyle {
             // Keep the existing introductory note beside its title, including its annotation state.
             val intro = children.getOrNull(1)
             if (intro is TextView && intro !is Button && intro !is EditText && intro !is SettingsHeading) {
+                intro.gravity = Gravity.CENTER
                 header.addView(intro, LinearLayout.LayoutParams(-1, -2).apply { topMargin = context.dp(6) })
                 firstContent = 2
             }
@@ -122,10 +119,26 @@ object SettingsPageStyle {
         controls(page)
     }
 
+    /** Keep a standalone page's back control separate from its centred title banner. */
+    fun standalone(page: LinearLayout) {
+        val back = page.getChildAt(0) as? Button ?: return page(page)
+        page.removeView(back)
+        page(page)
+        page.addView(back, 0, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = page.context.dp(20) })
+        controls(back)
+    }
+
     /** Apply once per control; never replace input types, selected values or event listeners. */
     fun <T : View> controls(root: T): T {
         if (root.getTag(R.id.settings_control_styled) != true) {
             val context = root.context
+            val ink = AppTheme.color(context, "#4A3B32")
+            val muted = AppTheme.color(context, "#77695F")
+            val accent = AppTheme.color(context, "#A9472A")
+            val disabled = AppTheme.color(context, "#B8AAA0")
+            fun textColors(normal: Int) = ColorStateList(
+                arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()), intArrayOf(disabled, normal)
+            )
             when (root) {
                 is EditText -> with(context) {
                     root.apply {
@@ -137,7 +150,7 @@ object SettingsPageStyle {
                         backgroundTintList = null
                         background = StateListDrawable().apply {
                             addState(intArrayOf(android.R.attr.state_focused), surface(Color.WHITE, 12, accent))
-                            addState(intArrayOf(), surface(Color.parseColor("#FFFAF6"), 12, Color.parseColor("#EADDD2")))
+                            addState(intArrayOf(), surface(AppTheme.color(context, "#FFFAF6"), 12, AppTheme.color(context, "#EADDD2")))
                         }
                     }
                 }
@@ -153,7 +166,7 @@ object SettingsPageStyle {
                     buttonTintList = colors
                     if (this is Switch) {
                         thumbTintList = colors
-                        trackTintList = ColorStateList.valueOf(Color.parseColor("#E7C8B4"))
+                        trackTintList = ColorStateList.valueOf(AppTheme.color(context, "#E7C8B4"))
                     }
                 }
                 is Button -> button(root)
@@ -161,7 +174,7 @@ object SettingsPageStyle {
                 is TextView -> root.apply {
                     if (textSize / resources.displayMetrics.scaledDensity < 13f) textSize = 13f
                     if (currentTextColor == Color.BLACK || currentTextColor == Color.DKGRAY) setTextColor(ink)
-                    if (currentTextColor == Color.parseColor("#9B8B80")) setTextColor(muted)
+                    if (currentTextColor == AppTheme.color(context, "#9B8B80")) setTextColor(muted)
                     if (lineSpacingExtra == 0f) setLineSpacing(context.dp(3).toFloat(), 1f)
                 }
             }
@@ -172,6 +185,11 @@ object SettingsPageStyle {
     }
 
     fun button(button: Button) = with(button.context) {
+        val accent = AppTheme.color(this, "#A9472A")
+        val disabled = AppTheme.color(this, "#B8AAA0")
+        fun textColors(normal: Int) = ColorStateList(
+            arrayOf(intArrayOf(-android.R.attr.state_enabled), intArrayOf()), intArrayOf(disabled, normal)
+        )
         button.apply {
             isAllCaps = false
             textSize = 14f
@@ -183,10 +201,10 @@ object SettingsPageStyle {
             if (text.contains('\n')) gravity = Gravity.START or Gravity.CENTER_VERTICAL
             backgroundTintList = null
             val fill = StateListDrawable().apply {
-                addState(intArrayOf(-android.R.attr.state_enabled), surface(Color.parseColor("#F1ECE7"), 12))
-                addState(intArrayOf(), surface(Color.parseColor("#FFF1E7"), 12))
+                addState(intArrayOf(-android.R.attr.state_enabled), surface(AppTheme.color(this@with, "#F1ECE7"), 12))
+                addState(intArrayOf(), surface(AppTheme.color(this@with, "#FFF1E7"), 12))
             }
-            background = RippleDrawable(ColorStateList.valueOf(Color.parseColor("#224A3B32")), fill, null)
+            background = RippleDrawable(ColorStateList.valueOf(AppTheme.color(this@with, "#224A3B32")), fill, null)
             (layoutParams as? LinearLayout.LayoutParams)?.let { params ->
                 if ((parent as? LinearLayout)?.orientation == LinearLayout.VERTICAL) {
                     params.topMargin = maxOf(params.topMargin, dp(8))
@@ -198,6 +216,7 @@ object SettingsPageStyle {
 
     /** Custom editors keep the same dialog behavior, including controls added after an edit. */
     fun <T : View> dialogContent(root: T): T {
+        val canvas = AppTheme.color(root.context, "#FFFBF7")
         controls(root)
         if (root is ViewGroup) root.setBackgroundColor(canvas)
         if (root.getTag(R.id.settings_style_watched) != true) {

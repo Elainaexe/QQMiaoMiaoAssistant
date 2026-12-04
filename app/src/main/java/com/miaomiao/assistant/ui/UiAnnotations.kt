@@ -10,6 +10,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
 import android.widget.Button
+import android.widget.CompoundButton
 import android.widget.EditText
 import android.widget.TextView
 import com.miaomiao.assistant.R
@@ -19,7 +20,8 @@ import java.util.WeakHashMap
 /** Live UI preference shared by both editions. Never rewrites the text used by business logic. */
 object UiAnnotations {
     private enum class Kind { DESCRIPTION, LABEL, CONTENT }
-    private data class Presentation(val original: TransformationMethod?, var hiddenFrom: Int? = null)
+    private data class Presentation(val original: TransformationMethod?, var hiddenFrom: Int? = null,
+                                    var hint: CharSequence? = null, var hideHint: Boolean = false)
     private val views = WeakHashMap<TextView, Presentation>()
     private val main = Handler(Looper.getMainLooper())
     private var preferences: SharedPreferences? = null
@@ -47,6 +49,14 @@ object UiAnnotations {
     fun <T : TextView> label(view: T): T = mark(view, Kind.LABEL)
     fun <T : TextView> content(view: T): T = mark(view, Kind.CONTENT)
 
+    /** Only fields with a separate visible label opt in; placeholder examples are optional help. */
+    fun inputHint(view: EditText): EditText {
+        content(view)
+        views[view]?.apply { hint = view.hint; hideHint = true }
+        apply(view)
+        return view
+    }
+
     private fun <T : TextView> mark(view: T, kind: Kind): T {
         init(view.context)
         view.setTag(R.id.ui_annotation_kind, kind)
@@ -64,6 +74,17 @@ object UiAnnotations {
 
     private fun apply(view: TextView) {
         val state = views[view] ?: return
+        if (state.hideHint) {
+            if (enabled) {
+                if (view.hint == null && state.hint != null) view.hint = state.hint
+                else if (view.hint != null) state.hint = view.hint
+            } else {
+                if (view.hint != null) {
+                    state.hint = view.hint
+                    view.hint = null
+                }
+            }
+        }
         val kind = view.getTag(R.id.ui_annotation_kind) as? Kind ?: Kind.LABEL
         if (kind == Kind.DESCRIPTION && !enabled) {
             if (state.hiddenFrom == null) state.hiddenFrom = view.visibility
@@ -82,10 +103,10 @@ object UiAnnotations {
         if (root.getTag(R.id.ui_annotations_watched) == true) return root
         root.setTag(R.id.ui_annotations_watched, true)
         fun scan(view: View) {
-            if (view is TextView && view !is EditText) {
+            if (view is TextView) {
                 if (view.getTag(R.id.ui_annotation_kind) != null) apply(view)
                 // Multiline rows carry names, facts or message excerpts rather than inline help.
-                else if (view is Button && !view.text.contains('\n')) label(view)
+                else if (view is CompoundButton || (view is Button && !view.text.contains('\n'))) label(view)
             }
             if (view is ViewGroup) for (i in 0 until view.childCount) scan(view.getChildAt(i))
         }

@@ -1,0 +1,327 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="ThemeOverlay.Miaomiao.Warm" parent="">
+        <item name="colorPrimary">#FFE8D7</item>
+        <item name="colorPrimaryVariant">#B95535</item>
+        <item name="colorOnPrimary">#4A3B32</item>
+        <item name="colorSecondary">#A9472A</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#4A3B32</item>
+        <item name="android:colorAccent">#A9472A</item>
+        <item name="android:colorBackground">#FFFBF7</item>
+        <item name="android:colorBackgroundFloating">#FFFFFF</item>
+        <item name="android:textColorPrimary">#4A3B32</item>
+        <item name="android:textColorSecondary">#77695F</item>
+        <item name="android:textColorHint">#77695F</item>
+        <item name="android:colorControlActivated">#A9472A</item>
+        <item name="android:colorControlNormal">#77695F</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="ThemeOverlay.Miaomiao.Ocean" parent="">
+        <item name="colorPrimary">#DFEBFF</item>
+        <item name="colorPrimaryVariant">#3268B0</item>
+        <item name="colorOnPrimary">#27384D</item>
+        <item name="colorSecondary">#285A9D</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#27384D</item>
+        <item name="android:colorAccent">#285A9D</item>
+        <item name="android:colorBackground">#F7FAFF</item>
+        <item name="android:colorBackgroundFloating">#FFFFFF</item>
+        <item name="android:textColorPrimary">#27384D</item>
+        <item name="android:textColorSecondary">#626F80</item>
+        <item name="android:textColorHint">#626F80</item>
+        <item name="android:colorControlActivated">#285A9D</item>
+        <item name="android:colorControlNormal">#626F80</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="ThemeOverlay.Miaomiao.Mint" parent="">
+        <item name="colorPrimary">#DCF1E5</item>
+        <item name="colorPrimaryVariant">#2D7755</item>
+        <item name="colorOnPrimary">#293E33</item>
+        <item name="colorSecondary">#246748</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#293E33</item>
+        <item name="android:colorAccent">#246748</item>
+        <item name="android:colorBackground">#F7FCF9</item>
+        <item name="android:colorBackgroundFloating">#FFFFFF</item>
+        <item name="android:textColorPrimary">#293E33</item>
+        <item name="android:textColorSecondary">#62746A</item>
+        <item name="android:textColorHint">#62746A</item>
+        <item name="android:colorControlActivated">#246748</item>
+        <item name="android:colorControlNormal">#62746A</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="ThemeOverlay.Miaomiao.Lilac" parent="">
+        <item name="colorPrimary">#EBE2FA</item>
+        <item name="colorPrimaryVariant">#7D50A8</item>
+        <item name="colorOnPrimary">#3D304C</item>
+        <item name="colorSecondary">#704599</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#3D304C</item>
+        <item name="android:colorAccent">#704599</item>
+        <item name="android:colorBackground">#FBF9FF</item>
+        <item name="android:colorBackgroundFloating">#FFFFFF</item>
+        <item name="android:textColorPrimary">#3D304C</item>
+        <item name="android:textColorSecondary">#72657F</item>
+        <item name="android:textColorHint">#72657F</item>
+        <item name="android:colorControlActivated">#704599</item>
+        <item name="android:colorControlNormal">#72657F</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="ThemeOverlay.Miaomiao.Rose" parent="">
+        <item name="colorPrimary">#FBE0EA</item>
+        <item name="colorPrimaryVariant">#AC4B70</item>
+        <item name="colorOnPrimary">#4B303B</item>
+        <item name="colorSecondary">#9B3E62</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#4B303B</item>
+        <item name="android:colorAccent">#9B3E62</item>
+        <item name="android:colorBackground">#FFF9FB</item>
+        <item name="android:colorBackgroundFloating">#FFFFFF</item>
+        <item name="android:textColorPrimary">#4B303B</item>
+        <item name="android:textColorSecondary">#806673</item>
+        <item name="android:textColorHint">#806673</item>
+        <item name="android:colorControlActivated">#9B3E62</item>
+        <item name="android:colorControlNormal">#806673</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="ThemeOverlay.Miaomiao.Stone" parent="">
+        <item name="colorPrimary">#E8EAED</item>
+        <item name="colorPrimaryVariant">#596575</item>
+        <item name="colorOnPrimary">#303640</item>
+        <item name="colorSecondary">#4F5968</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#303640</item>
+        <item name="android:colorAccent">#4F5968</item>
+        <item name="android:colorBackground">#FAFAFA</item>
+        <item name="android:colorBackgroundFloating">#FFFFFF</item>
+        <item name="android:textColorPrimary">#303640</item>
+        <item name="android:textColorSecondary">#69717D</item>
+        <item name="android:textColorHint">#69717D</item>
+        <item name="android:colorControlActivated">#4F5968</item>
+        <item name="android:colorControlNormal">#69717D</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="ThemeOverlay.Miaomiao.Ice" parent="">
+        <item name="colorPrimary">#D9F0F8</item>
+        <item name="colorPrimaryVariant">#296E88</item>
+        <item name="colorOnPrimary">#283D46</item>
+        <item name="colorSecondary">#21647D</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#283D46</item>
+        <item name="android:colorAccent">#21647D</item>
+        <item name="android:colorBackground">#F5FCFF</item>
+        <item name="android:colorBackgroundFloating">#FFFFFF</item>
+        <item name="android:textColorPrimary">#283D46</item>
+        <item name="android:textColorSecondary">#5C717B</item>
+        <item name="android:textColorHint">#5C717B</item>
+        <item name="android:colorControlActivated">#21647D</item>
+        <item name="android:colorControlNormal">#5C717B</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="ThemeOverlay.Miaomiao.Teal" parent="">
+        <item name="colorPrimary">#D6EFEC</item>
+        <item name="colorPrimaryVariant">#28746B</item>
+        <item name="colorOnPrimary">#293E3B</item>
+        <item name="colorSecondary">#21675F</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#293E3B</item>
+        <item name="android:colorAccent">#21675F</item>
+        <item name="android:colorBackground">#F5FCFB</item>
+        <item name="android:colorBackgroundFloating">#FFFFFF</item>
+        <item name="android:textColorPrimary">#293E3B</item>
+        <item name="android:textColorSecondary">#5E736F</item>
+        <item name="android:textColorHint">#5E736F</item>
+        <item name="android:colorControlActivated">#21675F</item>
+        <item name="android:colorControlNormal">#5E736F</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="ThemeOverlay.Miaomiao.Jade" parent="">
+        <item name="colorPrimary">#E1EFD5</item>
+        <item name="colorPrimaryVariant">#54753C</item>
+        <item name="colorOnPrimary">#323E2C</item>
+        <item name="colorSecondary">#486832</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#323E2C</item>
+        <item name="android:colorAccent">#486832</item>
+        <item name="android:colorBackground">#F8FCF5</item>
+        <item name="android:colorBackgroundFloating">#FFFFFF</item>
+        <item name="android:textColorPrimary">#323E2C</item>
+        <item name="android:textColorSecondary">#68715E</item>
+        <item name="android:textColorHint">#68715E</item>
+        <item name="android:colorControlActivated">#486832</item>
+        <item name="android:colorControlNormal">#68715E</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="ThemeOverlay.Miaomiao.Olive" parent="">
+        <item name="colorPrimary">#ECECCE</item>
+        <item name="colorPrimaryVariant">#6C7031</item>
+        <item name="colorOnPrimary">#3C3D2B</item>
+        <item name="colorSecondary">#626528</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#3C3D2B</item>
+        <item name="android:colorAccent">#626528</item>
+        <item name="android:colorBackground">#FCFCF5</item>
+        <item name="android:colorBackgroundFloating">#FFFFFF</item>
+        <item name="android:textColorPrimary">#3C3D2B</item>
+        <item name="android:textColorSecondary">#71715D</item>
+        <item name="android:textColorHint">#71715D</item>
+        <item name="android:colorControlActivated">#626528</item>
+        <item name="android:colorControlNormal">#71715D</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="ThemeOverlay.Miaomiao.Lemon" parent="">
+        <item name="colorPrimary">#FFF0BE</item>
+        <item name="colorPrimaryVariant">#896826</item>
+        <item name="colorOnPrimary">#443A28</item>
+        <item name="colorSecondary">#80601C</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#443A28</item>
+        <item name="android:colorAccent">#80601C</item>
+        <item name="android:colorBackground">#FFFDF4</item>
+        <item name="android:colorBackgroundFloating">#FFFFFF</item>
+        <item name="android:textColorPrimary">#443A28</item>
+        <item name="android:textColorSecondary">#796C54</item>
+        <item name="android:textColorHint">#796C54</item>
+        <item name="android:colorControlActivated">#80601C</item>
+        <item name="android:colorControlNormal">#796C54</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="ThemeOverlay.Miaomiao.Amber" parent="">
+        <item name="colorPrimary">#F8E5BF</item>
+        <item name="colorPrimaryVariant">#95602A</item>
+        <item name="colorOnPrimary">#463729</item>
+        <item name="colorSecondary">#86531D</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#463729</item>
+        <item name="android:colorAccent">#86531D</item>
+        <item name="android:colorBackground">#FFFBF4</item>
+        <item name="android:colorBackgroundFloating">#FFFFFF</item>
+        <item name="android:textColorPrimary">#463729</item>
+        <item name="android:textColorSecondary">#7B6A58</item>
+        <item name="android:textColorHint">#7B6A58</item>
+        <item name="android:colorControlActivated">#86531D</item>
+        <item name="android:colorControlNormal">#7B6A58</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="ThemeOverlay.Miaomiao.Peach" parent="">
+        <item name="colorPrimary">#FFE0CC</item>
+        <item name="colorPrimaryVariant">#A65133</item>
+        <item name="colorOnPrimary">#49362C</item>
+        <item name="colorSecondary">#9A482C</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#49362C</item>
+        <item name="android:colorAccent">#9A482C</item>
+        <item name="android:colorBackground">#FFFAF6</item>
+        <item name="android:colorBackgroundFloating">#FFFFFF</item>
+        <item name="android:textColorPrimary">#49362C</item>
+        <item name="android:textColorSecondary">#7C685D</item>
+        <item name="android:textColorHint">#7C685D</item>
+        <item name="android:colorControlActivated">#9A482C</item>
+        <item name="android:colorControlNormal">#7C685D</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="ThemeOverlay.Miaomiao.Coral" parent="">
+        <item name="colorPrimary">#FCDDD7</item>
+        <item name="colorPrimaryVariant">#AD4D44</item>
+        <item name="colorOnPrimary">#4B3330</item>
+        <item name="colorSecondary">#A13F38</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#4B3330</item>
+        <item name="android:colorAccent">#A13F38</item>
+        <item name="android:colorBackground">#FFF8F7</item>
+        <item name="android:colorBackgroundFloating">#FFFFFF</item>
+        <item name="android:textColorPrimary">#4B3330</item>
+        <item name="android:textColorSecondary">#806561</item>
+        <item name="android:textColorHint">#806561</item>
+        <item name="android:colorControlActivated">#A13F38</item>
+        <item name="android:colorControlNormal">#806561</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="ThemeOverlay.Miaomiao.Berry" parent="">
+        <item name="colorPrimary">#F4DDE9</item>
+        <item name="colorPrimaryVariant">#A24778</item>
+        <item name="colorOnPrimary">#483040</item>
+        <item name="colorSecondary">#963D6C</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#483040</item>
+        <item name="android:colorAccent">#963D6C</item>
+        <item name="android:colorBackground">#FFF8FB</item>
+        <item name="android:colorBackgroundFloating">#FFFFFF</item>
+        <item name="android:textColorPrimary">#483040</item>
+        <item name="android:textColorSecondary">#7D6272</item>
+        <item name="android:textColorHint">#7D6272</item>
+        <item name="android:colorControlActivated">#963D6C</item>
+        <item name="android:colorControlNormal">#7D6272</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="ThemeOverlay.Miaomiao.Grape" parent="">
+        <item name="colorPrimary">#EBDDF1</item>
+        <item name="colorPrimaryVariant">#85539A</item>
+        <item name="colorOnPrimary">#423149</item>
+        <item name="colorSecondary">#79488D</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#423149</item>
+        <item name="android:colorAccent">#79488D</item>
+        <item name="android:colorBackground">#FCF9FE</item>
+        <item name="android:colorBackgroundFloating">#FFFFFF</item>
+        <item name="android:textColorPrimary">#423149</item>
+        <item name="android:textColorSecondary">#76657D</item>
+        <item name="android:textColorHint">#76657D</item>
+        <item name="android:colorControlActivated">#79488D</item>
+        <item name="android:colorControlNormal">#76657D</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="ThemeOverlay.Miaomiao.Indigo" parent="">
+        <item name="colorPrimary">#E1E4FA</item>
+        <item name="colorPrimaryVariant">#5A62A8</item>
+        <item name="colorOnPrimary">#30364B</item>
+        <item name="colorSecondary">#4E559A</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#30364B</item>
+        <item name="android:colorAccent">#4E559A</item>
+        <item name="android:colorBackground">#F9FAFF</item>
+        <item name="android:colorBackgroundFloating">#FFFFFF</item>
+        <item name="android:textColorPrimary">#30364B</item>
+        <item name="android:textColorSecondary">#656C80</item>
+        <item name="android:textColorHint">#656C80</item>
+        <item name="android:colorControlActivated">#4E559A</item>
+        <item name="android:colorControlNormal">#656C80</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+    <style name="ThemeOverlay.Miaomiao.Cocoa" parent="">
+        <item name="colorPrimary">#EDE1D5</item>
+        <item name="colorPrimaryVariant">#886247</item>
+        <item name="colorOnPrimary">#40352D</item>
+        <item name="colorSecondary">#79553D</item>
+        <item name="colorOnSecondary">#FFFFFF</item>
+        <item name="colorSurface">#FFFFFF</item>
+        <item name="colorOnSurface">#40352D</item>
+        <item name="android:colorAccent">#79553D</item>
+        <item name="android:colorBackground">#FCFAF7</item>
+        <item name="android:colorBackgroundFloating">#FFFFFF</item>
+        <item name="android:textColorPrimary">#40352D</item>
+        <item name="android:textColorSecondary">#75695E</item>
+        <item name="android:textColorHint">#75695E</item>
+        <item name="android:colorControlActivated">#79553D</item>
+        <item name="android:colorControlNormal">#75695E</item>
+        <item name="android:windowLightStatusBar">true</item>
+    </style>
+</resources>

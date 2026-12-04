@@ -188,6 +188,7 @@ object AutoReplyEngine {
         val aiCircuitOpen = aiCircuitOpen(cfg)
         val plan = ReplyPipeline.decide(ReplyInput(
             ruleMatched = rule != null,
+            aiCostBlockReason = AiReply.automaticReplyBlockReason(cfg),
             aiReady = aiReadyForChat,
             aiReason = aiDecision.reason.takeIf { !aiReadyForChat },
             aiBudgetOk = aiBudgetOk,
@@ -342,8 +343,9 @@ object AutoReplyEngine {
             var sendScheduled = false
             try {
                 val aiPersona = PersonaProvider.reply(cfg)
-                val bubblePlan = AiBubblePolicy.plan(cfg.aiMultiBubble, burst?.texts?.size ?: 1)
-                val reply = AiReply.generate(cfg, text, chatName, isGroup, personaSnapshot = aiPersona, burst = burst, replyPlan = bubblePlan)
+                val bubblePlan = AiBubblePolicy.plan(cfg.aiMultiBubble, burst?.texts?.size ?: 1, maxBubbles = cfg.aiMaxBubbles)
+                var aiFailure: AiFailurePolicy.Failure? = null
+                val reply = AiReply.generate(cfg, text, chatName, isGroup, personaSnapshot = aiPersona, burst = burst, replyPlan = bubblePlan, onFailure = { aiFailure = it })
                 if (!AssistantRuntime.running || AssistantRuntime.generation != runId || svc.isUserTakeoverActive() ||
                     PersonaProvider.reply(cfg) != aiPersona) {
                     val reason = when {
@@ -361,7 +363,20 @@ object AutoReplyEngine {
                     return@Thread
                 }
                 if (reply == null) {
-                    markAiFailure(cfg)
+                    if (aiFailure?.countsAsServiceFailure != false) markAiFailure(cfg)
+                    if (aiFailure?.code == -4) {
+                        val localBlock = localReplyBlockReason(svc,cfg,chatName,isGroup,text,mentionEvidence)
+                        val rule = if (localBlock == null) matchingRule(cfg,text) else null
+                        if (rule != null) {
+                            sendMatchedRule(svc,cfg,text,chatName,rule,pendingKey,occurrenceId,isGroup,burst = burst,mentionEvidence = mentionEvidence)
+                            sendScheduled = true
+                        } else HistoryLog.add("AI 回复暂停[$chatName]：${aiFailure?.reason}；未发送备用话术")
+                        return@Thread
+                    }
+                    if (aiFailure?.permitsFallback == false) {
+                        HistoryLog.add("AI 回复暂停[$chatName]：${aiFailure?.reason}；不计连续失败，不熔断，不发送规则或备用话术")
+                        return@Thread
+                    }
                     val localBlock = localReplyBlockReason(svc, cfg, chatName, isGroup, text, mentionEvidence)
                     val fallbackRule = if (localBlock == null && cfg.replyMode == 3) matchingRule(cfg, text) else null
                     when {
@@ -384,7 +399,7 @@ object AutoReplyEngine {
                     val chat = normalizeChat(chatName)
                     markChatReplyTime(chat)
                     markPendingWatermarks(chat, text, pendingKey)
-                    sendAiBubbles(svc, cfg, reply, chat, text, aiPersona, runId, bubblePlan, checkIncoming = burst != null, actionIdentity = ledgerIdentity(cfg, chat, text, occurrenceId),
+                    sendAiBubbles(svc, cfg, reply, chat, text, aiPersona, runId, bubblePlan, isGroup, checkIncoming = true, actionIdentity = ledgerIdentity(cfg, chat, text, occurrenceId),
                         policyCheck = { aiAllowed(cfg, chatName, isGroup, text, mentionEvidence, checkRate = false).takeUnless { it.allowed }?.reason }, onFirstSent = {
                         ReplyWatermark.markReplied(chat, text, occurrenceId)
                         markBurstReplied(chat, burst)
@@ -715,31 +730,36 @@ object AutoReplyEngine {
     /** One observed incoming turn, one bounded plan. Partial success never resends earlier bubbles. */
     private fun sendAiBubbles(svc: QQAccessibilityService, cfg: AppConfig, answer: String, chat: String,
                               incoming: String, persona: PersonaProvider.AiPersona, runId: Long,
-                              bubblePlan: AiBubblePolicy.Plan, checkIncoming: Boolean = false, actionIdentity: String = "", policyCheck: () -> String?, onFirstSent: () -> Unit, onFinished: (String) -> Unit) {
-        val parts = AiBubblePolicy.split(answer, bubblePlan.enabled && cfg.aiMultiBubble, bubblePlan.targetCount)
+                              bubblePlan: AiBubblePolicy.Plan, isGroup: Boolean?, checkIncoming: Boolean = false, actionIdentity: String = "", policyCheck: () -> String?, onFirstSent: () -> Unit, onFinished: (String) -> Unit) {
+        val parts = AiBubblePolicy.split(answer, bubblePlan.enabled && cfg.aiMultiBubble, minOf(bubblePlan.targetCount, cfg.aiMaxBubbles))
         val sent = mutableListOf<String>()
         if (parts.size > 1) {
             svc.beginReplyBatch(runId)
             HistoryLog.add("AI 多气泡[$chat]：计划 ${parts.size} 条，每条发送前重新核对会话、草稿、开关与来信；仍遵守每分钟上限")
         }
-        fun finish() {
+        val finished = java.util.concurrent.atomic.AtomicBoolean(false)
+        fun finish(reason: String? = null) {
+            if (!finished.compareAndSet(false, true)) return
+            val saved = AiReply.interruptedReplies.remember(chat, isGroup, runId, persona,
+                parts.drop(sent.size), reason, System.currentTimeMillis())
             svc.endReplyBatch(runId)
-            if (parts.size > 1) HistoryLog.add("AI 多气泡[$chat]：发送点击成功 ${sent.size}/${parts.size}；记忆仅保存已发送部分，未完成部分不自动补发")
+            if (saved > 0) HistoryLog.add("AI 续接[$chat]：已点击发送 ${sent.size} 条，剩余 $saved 条已作为未发送草稿留给下一轮重写；不自动补发旧内容")
+            if (parts.size > 1) HistoryLog.add("AI 多气泡[$chat]：发送点击成功 ${sent.size}/${parts.size}；剩余 ${parts.size - sent.size} 条未发送；原因=${reason ?: "流程完成"}；记忆仅保存已发送部分，不自动补发")
             onFinished(sent.joinToString("\n"))
         }
         fun send(index: Int) {
             if (AssistantRuntime.generation != runId || !AssistantRuntime.running ||
-                PersonaProvider.reply(cfg) != persona || (index > 0 && !cfg.aiMultiBubble)) { finish(); return }
+                PersonaProvider.reply(cfg) != persona || (index > 0 && !cfg.aiMultiBubble)) { finish("运行、人格或分条设置已改变"); return }
+            val continuation = if (index > 0) AiBubblePolicy.Continuation(incoming, parts[index - 1])
+                else if (checkIncoming) AiBubblePolicy.Continuation(incoming, "", requiresMultiBubble = false) else null
             sendDelayed(svc, cfg, parts[index], chat, actionIdentity = "$actionIdentity:$index",
                 minimumDelayMs = if (index == 0) AiConversationPolicy.replyDelayMs(answer, cfg.aiReplyDelaySec) else kotlin.random.Random.nextLong(1200L, 2401L),
                 achievementSource = if (index == 0) ReplySource.AI else null,
                 achievementPersona = if (persona.customized) "" else persona.name,
-                continuation = if (index > 0) AiBubblePolicy.Continuation(incoming, parts[index - 1])
-                    else if (checkIncoming) AiBubblePolicy.Continuation(incoming, "", requiresMultiBubble = false)
-                    else null, runId = runId,
+                continuation = continuation, runId = runId,
                 expectedPersona = persona, policyCheck = policyCheck,
                 onSent = { sent += parts[index]; if (index == 0) onFirstSent() },
-                onFinished = { ok -> if (ok && index < parts.lastIndex) send(index + 1) else finish() })
+                onFinished = { ok -> if (ok && index < parts.lastIndex) send(index + 1) else finish(if (ok) null else continuation?.blockReason ?: "发送中断，见前述取消原因") })
         }
         send(0)
     }

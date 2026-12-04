@@ -3,6 +3,7 @@ package com.miaomiao.assistant.config
 import android.content.Context
 import android.content.SharedPreferences
 import com.miaomiao.assistant.core.ChatTypeMemoryPolicy
+import com.miaomiao.assistant.core.AiEndpoint
 import com.miaomiao.assistant.core.ChatMemoryStore
 import com.miaomiao.assistant.core.AiPersonaCatalog
 import com.miaomiao.assistant.core.AiPersonaTastes
@@ -25,22 +26,20 @@ import java.util.Locale
  */
 class AppConfig private constructor(context: Context, private val sp: SharedPreferences) {
     constructor(context: Context) : this(context,
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)) {
-        sanitizeForBasic(sp)
-        // Earlier editions used both preferences and private files for pending work.
-        listOf("proactive_queue.json", "proactive_dispatch.json", "proactive_queue", "proactive_dispatch").forEach {
-            File(applicationContext.filesDir, it).takeIf { file -> file.isFile }?.delete()
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE))
+
+    init {
+        ReplyTimingSettings.migrate(sp)
+        if (!sp.getBoolean("ai_flash_default_v1", false)) {
+            val base = sp.getString(KEY_AI_BASE_URL, "").orEmpty()
+            val previous = sp.getString(KEY_AI_MODEL, "").orEmpty()
+            val migrated = AiEndpoint.migrateLegacyDefault(base, previous)
+            sp.edit().apply {
+                if (migrated != previous) putString(KEY_AI_MODEL, migrated)
+                putBoolean("ai_flash_default_v1", true)
+            }.apply()
         }
     }
-
-    private fun sanitizeForBasic(preferences: SharedPreferences) {
-        val values = preferences.all
-        val allowed = com.miaomiao.assistant.core.BasicEditionPolicy.sanitizeForBasic(values)
-        val keys = values.keys - allowed.keys
-        if (keys.isNotEmpty()) check(preferences.edit().apply { keys.forEach { remove(it) } }.commit())
-    }
-
-    init { ReplyTimingSettings.migrate(sp) }
 
     val applicationContext: Context = context.applicationContext
 
@@ -194,6 +193,7 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         const val KEY_SHOW_UI_ANNOTATIONS = "show_ui_annotations"
         const val KEY_DEBUG_LOGS = "debug_logs"
         const val KEY_MISCHIEF_ENABLED = "mischief_enabled"
+        const val KEY_GAME_LAUNCH_HINT_ENABLED = "game_launch_hint_enabled"
         const val KEY_ACHIEVEMENT_DATA = "achievement_data"
         const val KEY_ACHIEVEMENT_TOAST = "achievement_toast_enabled"
         const val KEY_HIDDEN_ACHIEVEMENT_HINTS = "hidden_achievement_hints"
@@ -589,6 +589,11 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         get() = sp.getBoolean(KEY_MISCHIEF_ENABLED, false)
         set(v) = sp.edit().putBoolean(KEY_MISCHIEF_ENABLED, v).apply()
 
+    /** 助手运行期间的游戏启动提示，独立于彩蛋，默认开启。 */
+    var gameLaunchHintEnabled: Boolean
+        get() = sp.getBoolean(KEY_GAME_LAUNCH_HINT_ENABLED, true)
+        set(v) = sp.edit().putBoolean(KEY_GAME_LAUNCH_HINT_ENABLED, v).apply()
+
     var achievementDataJson: String
         get() = sp.getString(KEY_ACHIEVEMENT_DATA, "{\"stats\":{},\"unlocked\":{}}")
             ?: "{\"stats\":{},\"unlocked\":{}}"
@@ -632,11 +637,28 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
     var aiBaseUrl: String
         get() = sp.getString(KEY_AI_BASE_URL, "") ?: ""
         set(v) = sp.edit().putString(KEY_AI_BASE_URL, v).apply()
+    /** Daily cap in CNY; zero keeps existing installations unlimited until explicitly configured. */
+    var aiBudgetYuan: String
+        get() = sp.getString("ai_budget_yuan", "0") ?: "0"
+        set(v) { require(com.miaomiao.assistant.core.usage.AiPriceTable.yuanMicros(v) != null); check(sp.edit().putString("ai_budget_yuan", v.trim()).commit()) }
+    var aiPriceTableJson: String
+        get() = sp.getString("ai_price_table", "{}") ?: "{}"
+        set(v) { val entries = com.miaomiao.assistant.core.StructuredJson.obj(v)
+            require(entries.size <= 100)
+            entries.forEach { (key, value) ->
+                require(key.length <= 1000)
+                val entry = value as Map<*, *>
+                com.miaomiao.assistant.core.usage.AiPriceTable.Price(entry["hit"] as String, entry["miss"] as String, entry["output"] as String)
+            }
+            check(sp.edit().putString("ai_price_table", v).commit()) }
+    val aiUsageBase: String get() = aiBaseUrl
+    val aiUsageModel: String get() = AiEndpoint.modelName(aiBaseUrl, aiModel)
+
     var aiApiKey: String
         get() = sp.getString(KEY_AI_API_KEY, "") ?: ""
         set(v) = sp.edit().putString(KEY_AI_API_KEY, v).apply()
     var aiModel: String
-        get() = sp.getString(KEY_AI_MODEL, "gpt-4o-mini") ?: "gpt-4o-mini"
+        get() = sp.getString(KEY_AI_MODEL, null) ?: AiEndpoint.defaultModel(aiBaseUrl)
         set(v) = sp.edit().putString(KEY_AI_MODEL, v).apply()
     /** 默认不改变已有模型行为；原生 DeepSeek chat 支持显式按需/开/关，其它服务不猜协议。 */
     var aiThinkingMode: String
@@ -819,12 +841,22 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         get() = aiBanterLevel >= 0
         set(v) { aiBanterLevel = if (v) maxOf(0, aiBanterLevel) else -1 }
 
+    // COMMON-BEGIN: config.tsundere
+    /** 傲娇模式：只对内置蓝色大肥鱼生效，叠加在吐槽档位上；其它人格看不到这项。 */
+    var aiTsundere: Boolean
+        get() = sp.getBoolean("ai_tsundere", false)
+        set(v) = sp.edit().putBoolean("ai_tsundere", v).apply()
+
+    // COMMON-END: config.tsundere
     // ---------- AI 主动行为 ----------
     var aiMultiBubble: Boolean
         // The old opt-in sentence splitter is replaced by default-on count variation.
         // A separate key lets existing installations adopt it once; later user choices persist.
         get() = sp.getBoolean("ai_bubble_variation_v2", true)
         set(v) = sp.edit().putBoolean("ai_bubble_variation_v2", v).putBoolean("ai_multi_bubble", v).apply()
+    var aiMaxBubbles: Int
+        get() = com.miaomiao.assistant.core.AiBubblePolicy.normalizeLimit(sp.getInt("ai_max_bubbles", 7))
+        set(v) = sp.edit().putInt("ai_max_bubbles", com.miaomiao.assistant.core.AiBubblePolicy.normalizeLimit(v)).apply()
     internal val proactiveQueueJson: String get() = sp.getString("proactive_queue_json", "").orEmpty()
     internal fun storeProactiveQueue(value: String): Boolean = sp.edit().putString("proactive_queue_json", value).commit()
     internal val proactiveDispatchJson: String get() = sp.getString("proactive_dispatch_json", "").orEmpty()
@@ -1093,6 +1125,7 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         put("rewrite_profiles", JSONArray(rewriteProfilesJson))
         put("rewrite_active_profile", activeRewriteProfileId)
         put("ai_multi_bubble", aiMultiBubble)
+        put("ai_max_bubbles", aiMaxBubbles)
         put("proactive_draft_enabled", proactiveDraftEnabled)
         put("proactive_auto_execute", proactiveAutoExecute)
         put("proactive_favorite_enabled", proactiveFavoriteEnabled)
@@ -1157,6 +1190,8 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         put(KEY_ALLOW_NETWORK, allowNetwork)
         put(KEY_AI_ENABLED, aiEnabled)
         put(KEY_AI_BASE_URL, aiBaseUrl)
+        put("ai_budget_yuan", aiBudgetYuan)
+        put("ai_price_table", JSONObject(aiPriceTableJson))
         put(KEY_AI_MODEL, aiModel)
         put(KEY_AI_THINKING_MODE, aiThinkingMode)
         put(KEY_AI_THINKING_EFFORT, aiThinkingEffort)
@@ -1196,8 +1231,11 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         put(KEY_AI_PROMPT_EXTRA, aiPromptExtra)
         put(KEY_AI_PERSONA_INHERIT_MAIN, aiPersonaInheritMain)
         put(KEY_AI_PERSONA_PRESET, aiPersonaPreset)
+    // COMMON-BEGIN: config.persona-export
         put(KEY_AI_BANTER, aiBanterEnabled)
         put(KEY_AI_BANTER_LEVEL, aiBanterLevel)
+        put("ai_tsundere", aiTsundere)
+    // COMMON-END: config.persona-export
         put(KEY_PROACTIVE_ENABLED, proactiveEnabled)
         put(KEY_PROACTIVE_POST_ENABLED, proactivePostEnabled)
         put(KEY_PROACTIVE_FORWARD_ENABLED, proactiveForwardEnabled)
@@ -1215,6 +1253,7 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         put(KEY_SHOW_UI_ANNOTATIONS, showUiAnnotations)
         put(KEY_DEBUG_LOGS, debugLogs)
         put(KEY_MISCHIEF_ENABLED, mischiefEnabled)
+        put(KEY_GAME_LAUNCH_HINT_ENABLED, gameLaunchHintEnabled)
         put(KEY_ACHIEVEMENT_DATA, JSONObject(achievementDataJson))
         put(KEY_ACHIEVEMENT_TOAST, achievementToastEnabled)
         put(KEY_HIDDEN_ACHIEVEMENT_HINTS, hiddenAchievementHints)
@@ -1229,11 +1268,13 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
     /** 先在缓冲中完整解析并迁移，成功后一次提交；失败不改动本机设置。 */
     fun importJson(json: String): Boolean = BufferedPreferences.transaction(sp) { buffer ->
         AppConfig(applicationContext, buffer).importIntoBuffer(json)
-        sanitizeForBasic(buffer)
+        com.miaomiao.assistant.core.BasicEditionPolicy.sanitizeForBasic(buffer.all)
     }
 
     private fun importIntoBuffer(json: String) {
         val o = JSONObject(json)
+        if (o.has("ai_budget_yuan")) aiBudgetYuan = o.getString("ai_budget_yuan")
+        o.optJSONObject("ai_price_table")?.let { aiPriceTableJson = it.toString() }
         val cards = o.optJSONArray("ai_custom_cards")?.toString()
         if (cards != null) customCardsJson = cards
         val profiles = o.optJSONArray("rewrite_profiles")?.toString()
@@ -1241,6 +1282,7 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         if (o.has(KEY_ACTIVE_REWRITE_PROFILE)) activeRewriteProfileId = o.optString(KEY_ACTIVE_REWRITE_PROFILE, "")
         val additions = o
         aiMultiBubble = additions.optBoolean("ai_multi_bubble", aiMultiBubble)
+        aiMaxBubbles = additions.optInt("ai_max_bubbles", aiMaxBubbles)
         proactiveDraftEnabled = additions.optBoolean("proactive_draft_enabled", proactiveDraftEnabled)
         proactiveAutoExecute = additions.optBoolean("proactive_auto_execute", proactiveAutoExecute)
         proactiveFavoriteEnabled = additions.optBoolean("proactive_favorite_enabled", proactiveFavoriteEnabled)
@@ -1317,7 +1359,7 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         aiBaseUrl = o.optString(KEY_AI_BASE_URL, aiBaseUrl)
         // API keys are device secrets. They are intentionally neither exported
         // nor imported; the existing local key stays untouched on restore.
-        aiModel = o.optString(KEY_AI_MODEL, aiModel)
+        aiModel = AiEndpoint.migrateLegacyDefault(aiBaseUrl, o.optString(KEY_AI_MODEL, aiModel))
         aiThinkingMode = o.optString(KEY_AI_THINKING_MODE, aiThinkingMode)
         aiThinkingEffort = o.optString(KEY_AI_THINKING_EFFORT, aiThinkingEffort)
         sleepStandby = o.optBoolean(KEY_SLEEP_STANDBY, sleepStandby)
@@ -1366,8 +1408,11 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         aiPromptExtra = o.optString(KEY_AI_PROMPT_EXTRA, aiPromptExtra)
         aiPersonaInheritMain = o.optBoolean(KEY_AI_PERSONA_INHERIT_MAIN, aiPersonaInheritMain)
         aiPersonaPreset = o.optString(KEY_AI_PERSONA_PRESET, aiPersonaPreset)
+    // COMMON-BEGIN: config.persona-import
         if (o.has(KEY_AI_BANTER_LEVEL)) aiBanterLevel = o.optInt(KEY_AI_BANTER_LEVEL, aiBanterLevel)
         else if (o.has(KEY_AI_BANTER)) aiBanterLevel = if (o.optBoolean(KEY_AI_BANTER, true)) 1 else -1
+        if (o.has("ai_tsundere")) aiTsundere = o.optBoolean("ai_tsundere", aiTsundere)
+    // COMMON-END: config.persona-import
         proactiveEnabled = o.optBoolean(KEY_PROACTIVE_ENABLED, proactiveEnabled)
         proactivePostEnabled = o.optBoolean(KEY_PROACTIVE_POST_ENABLED, proactivePostEnabled)
         proactiveForwardEnabled = o.optBoolean(KEY_PROACTIVE_FORWARD_ENABLED, proactiveForwardEnabled)
@@ -1385,6 +1430,7 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         showUiAnnotations = o.optBoolean(KEY_SHOW_UI_ANNOTATIONS, showUiAnnotations)
         debugLogs = o.optBoolean(KEY_DEBUG_LOGS, debugLogs)
         mischiefEnabled = o.optBoolean(KEY_MISCHIEF_ENABLED, mischiefEnabled)
+        gameLaunchHintEnabled = o.optBoolean(KEY_GAME_LAUNCH_HINT_ENABLED, gameLaunchHintEnabled)
         o.optJSONObject(KEY_ACHIEVEMENT_DATA)?.let { imported ->
             achievementDataJson = mergeAchievementData(achievementDataJson, imported)
         }

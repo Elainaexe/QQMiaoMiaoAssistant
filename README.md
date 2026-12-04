@@ -101,7 +101,7 @@ QQMiaoMiaoAssistant（QQ喵喵助手）是一款面向 Android QQ 的聊天辅�
 ### 🧰 配置与排查工具
 
 - 支持设置导入和导出，备份人格卡、改写方案、回复规则、名单和记忆设置。
-- 提供权限检查、处理历史和日志导出，方便查看运行状态与跳过原因。
+- 提供权限检查、处理历史和日志导出，方便查看运行状态与跳过原因；可选择脱敏导出或确认后导出原文。
 - 支持定时采集 QQ 页面节点并分享采集记录，便于排查页面适配问题。
 - 提供本地安装包更新入口、使用教程和 Shizuku 指引。
 
@@ -129,6 +129,8 @@ QQMiaoMiaoAssistant（QQ喵喵助手）是一款面向 Android QQ 的聊天辅�
 
 设置、人格卡、聊天记忆和成就保存在本机。启用 AI 功能时，相关消息与上下文会发送到你自行配置的 AI 服务。配置备份不包含 API 密钥和聊天正文，换机后需要重新填写密钥；卸载前请先导出需要保留的配置。
 
+本应用没有设置本地每日 token 预算；服务商账户余额、服务限额和应用内的请求／发送限频仍然有效。自动回复被新来信打断时，相关未发送内容会交给下一轮重新判断，不直接补发过时回复。
+
 ## 🎁 赞赏与支持
 
 核心功能永久免费。喜欢这个项目的话，欢迎点个 Star，也可以扫码请作者喝杯奶茶喵。
@@ -140,3 +142,9 @@ QQMiaoMiaoAssistant（QQ喵喵助手）是一款面向 Android QQ 的聊天辅�
 </p>
 
 感谢每一份支持，喵。
+
+两版基础功能检查：在项目根目录运行 `pwsh -NoProfile -ExecutionPolicy Bypass -File ./tools/check-common-fixes.ps1`。差异边界与测试包编号见 [开发检查说明](tools/edition-differences.md)。
+
+代码验证（离线单元测试与 Basic 发布 lint，不构建 APK）：`pwsh -NoProfile -ExecutionPolicy Bypass -File ./tools/verify-code.ps1`。报告保存在本项目 `verification/code-checks/`。
+
+同步共用代码前运行 `python ./tools/sync-common.py` 查看差异；加 `--apply` 才会写入并备份。默认 Basic → 原项目，反向加 `--source full`。混合文件仅同步清单中的共用区域，详见[工具说明](tools/edition-differences.md)。

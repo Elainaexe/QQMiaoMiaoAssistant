@@ -37,7 +37,7 @@ object AuthorStorySection {
             section.addView(UiAnnotations.content(TextView(this).apply {
                 text = getString(resource)
                 textSize = 15f
-                setTextColor(Color.parseColor("#4A3B32"))
+                setTextColor(AppTheme.color("#4A3B32"))
                 setLineSpacing(dp(5).toFloat(), 1f)
                 setPadding(0, dp(8), 0, dp(8))
                 setTextIsSelectable(true)

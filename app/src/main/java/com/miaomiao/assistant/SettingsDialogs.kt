@@ -24,6 +24,7 @@ import com.miaomiao.assistant.config.ReplacementRule
 import com.miaomiao.assistant.config.ReplyRule
 import com.miaomiao.assistant.config.AppConfig
 import com.miaomiao.assistant.core.ReplyBank
+import com.miaomiao.assistant.core.BasicAssistantTutorial
 import com.miaomiao.assistant.core.ReplyScopePolicy
 import com.miaomiao.assistant.core.TextProcessor
 import org.json.JSONObject
@@ -151,36 +152,9 @@ internal fun MainActivity.riskConsentDialog() {
 }
 
 internal fun MainActivity.tutorialDialog() {
-    val msg = buildString {
-        append("开始使用\n")
-        append("1. 首页先开「无障碍服务」，这是唯一必开的权限。\n")
-        append("2. 想用悬浮球、发送时改写、假息屏，再开「悬浮窗」。\n")
-        append("3. 想让球上亮「回」、记录后台消息，再开「通知使用权」。\n")
-        append("4. 想用假息屏把屏幕调到最暗，再装 Shizuku。\n\n")
-        append("只用文字改写\n")
-        append("打开「开启消息改写」，选「自动改写」或「发送时改写」。\n")
-        append("不用点一键启动；回 QQ 前先看一眼输入框，再发送。\n\n")
-        append("自动回复\n")
-        append("打开「自动回复总开关」，选好范围、规则和执行方式。\n")
-        append("回首页点「一键启动」，它才开始替你收消息、回消息。\n")
-        append("群聊规则默认跟随 AI 白名单；要让某个群自动回复，加进白名单并选是否必须 @。\n\n")
-        append("本版不含 AI 全自动接管，不提供主动提议、说说发表或消息转发。\n")
-        append("图片、收藏表情、文件、语音不会自动发送。\n\n")
-        append("AI 回复（可选，要联网）\n")
-        append("选「规则优先」或「AI 优先」，再开「允许连接 AI 服务」。\n")
-        append("然后填服务地址、模型名和密钥。\n\n")
-        append("停止、更新与求助\n")
-        append("正常收工点首页「■ 停止助手」；想立刻禁止发送，点「紧急停止」。\n")
-        append("新版本发在 QQ 群文件里（群号 1128880145）。\n")
-        append("下载后到「工具与数据 → 安装本地安装包」覆盖安装。\n")
-        append("必须和原来同一个来源，否则装不上。\n")
-        append("遇到问题，到「处理历史」导出排查信息发我。\n")
-        append("想请我喝杯奶茶，可以看看首页「赞赏与支持」。\n\n")
-        append("首页「使用教程」页随时可以再看一遍。")
-    }
     com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
-        .setTitle("新手指南")
-        .setMessage(msg)
+        .setTitle("新手指南喵")
+        .setMessage(BasicAssistantTutorial.quickStart())
         .setPositiveButton("我明白了", null)
         .show()
 }
@@ -215,6 +189,20 @@ internal fun MainActivity.testDialog() {
 
 internal fun MainActivity.historyDialog() {
     val list = HistoryLog.list()
+    fun shareLog(redacted: Boolean) {
+        runCatching {
+            val file = HistoryLog.exportText(this, redacted)
+            val uri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+            val share = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_TEXT, "QQ喵喵助手处理历史：${file.name}")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            startActivity(Intent.createChooser(share, "分享处理历史"))
+            Toast.makeText(this, "已生成处理历史：${file.name}", Toast.LENGTH_LONG).show()
+        }.onFailure { Toast.makeText(this, "导出失败：${it.message ?: "未知错误"}", Toast.LENGTH_LONG).show() }
+    }
     var page = 0
     val body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(8), dp(16), 0) }
     val range = TextView(this)
@@ -251,24 +239,16 @@ internal fun MainActivity.historyDialog() {
         .setView(com.miaomiao.assistant.ui.SettingsPageStyle.dialogContent(body))
         .setPositiveButton("清空") { _, _ -> HistoryLog.clear() }
         .setNeutralButton("导出为文本") { _, _ ->
-            runCatching {
-                val file = HistoryLog.exportText(this)
-                val uri = androidx.core.content.FileProvider.getUriForFile(
-                    this,
-                    "$packageName.fileprovider",
-                    file
-                )
-                val share = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    putExtra(Intent.EXTRA_TEXT, "QQ喵喵助手处理历史：${file.name}")
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                startActivity(Intent.createChooser(share, "分享处理历史"))
-                Toast.makeText(this, "已生成处理历史：${file.name}", Toast.LENGTH_LONG).show()
-            }.onFailure {
-                Toast.makeText(this, "导出失败：${it.message ?: "未知错误"}", Toast.LENGTH_LONG).show()
-            }
+            com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
+                .setTitle("选择日志导出方式")
+                .setItems(arrayOf("脱敏导出（推荐）", "原文导出（含昵称和聊天正文）")) { _, choice ->
+                    if (choice == 0) shareLog(true) else
+                        com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
+                            .setTitle("导出完整原文")
+                            .setMessage("文件包含对方昵称、聊天正文，以及详细模式下的结构化排查记录。确认后再选择分享对象。")
+                            .setPositiveButton("导出原文") { _, _ -> shareLog(false) }
+                            .setNegativeButton("取消", null).show()
+                }.setNegativeButton("取消", null).show()
         }
         .setNegativeButton("关闭", null)
         .show()
@@ -295,7 +275,7 @@ internal fun MainActivity.exportDialog() {
         }
     })
     com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
-        .setTitle("导出配置（可复制的文字）")
+        .annotatedTitle("导出配置（可复制的文字）")
         .setView(com.miaomiao.assistant.ui.SettingsPageStyle.dialogContent(box))
         .setPositiveButton("关闭", null)
         .show()

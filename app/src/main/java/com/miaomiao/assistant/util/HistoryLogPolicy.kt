@@ -12,7 +12,8 @@ object HistoryLogPolicy {
     private val messageEntry = Regex("^\\[\\d{2}:\\d{2}:\\d{2}] (?:收到|发出)\\[")
 
     fun visible(lines: List<String>, detailed: Boolean): List<String> =
-        if (detailed) lines else lines.filter { messageEntry.containsMatchIn(it) }
+        if (detailed) lines else lines.filter { messageEntry.containsMatchIn(it) ||
+            Regex("^\\[\\d{2}:\\d{2}:\\d{2}] (?:AI 草稿清理|AI 请求停止|AI 金额限额)").containsMatchIn(it) }
 
     fun message(direction: String, chat: String, text: String): String =
         "$direction[${chat.replace(Regex("[\\r\\n\\[\\]]"), " ").trim().ifBlank { "未命名会话" }}]：$text"

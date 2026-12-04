@@ -14,14 +14,14 @@ import android.widget.TextView
 
 /** Shared home presentation for both editions; actions remain owned by MainActivity. */
 class HomeDashboard(private val context: Context) {
-    private val textColor = Color.parseColor("#4A3B32")
-    private val mutedColor = Color.parseColor("#77695F")
-    private val accentColor = Color.parseColor("#A9472A")
+    private val textColor get() = AppTheme.color(context, "#4A3B32")
+    private val mutedColor get() = AppTheme.color(context, "#77695F")
+    private val accentColor get() = AppTheme.color(context, "#A9472A")
 
     data class StatusCard(val view: LinearLayout, val status: TextView, val summary: TextView, val details: TextView)
 
     private fun surface(color: String, radius: Int = 18) = GradientDrawable().apply {
-        setColor(Color.parseColor(color))
+        setColor(AppTheme.color(context, color))
         cornerRadius = context.dp(radius).toFloat()
     }
 
@@ -68,6 +68,36 @@ class HomeDashboard(private val context: Context) {
         setPadding(0, context.dp(6), 0, context.dp(6))
     }.also { if (explanation) UiAnnotations.description(it) else UiAnnotations.label(it) }
 
+    /** Same card, but the heading carries a question mark that opens a local help sheet. */
+    fun cardWithHelp(heading: String, helpLabel: String, action: () -> Unit): LinearLayout = card().apply {
+        addView(LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, context.dp(8))
+            addView(UiAnnotations.label(TextView(context).apply {
+                text = heading
+                textSize = 16f
+                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(textColor)
+            }), LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            addView(helpButton(helpLabel, action), LinearLayout.LayoutParams(context.dp(48), context.dp(48)))
+        })
+    }
+
+    private fun helpButton(label: String, action: () -> Unit): TextView = TextView(context).apply {
+        text = "?"
+        textSize = 15f
+        gravity = Gravity.CENTER
+        typeface = Typeface.DEFAULT_BOLD
+        setTextColor(accentColor)
+        background = RippleDrawable(ColorStateList.valueOf(AppTheme.color(context, "#224A3B32")), surface("#FFF1E7", 16), null)
+        contentDescription = label
+        isClickable = true
+        isFocusable = true
+        UiAnnotations.label(this)
+        setOnClickListener { action() }
+    }
+
     fun toggle(label: String) = context.checkBox(label).apply { setTextColor(textColor) }
 
     fun statusCard(): StatusCard {
@@ -106,7 +136,7 @@ class HomeDashboard(private val context: Context) {
         setPadding(context.dp(12), context.dp(10), context.dp(12), context.dp(10))
         setTextColor(if (primary) Color.WHITE else accentColor)
         backgroundTintList = null
-        background = RippleDrawable(ColorStateList.valueOf(Color.parseColor("#224A3B32")),
+        background = RippleDrawable(ColorStateList.valueOf(AppTheme.color(context, "#224A3B32")),
             surface(if (primary) "#B95535" else "#FFF1E7", 12), null)
         layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = context.dp(8) }
@@ -138,7 +168,7 @@ class HomeDashboard(private val context: Context) {
         return row to status
     }
 
-    fun versionFooter(): View = note("版本 ${com.miaomiao.assistant.BuildConfig.VERSION_NAME}", explanation = false).apply {
+    fun versionFooter(): View = note("版本 ${com.miaomiao.assistant.BuildConfig.VERSION_NAME}" + if (com.miaomiao.assistant.BuildConfig.DEBUG) " · 测试构建" else "", explanation = false).apply {
         gravity = Gravity.CENTER
         setPadding(0, context.dp(28), 0, context.dp(12))
     }

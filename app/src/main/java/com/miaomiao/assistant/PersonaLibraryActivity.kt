@@ -16,6 +16,7 @@ class PersonaLibraryActivity : Activity() {
     private var pendingExport = ""
     private var dirty = false
     override fun onCreate(state: Bundle?) {
+        com.miaomiao.assistant.ui.AppTheme.apply(this)
         super.onCreate(state); cfg = AppConfig(this); cfg.migrateLegacyPersona(); list()
     }
     private fun content(title: String): LinearLayout = LinearLayout(this).apply {
@@ -30,23 +31,21 @@ class PersonaLibraryActivity : Activity() {
     private fun list() {
         editing = null; dirty = false
         val body = content("我的人格")
-        body.addView(hint("最多 20 张卡；选择 AI 回复或全自动接管时可各用一张。角色关系只影响语气，不代表真实关系。"))
+        body.addView(hint("最多 20 张卡；可设置为 AI 回复人格。角色关系只影响语气，不代表真实关系。"))
         cfg.customCards().forEach { card ->
             button(body, "${card.name}${if (cfg.aiPersonaPreset == card.key) " · AI 使用中" else ""}\n${card.role}\n${card.examples.size} 组示例") {
-                com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle(card.name).setItems(arrayOf("用于 AI 回复", "用于全自动接管", "编辑", "复制", "导出", "删除")) { _, which ->
+                com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle(card.name).setItems(arrayOf("用于 AI 回复", "编辑", "复制", "导出", "删除")) { _, which ->
                     when (which) {
                         0 -> { cfg.aiPersonaPreset = card.key; cfg.aiPersonaInheritMain = false; list() }
-                        1 -> { cfg.proactivePersona = card.key; list() }
-                        2 -> edit(card)
-                        3 -> edit(card.copy(id = java.util.UUID.randomUUID().toString(), name = CustomPersonaLibrary.uniqueName(card.name + "副本", cfg.customCards())))
-                        4 -> { pendingExport = StructuredJson.encode(card.toMap()); startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        1 -> edit(card)
+                        2 -> edit(card.copy(id = java.util.UUID.randomUUID().toString(), name = CustomPersonaLibrary.uniqueName(card.name + "副本", cfg.customCards())))
+                        3 -> { pendingExport = StructuredJson.encode(card.toMap()); startActivityForResult(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
                             addCategory(Intent.CATEGORY_OPENABLE); type = "application/json"; putExtra(Intent.EXTRA_TITLE, card.name + ".json")
                         }, 21) }
-                        5 -> com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle("删除「${card.name}」？").setMessage("正在使用此卡的槽位会回到默认人格。")
+                        4 -> com.miaomiao.assistant.ui.SettingsDialogBuilder(this).setTitle("删除「${card.name}」？").setMessage("正在使用此卡的 AI 回复人格会回到默认人格。")
                             .setNegativeButton("取消", null).setPositiveButton("删除") { _, _ ->
                                 if (cfg.aiPersonaPreset == card.key) cfg.aiPersonaPreset = "natural"
-                                if (cfg.proactivePersona == card.key) cfg.proactivePersona = "bigfish"
-                                com.miaomiao.assistant.util.HistoryLog.add("人格卡已删除；使用中的槽位已回退默认人格")
+                                com.miaomiao.assistant.util.HistoryLog.add("人格卡已删除；AI 回复人格已回退默认人格")
                                 cfg.customCardsJson = CustomPersonaLibrary.encode(cfg.customCards().filterNot { it.id == card.id }); list()
                             }.show()
                     }
@@ -129,7 +128,7 @@ class PersonaLibraryActivity : Activity() {
                 val updated = card.copy(name = value("name"), role = value("role"), mechanism = value("mechanism"),
                     selfCall = value("self"), callPeer = value("peer"), suffix = value("suffix"), emojiHints = value("emoji"),
                     examples = examples, tastes = value("tastes"), avoid = value("avoid"), register = register, relation = relation,
-                    allowSelfDisclosure = disclose, allowBanter = banter)
+                    allowSelfDisclosure = disclose, allowBanter = banter, stickerHabit = card.stickerHabit)
                 cfg.saveCard(updated); cfg.aiPersonaPreset = updated.key; cfg.aiPersonaInheritMain = false
             }.onSuccess { list() }.onFailure { Toast.makeText(this, it.message, Toast.LENGTH_LONG).show() }
         }

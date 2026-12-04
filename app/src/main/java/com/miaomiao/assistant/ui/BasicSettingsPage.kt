@@ -4,12 +4,15 @@ import android.content.Context
 import android.widget.CheckBox
 import android.widget.LinearLayout
 import com.miaomiao.assistant.config.AppConfig
+import com.miaomiao.assistant.core.ShizukuBridge
+import com.miaomiao.assistant.service.QQAccessibilityService
 
 /** General preferences shared verbatim by the full and Basic editions. */
 object BasicSettingsPage {
     const val PAGE_INDEX = 19
     data class Controls(val view: LinearLayout, val annotations: CheckBox, val floating: CheckBox,
-                        val mischief: CheckBox, val achievementToast: CheckBox, val hiddenHints: CheckBox,
+                        val mischief: CheckBox, val gameLaunchHint: CheckBox,
+                        val achievementToast: CheckBox, val hiddenHints: CheckBox,
                         val debugLogs: CheckBox, val batteryReminder: CheckBox)
 
     fun build(context: Context): Controls = with(context) {
@@ -23,12 +26,18 @@ object BasicSettingsPage {
         val floating = dashboard.toggle("显示悬浮球")
         appearance.addView(floating)
         appearance.addView(hint("点悬浮球展开控制面板，拖动边框可移动或缩放。"))
+        appearance.addView(dashboard.button("‹ 个性化 · 界面配色 ›") {
+            startActivity(android.content.Intent(this, com.miaomiao.assistant.PersonalizationActivity::class.java))
+        })
         page.addView(appearance)
 
         val extras = dashboard.card("彩蛋与成就")
+        val gameLaunchHint = dashboard.toggle("游戏启动提示（默认开启）")
+        extras.addView(gameLaunchHint)
+        extras.addView(hint("助手运行时，打开游戏会显示启动提示；原神会先播放音频，约 1 秒后显示提示。独立于彩蛋和自动回复开关，无需 Shizuku。"))
         val mischief = dashboard.toggle("开启彩蛋功能（默认关闭）")
         extras.addView(mischief)
-        extras.addView(hint("助手运行期间可能遇到一些小惊喜，内容留给你自己去发现。开启后可能切后台、拉回 QQ、锁屏；原神启动音频也跟随此开关。"))
+        extras.addView(hint("助手运行期间可能遇到一些小惊喜，内容留给你自己去发现。开启后可能切后台、拉回 QQ、锁屏；锁屏需要已启动并授权的 Shizuku。"))
         val achievementToast = dashboard.toggle("成就提示（点亮时弹一句提示）")
         val hiddenHints = dashboard.toggle("隐藏成就显示谜语")
         extras.addView(achievementToast)
@@ -43,9 +52,9 @@ object BasicSettingsPage {
         maintenance.addView(batteryReminder)
         maintenance.addView(debugLogs)
         maintenance.addView(hint("详细日志默认关闭，只记录收到和发出的消息。开启后才记录页面识别、跳过原因、AI 决策等排查信息，导出也遵循此开关。"))
-        maintenance.addView(hint("电池白名单的系统设置入口仍在首页权限检查中；页面采集、配置导入导出仍在工具与数据中。"))
+        maintenance.addView(hint("电池白名单的系统设置入口仍在首页权限检查中；页面采集、配置导入导出在本页的「工具与数据」中。"))
         page.addView(maintenance)
-        Controls(page, annotations, floating, mischief, achievementToast, hiddenHints, debugLogs, batteryReminder)
+        Controls(page, annotations, floating, mischief, gameLaunchHint, achievementToast, hiddenHints, debugLogs, batteryReminder)
     }
 
     fun load(controls: Controls, cfg: AppConfig) {
@@ -60,7 +69,25 @@ object BasicSettingsPage {
         controls.batteryReminder.setOnCheckedChangeListener { _, checked -> cfg.batteryReminderDismissed = !checked }
         controls.mischief.setOnCheckedChangeListener(null)
         controls.mischief.isChecked = cfg.mischiefEnabled
-        controls.mischief.setOnCheckedChangeListener { _, checked -> cfg.mischiefEnabled = checked }
+        controls.mischief.setOnCheckedChangeListener { button, checked ->
+            cfg.mischiefEnabled = checked
+            if (checked && !ShizukuBridge.hasShellPower()) {
+                SettingsDialogBuilder(button.context)
+                    .setTitle("彩蛋已开启，Shizuku 尚未就绪")
+                    .setMessage("${ShizukuBridge.describe()}\n\n彩蛋的锁屏效果需要启动 Shizuku，并授权本应用；目前其他彩蛋效果仍可运行喵。")
+                    .setPositiveButton("知道了喵", null)
+                    .setNeutralButton("查看 Shizuku 教程") { _, _ ->
+                        button.context.startActivity(android.content.Intent(
+                            button.context, com.miaomiao.assistant.ShizukuGuideActivity::class.java))
+                    }.show()
+            }
+        }
+        controls.gameLaunchHint.setOnCheckedChangeListener(null)
+        controls.gameLaunchHint.isChecked = cfg.gameLaunchHintEnabled
+        controls.gameLaunchHint.setOnCheckedChangeListener { _, checked ->
+            cfg.gameLaunchHintEnabled = checked
+            QQAccessibilityService.instance?.refreshGameLaunchHint()
+        }
         UiAnnotations.refresh(cfg.showUiAnnotations)
     }
 }

@@ -9,6 +9,8 @@ data class ReplyInput(
     val cooldownOk: Boolean = true,
     val aiReady: Boolean = false,
     val aiReason: String? = null,
+    val aiHardBlockReason: String? = null,
+    val aiCostBlockReason: String? = null,
     val aiBudgetOk: Boolean = true,
     val aiCircuitOpen: Boolean = false,
     val fallbackEnabled: Boolean = false,
@@ -26,6 +28,13 @@ object ReplyPipeline {
     fun decide(input: ReplyInput): ReplyPlan {
         if (!input.scopeOk) return ReplyPlan(ReplySource.NONE, "这个会话不在回复范围里")
         if (!input.cooldownOk) return ReplyPlan(ReplySource.NONE, "刚回过，先歇一会儿")
+        if (input.mode >= 2 && input.aiCostBlockReason != null) {
+            return if (input.ruleMatched && input.groupRulesAllowed) ReplyPlan(ReplySource.RULE, "AI 这碗饭见底，规则照样回喵")
+                else ReplyPlan(ReplySource.NONE, input.aiCostBlockReason)
+        }
+        if (input.mode >= 2 && input.aiHardBlockReason != null &&
+            (input.mode == 3 || !input.ruleMatched || !input.groupRulesAllowed))
+            return ReplyPlan(ReplySource.NONE, input.aiHardBlockReason)
         if (input.mode == 3 && input.aiReady && input.aiBudgetOk && !input.aiCircuitOpen) {
             return ReplyPlan(ReplySource.AI, "按你的设置先问 AI")
         }

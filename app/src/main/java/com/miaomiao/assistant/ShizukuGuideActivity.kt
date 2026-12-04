@@ -1,5 +1,6 @@
 package com.miaomiao.assistant
 
+import com.miaomiao.assistant.ui.AppTheme
 import android.app.Activity
 import android.graphics.Color
 import android.graphics.Typeface
@@ -19,6 +20,7 @@ import com.miaomiao.assistant.core.ShizukuBridge
 class ShizukuGuideActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        com.miaomiao.assistant.ui.AppTheme.apply(this)
         super.onCreate(savedInstanceState)
         buildUi()
     }
@@ -114,14 +116,14 @@ class ShizukuGuideActivity : Activity() {
         this.text = text
         textSize = 21f
         typeface = Typeface.DEFAULT_BOLD
-        setTextColor(Color.parseColor("#4A3B32"))
+        setTextColor(AppTheme.color("#4A3B32"))
     }
 
     private fun section(text: String): TextView = com.miaomiao.assistant.ui.SettingsHeading(this, pageTitle = false).apply {
         this.text = text
         textSize = 16f
         typeface = Typeface.DEFAULT_BOLD
-        setTextColor(Color.parseColor("#FF8A65"))
+        setTextColor(AppTheme.color("#FF8A65"))
         setPadding(0, dp(18), 0, dp(4))
     }
 
@@ -129,25 +131,25 @@ class ShizukuGuideActivity : Activity() {
         this.text = text
         textSize = 14f
         typeface = Typeface.DEFAULT_BOLD
-        setTextColor(Color.parseColor("#6D4C41"))
+        setTextColor(AppTheme.color("#6D4C41"))
         setPadding(0, dp(10), 0, dp(2))
     }
 
     private fun step(text: String): TextView = TextView(this).apply {
         this.text = text
         textSize = 13f
-        setTextColor(Color.parseColor("#4A3B32"))
+        setTextColor(AppTheme.color("#4A3B32"))
         setLineSpacing(3f, 1f)
         setPadding(0, dp(4), 0, dp(4))
     }
 
-    private fun hint(text: String, color: String = "#9B8B80", size: Float = 13f): TextView = TextView(this).apply {
+    private fun hint(text: String, color: String = "#9B8B80", size: Float = 13f): TextView = com.miaomiao.assistant.ui.UiAnnotations.description(TextView(this).apply {
         this.text = text
         textSize = size
-        setTextColor(Color.parseColor(color))
+        setTextColor(AppTheme.color(color))
         setLineSpacing(3f, 1f)
         setPadding(0, dp(4), 0, dp(4))
-    }
+    })
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density + 0.5f).toInt()
 }

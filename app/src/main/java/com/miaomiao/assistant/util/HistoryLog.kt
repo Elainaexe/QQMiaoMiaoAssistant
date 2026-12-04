@@ -45,12 +45,16 @@ object HistoryLog {
         debugEnabled = runCatching { AppConfig(app).debugLogs }.getOrDefault(false)
         DecisionLog.init(app)
         loadIntoMemory()
+        notice("构建信息：版本=${com.miaomiao.assistant.BuildConfig.VERSION_NAME}；类型=${if (com.miaomiao.assistant.BuildConfig.DEBUG) "测试构建" else "正式构建"}；构建时间=${com.miaomiao.assistant.BuildConfig.BUILD_TIME_MS}")
     }
 
     @Synchronized
     fun add(msg: String) {
         if (debugEnabled) record(msg)
     }
+
+    @Synchronized
+    fun notice(message: String) { record(message) }
 
     @Synchronized
     fun received(chat: String, text: String, occurrenceId: String? = null) {
@@ -104,19 +108,21 @@ object HistoryLog {
 
     /** 导出完整落盘日志到可分享的应用私有文件，并返回文件对象。 */
     @Synchronized
-    fun exportText(context: Context): File {
+    fun exportText(context: Context, redacted: Boolean = true): File {
         val dir = File(context.applicationContext.filesDir, "exports").apply { mkdirs() }
         val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault()).format(Date())
-        val out = File(dir, "miaomiao_history_$stamp.txt")
-        val lines = persisted()
+        val out = File(dir, "miaomiao_history_${stamp}${if (redacted) "_redacted" else "_original"}.txt")
+        val lines = persisted().let { if (redacted) HistoryExportPolicy.redact(it.joinToString("\n")).lines() else it }
         out.writeText(
             buildString {
                 append("QQ 助手处理历史\n")
-                append("导出时间：").append(stamp).append("\n\n")
+                append("导出时间：").append(stamp).append("\n")
+                append("构建信息：版本=${com.miaomiao.assistant.BuildConfig.VERSION_NAME}；${if (com.miaomiao.assistant.BuildConfig.DEBUG) "测试构建" else "正式构建"}；构建时间=${com.miaomiao.assistant.BuildConfig.BUILD_TIME_MS}\n")
+                append(if (redacted) "隐私模式：脱敏（隐藏昵称、聊天正文、手机号、邮箱与链接；不附结构化原文）\n\n" else "隐私模式：原文（包含昵称和聊天正文）\n\n")
                 append(if (debugEnabled) "模式：详细日志（含排查信息）\n" else "模式：消息收发记录\n")
                 append("留存范围：最近至多 ${HistoryLogPolicy.DISK_ENTRIES} 条，文件按 8 MiB 上限滚动；界面保留最近 $MAX 条。\n\n")
                 if (lines.isEmpty()) append("（暂无记录）\n") else append(lines.joinToString("\n")).append('\n')
-                if (debugEnabled) {
+                if (debugEnabled && !redacted) {
                     append("\n结构化决策回放（JSONL）\n").append(DecisionLog.replay()).append("\n动作账本（JSONL）\n")
                     append(runCatching { ActionJournal.export(context) }.getOrElse { "账本读取失败，原文件已保留" })
                 }

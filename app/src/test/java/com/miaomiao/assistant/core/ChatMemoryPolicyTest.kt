@@ -94,7 +94,8 @@ class ChatMemoryPolicyTest {
         assertEquals(12, b.messages.size)
         assertEquals(4, ChatMemoryPolicy.capacity(5))
         assertEquals(4, ChatMemoryPolicy.capacity(1))
-        assertEquals(100, ChatMemoryPolicy.capacity(999))
+        assertEquals(998, ChatMemoryPolicy.capacity(999))
+        assertEquals(1000, ChatMemoryPolicy.capacity(10001))
     }
 
     @Test fun preferencesAccumulateAndOppositeStatementCorrectsTheSameItem() {
@@ -103,7 +104,7 @@ class ChatMemoryPolicyTest {
         assertEquals(listOf("喜欢：烤肉", "喜欢：游泳"), profile.facts.map { it.text })
         profile = profile.remember("我不喜欢烤肉", "好的", 3L)
         assertEquals(listOf("喜欢：游泳", "不喜欢：烤肉"), profile.facts.map { it.text })
-        repeat(20) { profile = profile.remember("我喜欢话题$it", "好的", 4L + it) }
+        repeat(ChatMemoryPolicy.MAX_FACTS + 4) { profile = profile.remember("我喜欢话题$it", "好的", 4L + it) }
         assertEquals(ChatMemoryPolicy.MAX_FACTS, profile.facts.size)
     }
 
@@ -135,7 +136,7 @@ class ChatMemoryPolicyTest {
         var profile = ChatMemoryProfile(privateChat("甲"), enabled = true, facts = listOf(manual))
         profile = profile.remember("我叫小甲", "你好", 2L)
         assertEquals(listOf(manual), profile.facts)
-        repeat(30) { profile = profile.remember("我喜欢话题$it", "好的", 3L + it) }
+        repeat(ChatMemoryPolicy.MAX_FACTS + 4) { profile = profile.remember("我喜欢话题$it", "好的", 3L + it) }
         assertTrue(manual in profile.facts)
         assertEquals(ChatMemoryPolicy.MAX_FACTS, profile.facts.size)
     }

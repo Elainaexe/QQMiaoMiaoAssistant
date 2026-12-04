@@ -16,7 +16,21 @@ class AiEndpointTest {
     @Test fun recognizesOnlyDeepSeekHost() {
         assertTrue(AiEndpoint.isDeepSeek("https://api.deepseek.com/v1"))
         assertFalse(AiEndpoint.isDeepSeek("https://api.openai.com/v1"))
-        assertEquals("deepseek-chat", AiEndpoint.modelName("https://api.deepseek.com", "gpt-4o-mini"))
+        assertEquals("deepseek-flash", AiEndpoint.modelName("https://api.deepseek.com", "gpt-4o-mini"))
         assertEquals("deepseek-reasoner", AiEndpoint.modelName("https://api.deepseek.com", "deepseek-reasoner"))
+    }
+
+    @Test fun defaultsAndLegacyUpgradeUseFlashOnlyForTheOfficialProvider() {
+        assertEquals("deepseek-flash", AiEndpoint.defaultModel(""))
+        assertEquals("deepseek-flash", AiEndpoint.defaultModel("https://api.deepseek.com/v1"))
+        assertEquals("gpt-4o-mini", AiEndpoint.defaultModel("https://custom.example/v1"))
+        for (legacy in listOf("", "deepseek-chat", "gpt-4o-mini")) {
+            assertEquals("deepseek-flash", AiEndpoint.migrateLegacyDefault("https://api.deepseek.com", legacy))
+            assertEquals(legacy, AiEndpoint.migrateLegacyDefault("https://custom.example/v1", legacy))
+        }
+        assertEquals("deepseek-v4-pro", AiEndpoint.migrateLegacyDefault("https://api.deepseek.com", "deepseek-v4-pro"))
+        assertEquals("deepseek-reasoner", AiEndpoint.migrateLegacyDefault("https://api.deepseek.com", "deepseek-reasoner"))
+        assertEquals("my-model", AiEndpoint.migrateLegacyDefault("", "my-model"))
+        assertEquals("deepseek-flash", AiEndpoint.migrateLegacyDefault("https://api.deepseek.com", "deepseek-flash"))
     }
 }

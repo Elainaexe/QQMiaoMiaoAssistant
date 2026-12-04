@@ -8,11 +8,14 @@ object AiBubblePolicy {
 
     data class Plan(val enabled: Boolean, val incomingCount: Int, val targetCount: Int)
 
-    fun plan(enabled: Boolean, incomingCount: Int, roll: Int = Random.nextInt(100)): Plan {
+    fun normalizeLimit(value: Int): Int = value.coerceIn(2, MAX_BUBBLES)
+
+    fun plan(enabled: Boolean, incomingCount: Int, roll: Int = Random.nextInt(100),
+             maxBubbles: Int = MAX_BUBBLES): Plan {
         require(roll in 0..99)
         val observed = incomingCount.coerceIn(1, 5)
         val offset = when (roll) { in 0..59 -> 1; in 60..89 -> -1; else -> 2 }
-        return Plan(enabled, observed, if (enabled) (observed + offset).coerceIn(1, MAX_BUBBLES) else 1)
+        return Plan(enabled, observed, if (enabled) (observed + offset).coerceIn(1, normalizeLimit(maxBubbles)) else 1)
     }
 
     fun instruction(plan: Plan): String = if (!plan.enabled || plan.targetCount == 1) {
@@ -46,7 +49,15 @@ object AiBubblePolicy {
         val incoming: String,
         val previousReply: String,
         val requiresMultiBubble: Boolean = true
-    )
+    ) {
+        /** Written only by the pre-click evidence check; never implies that a send was retried. */
+        @Volatile var blockReason: String? = null
+    }
+
+    fun evidenceRetryDelay(reason: String, retries: Int): Long? {
+        if (!reason.startsWith("INCOMING_UNREADABLE") && !reason.startsWith("PREVIOUS_REPLY_UNREADABLE")) return null
+        return when (retries) { in 0..2 -> 500L; 3 -> 1000L; else -> null }
+    }
 
     /** The first merged reply checks incoming evidence without requiring multi-bubble mode. */
     fun settingsBlockReason(personaChanged: Boolean, aiEnabled: Boolean, replyMode: Int,
@@ -59,10 +70,12 @@ object AiBubblePolicy {
     }
     fun continuationBlockReason(expected: Continuation, latestIncoming: String?, visibleOutgoing: List<String>): String? {
         fun normalized(value: String) = value.trim().replace(Regex("\\s+"), " ")
-        if (latestIncoming == null || normalized(latestIncoming) != normalized(expected.incoming))
-            return "INCOMING_CHANGED：来信已更新或无法回读，取消本次发送"
+        if (latestIncoming == null)
+            return "INCOMING_UNREADABLE：暂时读不到对方最新来信"
+        if (normalized(latestIncoming) != normalized(expected.incoming))
+            return "INCOMING_CHANGED：确认读到不同的左侧来信，停止旧回复并等待下一轮"
         if (expected.previousReply.isNotEmpty() && visibleOutgoing.none { normalized(it) == normalized(expected.previousReply) })
-            return "未回读到上一条右侧气泡，停止剩余气泡，不重发首条"
+            return "PREVIOUS_REPLY_UNREADABLE：暂未回读到上一条已点击发送的气泡，不重发首条"
         return null
     }
     fun split(answer: String, enabled: Boolean, targetCount: Int = 2): List<String> {
