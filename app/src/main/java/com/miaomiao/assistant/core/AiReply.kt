@@ -163,11 +163,13 @@ object AiReply {
         val localTime = SimpleDateFormat("yyyy-MM-dd HH:mm EEEE z", Locale.SIMPLIFIED_CHINESE).format(Date(now))
         val favoriteAvailable = false
     // COMMON-BEGIN: reply.prompt
+        val tsundereScene = TsundereVoice.scene(user)
         val prompt = AiPromptBuilder.system(persona, cfg.assistantName,
             cfg.aiPersonaInheritMain && (preview || !cfg.proactiveEnabled) && !(preview && previewPersona != null),
             cfg.aiBanterEnabled, AiCapabilityPolicy.instruction(cfg, favoriteAvailable), cfg.aiBanterLevel,
             tsundere = cfg.aiTsundere,
-            tsundereScene = TsundereVoice.scene(user))
+            tsundereScene = tsundereScene,
+            tsundereSeed = user.hashCode())
     // COMMON-END: reply.prompt
         val brief = AiPromptBuilder.brief(persona, chat, isGroup == true, length.instruction, context, facts, recentSelf, user, localTime, register, groupRhythm, cfg.aiBanterEnabled, cfg.aiBanterLevel) +
             if (MessageDescriptionParser.mediaPreview(user) == MessageDescriptionParser.MediaPreview.STICKER) "\n本条是表情消息，方括号内只是表情名称，不是对方报告的事实。看不到图片，不把感冒了之类的表情名当成对方真的生病；根据当下语境接一个反应。" else ""
@@ -177,7 +179,7 @@ object AiReply {
         val label = "${if (preview) "试聊" else if (isGroup == true) "群聊" else "私聊"} · $chat"
         HistoryLog.add("AI 口吻[$label]：${persona.name}；${if (persona.serious) "认真回应" else persona.group.label}；接话=${AiChatStylePolicy.turn(user, context.messages, persona.takeIf { cfg.aiBanterEnabled }).move}")
     // COMMON-BEGIN: reply.tsundere-log
-        if (TsundereVoice.applies(persona, cfg.aiTsundere)) HistoryLog.add("AI 傲娇[$label]：场景=${TsundereVoice.scene(user).name}；结巴上限=2；复查已豁免脏话与动作数")
+        if (TsundereVoice.applies(persona, cfg.aiTsundere)) HistoryLog.add("AI 傲娇[$label]：场景=${tsundereScene.name}；${if (tsundereScene == TsundereVoice.Scene.NONE) "无场景走默认节奏" else "按场景句式"}；结巴上限=2；复查已豁免脏话与动作数")
     // COMMON-END: reply.tsundere-log
         groupRhythm?.let { HistoryLog.add("AI 群聊节奏[$label]：当屏样本=${it.samples}；文字=${it.textSamples}；字数中位=${it.medianChars}；P90=${it.p90Chars}；只作整体表达参考") }
         if (register.instruction.isNotBlank()) HistoryLog.add("AI 表达计划[$label]：${if (register.targetChars == null) "按内容展开" else "短闲聊参考 ${register.targetChars} 字"}；" +
@@ -262,11 +264,17 @@ object AiReply {
 
     // COMMON-BEGIN: reply.final-repair
         val repaired = if (cfg.aiBanterEnabled) AiBigfishBehavior.repair(persona, user, answer, recentSelf, context.messages, cfg.aiBanterLevel, cfg.aiTsundere) else null
-    // COMMON-END: reply.final-repair
         if (repaired != null) {
             answer = repaired
             HistoryLog.add("AI回复复核[$label]：复核后仍认领挑衅，使用短角色反弹兜底")
+        } else if (TsundereVoice.applies(persona, cfg.aiTsundere)) {
+            if (TsundereVoice.shouldDecorate(user, answer, persona, context.messages)) {
+                val bitten = TsundereVoice.bite(answer, tsundereScene, recentSelf)
+                HistoryLog.add("AI 傲娇收尾[$label]：原句没带嘴硬，已补「${bitten.removePrefix(answer).trim().take(24)}」")
+                answer = bitten
+            } else HistoryLog.add("AI 傲娇收尾[$label]：${if (TsundereVoice.marked(answer)) "已带嘴硬" else "本轮不适合硬加"}；未补")
         }
+    // COMMON-END: reply.final-repair
         if (cfg.aiBanterEnabled) {
             val acts = BanterPolicy.actionCodes(answer)
             val verdict = when {

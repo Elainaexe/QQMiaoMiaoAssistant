@@ -37,7 +37,8 @@ object AiPromptBuilder {
         capabilityInstruction: String = AiCapabilityPolicy.instruction,
         banterLevel: Int = if (banter) 1 else 0,
         tsundere: Boolean = false,
-        tsundereScene: TsundereVoice.Scene = TsundereVoice.Scene.NONE
+        tsundereScene: TsundereVoice.Scene = TsundereVoice.Scene.NONE,
+        tsundereSeed: Int = 0
     ): String = buildString {
         append("你正在替用户回复 QQ 消息，以第一人称参与聊天。\n")
         append(capabilityInstruction).append('\n')
@@ -105,11 +106,13 @@ object AiPromptBuilder {
         if (banter && !persona.serious && !persona.customized) {
             append("以上档位优先于本提示中其它关于「不强行抬杠／一句就停／不必每轮有锋芒」的表述：有冒犯时必须按档位反击；只有在没有冒犯且档位为轻微时，才适用「不强行抬杠」。\n")
             append(banterInstruction(banterLevel))
-            if (TsundereVoice.applies(persona, tsundere)) {
-                append(TsundereVoice.core).append('\n')
-                append(TsundereVoice.instruction(tsundereScene, banterLevel))
-                append("傲娇语气参考（只学节奏，不照抄）：").append(TsundereVoice.examples.take(3).joinToString("；")).append("。\n")
-            }
+        }
+        // 傲娇不依赖吐槽开关：关了吐槽也要有嘴硬底色，场景与参考句随轮次变化。
+        if (TsundereVoice.applies(persona, tsundere)) {
+            append(TsundereVoice.core).append('\n')
+            append(TsundereVoice.instruction(tsundereScene, banterLevel, banter))
+            append("傲娇语气参考（只学节奏，不照抄）：")
+                .append(TsundereVoice.examplesFor(tsundereScene, tsundereSeed).joinToString("；")).append("。\n")
         }
         if (banter && !persona.serious && !persona.customized && banterLevel >= BanterPolicy.NORMAL) {
             append("档位>=中等：人格只保留称呼、口癖和靶子偏好，不展开角色世界观、机制说明或长设定；优先骂准、骂狠。\n")
