@@ -40,7 +40,8 @@ object AiPromptBuilder {
         tsundereScene: TsundereVoice.Scene = TsundereVoice.Scene.NONE,
         tsundereSeed: Int = 0,
         tsundereRecentActions: List<String> = emptyList(),
-        tsundereModelChanged: Boolean = false
+        tsundereModelChanged: Boolean = false,
+        memeInstruction: String = ""
     ): String = buildString {
         append("你正在替用户回复 QQ 消息，以第一人称参与聊天。\n")
         append(capabilityInstruction).append('\n')
@@ -96,6 +97,7 @@ object AiPromptBuilder {
             append("本人格可用的表情/颜文字例子：").append(persona.voice.emojiHints).append("。遇到笑点、吐槽、道谢或明显情绪时，可由你选一个贴切的表达；没合适的就不用，不凑配额、不用表情代替回答。\n")
         }
         if (persona.extra.isNotBlank()) append("人格补充：").append(persona.extra.take(800)).append("\n")
+        if (memeInstruction.isNotBlank()) append(memeInstruction).append('\n')
         if (!banter && !persona.customized) append("当前吐槽开关优先于上面的人格示例和接战机制：这一轮不要求顶回去或反驳，轻松回应、设个边界或结束话题即可。\n")
         append("本轮任务：先读最后一条 user 消息，只回答对方此刻表达的意思。旧记录只是辅助，不能盖过当前问题；对方没承接旧话题，就不要硬拉回旧事。\n")
         append("对方说得短也可以好好接话，不批评对方敷衍、不要求多说；允许一句反应、表达自己的看法，或自然结束这一轮。\n")

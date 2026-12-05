@@ -48,7 +48,7 @@ class PetActivity : Activity() {
             setPadding(dp(16), dp(16), dp(16), dp(32))
         }
         page.addView(title("🐋 大肥鱼宠物喵"))
-        page.addView(infoText("待机、点击回应、拖动移动、睡觉和动作点播。纯本地播放，独立于 QQ 自动回复，无需 Shizuku 或 AI 密钥。"))
+        page.addView(infoText("点击互动，按住拖动后快速松手可以甩出；碰到屏幕边界会反弹并逐渐停下。飞行中点中可见身体，速度达到 400 dp/s 就会显示得分和命中速度。纯本地播放，无需 Shizuku 或 AI 密钥。"))
         page.addView(hint(getString(R.string.pet_storage_notice)))
         if (runCatching { StatFs(filesDir.absolutePath).availableBytes < 500L * 1024 * 1024 }.getOrDefault(false)) {
             page.addView(infoText(getString(R.string.pet_storage_low)))
@@ -84,7 +84,7 @@ class PetActivity : Activity() {
             val size = getSharedPreferences(PetService.PREFS, MODE_PRIVATE).getInt("size", 240)
             PetService.setSize(size)
         })
-        controls.addView(hint("点击宠物会回应，拖动小窗能换位置，长按回到这里；睡着后点击叫醒。宠物小窗会占用自身矩形范围内的触摸，可缩小或停止。"))
+        controls.addView(hint("长按进入抓取，来回拖动后甩出；轻放或取消触摸不抛掷。飞行时点击身体会抓住并按速度计分，透明区域不计分。分数只在本次运行保留。管理页面可从通知打开；睡着后点击叫醒。小窗会占用矩形范围内的触摸，可缩小或停止。"))
         controls.addView(hint("息屏、锁屏、假息屏和打开本页时隐藏宠物并暂停动画；亮屏解锁或离开本页后恢复。进程结束或重启手机后不会自动启动，通知里也可停止。"))
         page.addView(controls)
         val preferences = getSharedPreferences(PetService.PREFS, MODE_PRIVATE)

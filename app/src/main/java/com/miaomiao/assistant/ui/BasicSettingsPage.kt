@@ -13,7 +13,8 @@ object BasicSettingsPage {
     data class Controls(val view: LinearLayout, val annotations: CheckBox, val floating: CheckBox,
                         val mischief: CheckBox, val gameLaunchHint: CheckBox,
                         val achievementToast: CheckBox, val hiddenHints: CheckBox,
-                        val debugLogs: CheckBox, val batteryReminder: CheckBox)
+                        val debugLogs: CheckBox, val batteryReminder: CheckBox, val memeEnabled: CheckBox,
+                        val memeSummary: android.widget.TextView)
 
     fun build(context: Context): Controls = with(context) {
         val dashboard = HomeDashboard(this)
@@ -44,6 +45,17 @@ object BasicSettingsPage {
         extras.addView(hiddenHints)
         page.addView(extras)
 
+        val memes = dashboard.card("本地网络梗库")
+        val memeEnabled = dashboard.toggle("启用网络梗库")
+        memes.addView(memeEnabled)
+        val memeSummary = infoText("")
+        memes.addView(memeSummary)
+        memes.addView(hint("只参考命中的词义，不联网；默认只用通用词条。"))
+        memes.addView(dashboard.button("管理 / 导入梗库…") {
+            startActivity(android.content.Intent(this, com.miaomiao.assistant.MemeLibraryActivity::class.java))
+        })
+        page.addView(memes)
+
         val maintenance = dashboard.card("运行与排查")
         val batteryReminder = dashboard.toggle("启动时提醒电池白名单")
         val debugLogs = dashboard.toggle("记录详细日志（只在排查问题时开启）")
@@ -52,10 +64,15 @@ object BasicSettingsPage {
         maintenance.addView(hint("详细日志默认关闭，只记录收到和发出的消息。开启后才记录页面识别、跳过原因、AI 决策等排查信息，导出也遵循此开关。"))
         maintenance.addView(hint("电池白名单的系统设置入口仍在首页权限检查中；页面采集、配置导入导出在本页的「工具与数据」中。"))
         page.addView(maintenance)
-        Controls(page, annotations, floating, mischief, gameLaunchHint, achievementToast, hiddenHints, debugLogs, batteryReminder)
+        Controls(page, annotations, floating, mischief, gameLaunchHint, achievementToast, hiddenHints, debugLogs, batteryReminder, memeEnabled, memeSummary)
     }
 
     fun load(controls: Controls, cfg: AppConfig) {
+        controls.memeEnabled.setOnCheckedChangeListener(null)
+        controls.memeEnabled.isChecked = cfg.aiMemeEnabled
+        controls.memeEnabled.setOnCheckedChangeListener { _, value -> cfg.aiMemeEnabled = value }
+        val library = com.miaomiao.assistant.core.meme.MemeRuntime.library(cfg.applicationContext)
+        controls.memeSummary.text = controls.view.context.getString(com.miaomiao.assistant.R.string.meme_summary, library.entries().size, library.version)
         controls.annotations.setOnCheckedChangeListener(null)
         controls.annotations.isChecked = cfg.showUiAnnotations
         controls.annotations.setOnCheckedChangeListener { _, checked ->

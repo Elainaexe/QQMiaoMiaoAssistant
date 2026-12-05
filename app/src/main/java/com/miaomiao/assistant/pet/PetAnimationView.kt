@@ -30,13 +30,14 @@ class PetAnimationView(context: Context) : TextureView(context), TextureView.Sur
     /** Returns whether this gesture has crossed the drag threshold. Preview views leave this null. */
     var pointer: ((MotionEvent) -> Boolean)? = null
     private var longPressed = false
+    private var touchAccepted = false
     private val longPress = Runnable { if (!disposed && !paused) longPressed = performLongClick() }
 
     init {
         isOpaque = false
         surfaceTextureListener = this
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
-        contentDescription = "大肥鱼宠物，点击互动，拖动移动，长按打开设置"
+        contentDescription = "大肥鱼宠物，点击互动，按住拖动甩出，飞行中点击身体计分；通知可管理"
     }
 
     fun play(animation: PetAssets.Animation, repeat: Boolean, ended: (() -> Unit)? = null) {
@@ -117,6 +118,7 @@ class PetAnimationView(context: Context) : TextureView(context), TextureView.Sur
         if (disposed || paused == value) return
         paused = value
         if (value) {
+            touchAccepted = false
             removeCallbacks(longPress)
             loadTimeout?.let(main::removeCallbacks); loadTimeout = null
             if (prepared) runCatching { player?.pause() }.onFailure { request?.let { fail(it.token) } }
@@ -161,6 +163,24 @@ class PetAnimationView(context: Context) : TextureView(context), TextureView.Sur
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         val listener = pointer ?: return super.onTouchEvent(event)
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            // Test the actual composited alpha once per grab, never allocate a bitmap per frame.
+            touchAccepted = runCatching {
+                val frame = getBitmap(128, 72) ?: return@runCatching false
+                try {
+                    val x = (event.x / width * frame.width).toInt()
+                    val y = (event.y / height * frame.height).toInt()
+                    x in 0 until frame.width && y in 0 until frame.height && android.graphics.Color.alpha(frame.getPixel(x, y)) >= 40
+                } finally { frame.recycle() }
+            }.getOrDefault(false)
+        }
+        if (!touchAccepted) return false
+        if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN) {
+            removeCallbacks(longPress)
+            val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+            listener(cancel); cancel.recycle(); touchAccepted = false
+            return true
+        }
         val dragging = listener(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
@@ -172,7 +192,7 @@ class PetAnimationView(context: Context) : TextureView(context), TextureView.Sur
                 removeCallbacks(longPress)
                 if (!dragging && !longPressed) performClick()
             }
-            MotionEvent.ACTION_CANCEL -> removeCallbacks(longPress)
+            MotionEvent.ACTION_CANCEL -> { removeCallbacks(longPress); touchAccepted = false }
         }
         return true
     }
@@ -184,6 +204,7 @@ class PetAnimationView(context: Context) : TextureView(context), TextureView.Sur
         failed = null
         pointer = null
         removeCallbacks(longPress)
+        touchAccepted = false
         releasePlayer()
         // TextureView teardown calls onSurfaceTextureDestroyed; do not release its output while attached.
     }

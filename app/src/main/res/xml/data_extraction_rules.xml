@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <data-extraction-rules>
     <cloud-backup>
+        <exclude domain="file" path="meme_import.json" />
+        <exclude domain="file" path="meme_import.json.bak" />
+        <exclude domain="file" path="meme_import.json.new" />
         <exclude domain="file" path="direct_chat/" />
         <exclude domain="sharedpref" path="direct_chat_ui.xml" />
         <exclude domain="sharedpref" path="assistant_session.xml" />
@@ -14,6 +17,9 @@
         <exclude domain="file" path="backup/" />
     </cloud-backup>
     <device-transfer>
+        <exclude domain="file" path="meme_import.json" />
+        <exclude domain="file" path="meme_import.json.bak" />
+        <exclude domain="file" path="meme_import.json.new" />
         <exclude domain="file" path="direct_chat/" />
         <exclude domain="sharedpref" path="direct_chat_ui.xml" />
         <exclude domain="sharedpref" path="assistant_session.xml" />

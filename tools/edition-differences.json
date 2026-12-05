@@ -105,7 +105,10 @@
     "config/AppConfig.kt": [
       "config.tsundere",
       "config.persona-export",
-      "config.persona-import"
+      "config.persona-import",
+      "config.meme",
+      "config.meme-export",
+      "config.meme-import"
     ],
     "core/AiReply.kt": [
       "reply.prompt",
@@ -128,6 +131,7 @@
     "tools/verify-code.ps1",
     "tools/test_sync_common.py",
     "tools/check-common-fixes.ps1",
+    "app/src/main/assets/meme/catalog.json",
     "tools/check-pet-assets.py",
     "tools/import-dsh-pet.py",
     "tools/pet_alpha_bleed.py",
@@ -136,6 +140,8 @@
     "app/src/main/assets/dsh_pet/NOTICE.txt",
     "app/src/main/assets/dsh_pet/LICENSE-MIT.txt",
     "app/src/main/res/values/pet_strings.xml",
-    "tools/edition-differences.md"
+    "tools/edition-differences.md",
+    "tools/check-meme-catalog.py",
+    "app/src/main/res/values/meme_strings.xml"
   ]
 }

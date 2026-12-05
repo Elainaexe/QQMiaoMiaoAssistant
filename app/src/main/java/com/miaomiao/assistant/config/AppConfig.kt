@@ -691,6 +691,17 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
     var aiPrivateOnly: Boolean
         get() = sp.getBoolean(KEY_AI_PRIVATE_ONLY, true)
         set(v) = sp.edit().putBoolean(KEY_AI_PRIVATE_ONLY, v).apply()
+    // COMMON-BEGIN: config.meme
+    var aiMemeEnabled: Boolean
+        get() = sp.getBoolean("ai_meme_enabled", true)
+        set(v) = sp.edit().putBoolean("ai_meme_enabled", v).apply()
+    var aiMemeMax: Int
+        get() = sp.getInt("ai_meme_max", 2).coerceIn(1, 3)
+        set(v) = sp.edit().putInt("ai_meme_max", v.coerceIn(1, 3)).apply()
+    var aiMemeScope: String
+        get() = if (sp.getString("ai_meme_scope", "general") == "all") "all" else "general"
+        set(v) = sp.edit().putString("ai_meme_scope", if (v == "all") "all" else "general").apply()
+    // COMMON-END: config.meme
     var aiGroupMode: Int
         get() = sp.getInt(KEY_AI_GROUP_MODE, 0)
         set(v) = sp.edit().putInt(KEY_AI_GROUP_MODE, v.coerceIn(0, 2)).apply()
@@ -1260,6 +1271,11 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         put(KEY_ACHIEVEMENT_TOAST, achievementToastEnabled)
         put(KEY_HIDDEN_ACHIEVEMENT_HINTS, hiddenAchievementHints)
         put(KEY_PANEL_X, floatingPanelX)
+    // COMMON-BEGIN: config.meme-export
+        put("ai_meme_enabled", aiMemeEnabled)
+        put("ai_meme_max", aiMemeMax)
+        put("ai_meme_scope", aiMemeScope)
+    // COMMON-END: config.meme-export
         put(KEY_PANEL_Y, floatingPanelY)
         put(KEY_PANEL_W, floatingPanelWidth)
         put(KEY_PANEL_H, floatingPanelHeight)
@@ -1282,6 +1298,11 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         val profiles = o.optJSONArray("rewrite_profiles")?.toString()
         if (profiles != null) rewriteProfilesJson = profiles
         if (o.has(KEY_ACTIVE_REWRITE_PROFILE)) activeRewriteProfileId = o.optString(KEY_ACTIVE_REWRITE_PROFILE, "")
+    // COMMON-BEGIN: config.meme-import
+        aiMemeEnabled = o.optBoolean("ai_meme_enabled", aiMemeEnabled)
+        aiMemeMax = o.optInt("ai_meme_max", aiMemeMax)
+        aiMemeScope = o.optString("ai_meme_scope", aiMemeScope)
+    // COMMON-END: config.meme-import
         val additions = o
         aiMultiBubble = additions.optBoolean("ai_multi_bubble", aiMultiBubble)
         aiMaxBubbles = additions.optInt("ai_max_bubbles", aiMaxBubbles)

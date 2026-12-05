@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="pet_score_hit">+%1$d 分 · 总分 %2$d\n速度 %3$d dp/s</string>
+    <string name="pet_score_live">总分 %1$d · 速度 %2$d dp/s</string>
     <string name="pet_running_status">%1$s\n当前动作：%2$s</string>
     <string name="pet_window_width">小窗宽度：%1$d dp</string>
     <string name="pet_storage_notice">包含全部 115 段动画，安装包约 175 MB，安装建议预留至少 500 MB；本页预览及悬浮宠物不另外复制视频。</string>

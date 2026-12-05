@@ -1,0 +1,374 @@
+{
+  "version": "1.1",
+  "updated": "2026-12-05",
+  "entries": [
+    {
+      "id": "yyds",
+      "title": "yyds",
+      "aliases": [
+        "yyds",
+        "永远的神"
+      ],
+      "meaning": "永远的神，夸人或操作厉害",
+      "usage": "夸赞时简短使用",
+      "avoid": "正式、悼念、求助",
+      "scope": "GENERAL",
+      "risk": "SAFE",
+      "since": "",
+      "until": "",
+      "source": "常见网络用语，人工整理"
+    },
+    {
+      "id": "pofang",
+      "title": "破防",
+      "aliases": [
+        "破防",
+        "破大防"
+      ],
+      "meaning": "心理防线被触动或情绪绷不住",
+      "usage": "区分调侃与真实难受",
+      "avoid": "正式、悼念、求助",
+      "scope": "GENERAL",
+      "risk": "SAFE",
+      "since": "",
+      "until": "",
+      "source": "常见网络用语，人工整理"
+    },
+    {
+      "id": "bengbuzhu",
+      "title": "绷不住",
+      "aliases": [
+        "绷不住",
+        "绷不住了"
+      ],
+      "meaning": "忍不住笑或难以维持平静",
+      "usage": "顺着语境接话",
+      "avoid": "正式、悼念、求助",
+      "scope": "GENERAL",
+      "risk": "SAFE",
+      "since": "",
+      "until": "",
+      "source": "常见网络用语，人工整理"
+    },
+    {
+      "id": "haohuo",
+      "title": "好活",
+      "aliases": [
+        "好活",
+        "整得好"
+      ],
+      "meaning": "对巧妙、有趣操作的赞叹",
+      "usage": "适合轻松夸赞",
+      "avoid": "正式、悼念、求助",
+      "scope": "GENERAL",
+      "risk": "SAFE",
+      "since": "",
+      "until": "",
+      "source": "常见网络用语，人工整理"
+    },
+    {
+      "id": "juejuezi",
+      "title": "绝绝子",
+      "aliases": [
+        "绝绝子"
+      ],
+      "meaning": "夸赞非常出色或好看",
+      "usage": "适合轻松表达赞赏",
+      "avoid": "正式、悼念、求助",
+      "scope": "GENERAL",
+      "risk": "SAFE",
+      "since": "",
+      "until": "",
+      "source": "常见网络用语，人工整理"
+    },
+    {
+      "id": "xiugou",
+      "title": "修勾",
+      "aliases": [
+        "修勾"
+      ],
+      "meaning": "小狗的谐音称呼",
+      "usage": "只作亲昵的动物称呼",
+      "avoid": "正式、悼念、求助",
+      "scope": "GENERAL",
+      "risk": "SAFE",
+      "since": "",
+      "until": "",
+      "source": "常见网络用语，人工整理"
+    },
+    {
+      "id": "xianyu",
+      "title": "咸鱼",
+      "aliases": [
+        "咸鱼"
+      ],
+      "meaning": "自嘲懒散或暂时不想努力",
+      "usage": "别据此贬低他人",
+      "avoid": "正式、悼念、求助",
+      "scope": "GENERAL",
+      "risk": "SAFE",
+      "since": "",
+      "until": "",
+      "source": "常见网络用语，人工整理"
+    },
+    {
+      "id": "tangping",
+      "title": "躺平",
+      "aliases": [
+        "躺平"
+      ],
+      "meaning": "暂时放下竞争和过度努力",
+      "usage": "不否定真实压力",
+      "avoid": "正式、悼念、求助",
+      "scope": "GENERAL",
+      "risk": "SAFE",
+      "since": "",
+      "until": "",
+      "source": "常见网络用语，人工整理"
+    },
+    {
+      "id": "neijuan",
+      "title": "内卷",
+      "aliases": [
+        "内卷"
+      ],
+      "meaning": "投入不断增加但收益有限的竞争",
+      "usage": "结合上下文理解",
+      "avoid": "正式、悼念、求助",
+      "scope": "GENERAL",
+      "risk": "SAFE",
+      "since": "",
+      "until": "",
+      "source": "常见网络用语，人工整理"
+    },
+    {
+      "id": "shesile",
+      "title": "社死",
+      "aliases": [
+        "社死",
+        "社会性死亡"
+      ],
+      "meaning": "因尴尬场面想找地缝躲起来",
+      "usage": "不作真实死亡理解",
+      "avoid": "正式、悼念、求助",
+      "scope": "GENERAL",
+      "risk": "SAFE",
+      "since": "",
+      "until": "",
+      "source": "常见网络用语，人工整理"
+    },
+    {
+      "id": "shekong",
+      "title": "社恐",
+      "aliases": [
+        "社恐"
+      ],
+      "meaning": "网络闲聊中形容不擅长社交",
+      "usage": "不据此判断心理疾病",
+      "avoid": "正式、悼念、求助",
+      "scope": "GENERAL",
+      "risk": "SAFE",
+      "since": "",
+      "until": "",
+      "source": "常见网络用语，人工整理"
+    },
+    {
+      "id": "shezao",
+      "title": "社牛",
+      "aliases": [
+        "社牛"
+      ],
+      "meaning": "形容社交大胆自如",
+      "usage": "适合轻松调侃",
+      "avoid": "正式、悼念、求助",
+      "scope": "GENERAL",
+      "risk": "SAFE",
+      "since": "",
+      "until": "",
+      "source": "常见网络用语，人工整理"
+    },
+    {
+      "id": "chigua",
+      "title": "吃瓜",
+      "aliases": [
+        "吃瓜"
+      ],
+      "meaning": "围观他人的事件或讨论",
+      "usage": "不编造传闻和事实",
+      "avoid": "正式、悼念、求助",
+      "scope": "GENERAL",
+      "risk": "SAFE",
+      "since": "",
+      "until": "",
+      "source": "常见网络用语，人工整理"
+    },
+    {
+      "id": "shichui",
+      "title": "实锤",
+      "aliases": [
+        "实锤"
+      ],
+      "meaning": "声称已有明确证据",
+      "usage": "不能把这个词当作证据",
+      "avoid": "正式、悼念、求助",
+      "scope": "GENERAL",
+      "risk": "SAFE",
+      "since": "",
+      "until": "",
+      "source": "常见网络用语，人工整理"
+    },
+    {
+      "id": "fanzhuan",
+      "title": "反转了",
+      "aliases": [
+        "反转了"
+      ],
+      "meaning": "事情出现与先前判断相反的发展",
+      "usage": "先看已有信息",
+      "avoid": "正式、悼念、求助",
+      "scope": "GENERAL",
+      "risk": "SAFE",
+      "since": "",
+      "until": "",
+      "source": "常见网络用语，人工整理"
+    },
+    {
+      "id": "dadazhu",
+      "title": "打住",
+      "aliases": [
+        "打住"
+      ],
+      "meaning": "要求停止当前话题或行为",
+      "usage": "尊重停止意图",
+      "avoid": "正式、悼念、求助",
+      "scope": "GENERAL",
+      "risk": "SAFE",
+      "since": "",
+      "until": "",
+      "source": "常见网络用语，人工整理"
+    },
+    {
+      "id": "qianfane",
+      "title": "下次一定",
+      "aliases": [
+        "下次一定"
+      ],
+      "meaning": "可能是暂缓行动的玩笑说法",
+      "usage": "不当作已兑现的承诺",
+      "avoid": "正式、悼念、求助",
+      "scope": "GENERAL",
+      "risk": "SAFE",
+      "since": "",
+      "until": "",
+      "source": "常见网络用语，人工整理"
+    },
+    {
+      "id": "zhenshang",
+      "title": "真香",
+      "aliases": [
+        "真香"
+      ],
+      "meaning": "原先拒绝后又认可或喜欢",
+      "usage": "仅用于明确态度转变",
+      "avoid": "正式、悼念、求助",
+      "scope": "GENERAL",
+      "risk": "SAFE",
+      "since": "",
+      "until": "",
+      "source": "常见网络用语，人工整理"
+    },
+    {
+      "id": "wohaole",
+      "title": "我好了",
+      "aliases": [
+        "我好了"
+      ],
+      "meaning": "可能表示恢复了，也可能是夸张赞叹",
+      "usage": "先按上下文判断",
+      "avoid": "正式、悼念、求助",
+      "scope": "GENERAL",
+      "risk": "SAFE",
+      "since": "",
+      "until": "",
+      "source": "常见网络用语，人工整理"
+    },
+    {
+      "id": "dian",
+      "title": "典",
+      "aliases": [
+        "典"
+      ],
+      "meaning": "对熟悉套路或典型说辞的短评",
+      "usage": "不自动替对方嘲讽",
+      "avoid": "正式、悼念、求助",
+      "scope": "GENERAL",
+      "risk": "SAFE",
+      "since": "",
+      "until": "",
+      "source": "常见网络用语，人工整理"
+    },
+    {
+      "id": "le",
+      "title": "乐",
+      "aliases": [
+        "乐"
+      ],
+      "meaning": "表示觉得好笑的简短反应",
+      "usage": "不要用于求助或哀伤",
+      "avoid": "正式、悼念、求助",
+      "scope": "GENERAL",
+      "risk": "SAFE",
+      "since": "",
+      "until": "",
+      "source": "常见网络用语，人工整理"
+    },
+    {
+      "id": "zun",
+      "title": "尊嘟假嘟",
+      "aliases": [
+        "尊嘟假嘟",
+        "尊嘟"
+      ],
+      "meaning": "真的吗或真的假的的谐音玩笑",
+      "usage": "只在轻松语境理解",
+      "avoid": "正式、悼念、求助",
+      "scope": "GENERAL",
+      "risk": "SAFE",
+      "since": "",
+      "until": "",
+      "source": "常见网络用语，人工整理"
+    },
+    {
+      "id": "kaida",
+      "title": "开大",
+      "aliases": [
+        "开大",
+        "开大了"
+      ],
+      "meaning": "游戏中放大招，引申为强力出手",
+      "usage": "按语境理解，不编设备状态",
+      "avoid": "正式、悼念、求助",
+      "scope": "GAME",
+      "risk": "SAFE",
+      "since": "",
+      "until": "",
+      "source": "常见网络用语，人工整理"
+    },
+    {
+      "id": "bug",
+      "title": "卡成PPT",
+      "aliases": [
+        "卡成PPT",
+        "卡成ppt"
+      ],
+      "meaning": "画面卡顿像一张张幻灯片",
+      "usage": "按语境理解，不编设备状态",
+      "avoid": "正式、悼念、求助",
+      "scope": "TECH",
+      "risk": "SAFE",
+      "since": "",
+      "until": "",
+      "source": "常见网络用语，人工整理"
+    }
+  ]
+}

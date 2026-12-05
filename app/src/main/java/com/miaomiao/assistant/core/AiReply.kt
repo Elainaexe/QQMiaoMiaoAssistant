@@ -163,6 +163,17 @@ object AiReply {
         val localTime = SimpleDateFormat("yyyy-MM-dd HH:mm EEEE z", Locale.SIMPLIFIED_CHINESE).format(Date(now))
         val favoriteAvailable = false
     // COMMON-BEGIN: reply.prompt
+        val memeLibrary = com.miaomiao.assistant.core.meme.MemeRuntime.library(cfg.applicationContext)
+        val memeConversation = historyKey(chat, isGroup)
+        val memeReference = if (cfg.aiMemeEnabled) memeLibrary.reference(user,
+            serious = persona.serious || AiChatStylePolicy.seriousRequest(user) ||
+                AiChatStylePolicy.banterPaused(user, activeHistory) ||
+                Regex("正式|工作汇报|商务|悼念|讣告|停止|别玩梗|不要玩梗|别用梗|正常说话").containsMatchIn(user),
+            limit = cfg.aiMemeMax, scope = cfg.aiMemeScope, conversation = memeConversation, preview = preview, nowMs = now)
+            else com.miaomiao.assistant.core.meme.MemeLibrary.Reference("", emptyList(), emptyList(), emptyList())
+        HistoryLog.add("AI 梗库[${if (preview) "试聊" else if (isGroup == true) "群聊" else "私聊"} · $chat]：" +
+            "命中=${memeReference.hits.size}(${memeReference.hits.joinToString { it.entry.id + "@" + it.at }})；" +
+            "注入=${memeReference.selected.size} 条 ${memeReference.text.length} 字；跳过=${memeReference.skipped.joinToString().ifEmpty { if (cfg.aiMemeEnabled) "无" else "已关闭" }}")
         val tsundereScene = TsundereVoice.scene(user)
         val tsundereActions = if (TsundereVoice.applies(persona, cfg.aiTsundere)) TsundereVoice.recentActions(recentSelf) else emptyList()
         val tsundereModelChanged = TsundereVoice.modelSwitched(cfg.aiBaseUrl, AiEndpoint.modelName(cfg.aiBaseUrl, cfg.aiModel), preview)
@@ -173,7 +184,8 @@ object AiReply {
             tsundereScene = tsundereScene,
             tsundereSeed = user.hashCode(),
             tsundereRecentActions = tsundereActions,
-            tsundereModelChanged = tsundereModelChanged)
+            tsundereModelChanged = tsundereModelChanged,
+            memeInstruction = memeReference.text)
     // COMMON-END: reply.prompt
         val brief = AiPromptBuilder.brief(persona, chat, isGroup == true, length.instruction, context, facts, recentSelf, user, localTime, register, groupRhythm, cfg.aiBanterEnabled, cfg.aiBanterLevel) +
             if (MessageDescriptionParser.mediaPreview(user) == MessageDescriptionParser.MediaPreview.STICKER) "\n本条是表情消息，方括号内只是表情名称，不是对方报告的事实。看不到图片，不把感冒了之类的表情名当成对方真的生病；根据当下语境接一个反应。" else ""
@@ -287,6 +299,7 @@ object AiReply {
             val actions = TsundereVoice.recentActions(listOf(answer)).joinToString(" ").ifEmpty { "无" }
             HistoryLog.add("AI 傲娇统计[$label]：颜文字=$emoji；复读=$repeat；动作=$actions")
         }
+        if (!preview && answer.isNotBlank()) memeLibrary.markUsed(memeReference, memeConversation, now)
     // COMMON-END: reply.final-repair
         if (cfg.aiBanterEnabled) {
             val acts = BanterPolicy.actionCodes(answer)

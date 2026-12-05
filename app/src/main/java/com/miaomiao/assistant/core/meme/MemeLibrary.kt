@@ -1,0 +1,102 @@
+package com.miaomiao.assistant.core.meme
+
+import android.content.Context
+import java.io.File
+import com.miaomiao.assistant.core.StructuredJson
+
+interface MemeSource {
+    val version: String
+    fun entries(): List<MemeEntry>
+}
+
+class AssetMemeSource(private val context: Context, private val path: String = "meme/catalog.json") : MemeSource {
+    private val raw by lazy { context.assets.open(path).bufferedReader(Charsets.UTF_8).use { it.readText() } }
+    override val version: String get() = "asset:" + (StructuredJson.obj(raw)["version"] as String)
+    override fun entries(): List<MemeEntry> = MemeCatalog.validate(raw)
+}
+
+class ImportedMemeSource(private val context: Context) : MemeSource {
+    private val file: File get() = File(context.filesDir, "meme_import.json")
+    override val version: String get() = if (file.isFile) "user:${file.lastModified()}" else "user:none"
+    override fun entries(): List<MemeEntry> {
+        val backup = File(file.path + ".bak")
+        if (!file.isFile && !backup.isFile) return emptyList()
+        require(file.length() <= MemeCatalog.MAX_BYTES && backup.length() <= MemeCatalog.MAX_BYTES)
+        // Finish recovery after a process death between AtomicFile.startWrite and finishWrite.
+        return android.util.AtomicFile(file).openRead().bufferedReader(Charsets.UTF_8).use { MemeCatalog.validate(it.readText()) }
+    }
+}
+
+class EmptyMemeSource : MemeSource {
+    override val version = "empty"
+    override fun entries(): List<MemeEntry> = emptyList()
+}
+
+object MemeUsage {
+    const val COOLDOWN_MS = 30 * 60_000L
+    private val lastUsed = LinkedHashMap<Pair<String, String>, Long>()
+    @Synchronized fun allowed(id: String, nowMs: Long, conversation: String = ""): Boolean {
+        val last = lastUsed[conversation to id] ?: return true
+        return nowMs >= last && nowMs - last >= COOLDOWN_MS
+    }
+    @Synchronized fun mark(id: String, nowMs: Long, conversation: String = "") {
+        lastUsed[conversation to id] = nowMs
+        while (lastUsed.size > 1000) lastUsed.remove(lastUsed.keys.first())
+    }
+    @Synchronized fun reset() = lastUsed.clear()
+}
+
+class MemeLibrary(private val sources: List<MemeSource>, private val nowProvider: () -> Long = System::currentTimeMillis) {
+    private data class Snapshot(val catalog: List<MemeEntry>, val matcher: MemeMatcher, val version: String)
+    @Volatile private var loaded = Snapshot(emptyList(), MemeMatcher(emptyList()), "")
+    init { reload() }
+    val version: String get() = loaded.version
+    @Synchronized fun reload() {
+        // Later sources override by stable id; users can correct a bundled definition.
+        val merged = LinkedHashMap<String, MemeEntry>()
+        sources.forEach { source -> source.entries().forEach { merged[it.id] = it } }
+        val versions = sources.joinToString(",") { it.version }
+        val values = merged.values.toList()
+        loaded = Snapshot(values, MemeMatcher(values), versions)
+    }
+
+    data class Reference(val text: String, val hits: List<MemeHit>, val selected: List<MemeHit>, val skipped: List<String>)
+
+    fun reference(incoming: String, serious: Boolean = false, limit: Int = 2, scope: String = "all",
+                  conversation: String = "", preview: Boolean = false, nowMs: Long = nowProvider()): Reference {
+        val snapshot = loaded
+        val matches = snapshot.matcher.match(incoming.take(2000), snapshot.catalog.size)
+        val skipped = ArrayList<String>()
+        val asked = MemePrompt.asked(incoming)
+        val usable = matches.filter { hit ->
+            val reason = when {
+                serious || Regex("正式|工作汇报|商务|悼念|讣告|别玩梗|不要玩梗|别用梗|正常说话|^打住[。！! ]*$").containsMatchIn(incoming) -> "认真或正式场合"
+                hit.entry.risk == MemeRisk.SENSITIVE -> "敏感"
+                MemeTime.month(hit.entry.since)?.let { it > MemeTime.nowMonth(nowMs) } == true -> "尚未生效"
+                scope != "all" && hit.entry.scope != MemeScope.GENERAL -> "圈层"
+                !asked && !preview && !MemeUsage.allowed(hit.entry.id, nowMs, conversation) -> "冷却"
+                !asked && avoided(incoming, hit.entry.avoid) -> "不适用场景"
+                else -> null
+            }
+            if (reason != null) skipped += "${hit.entry.id}($reason)"
+            reason == null
+        }
+        val result = MemePrompt.render(usable, nowMs, serious, asked, limit)
+        usable.filter { it !in result.hits }.forEach { skipped += "${it.entry.id}(条数或字数上限)" }
+        return Reference(result.text, matches, result.hits, skipped)
+    }
+
+    fun markUsed(reference: Reference, conversation: String, nowMs: Long = nowProvider()) {
+        reference.selected.forEach { MemeUsage.mark(it.entry.id, nowMs, conversation) }
+    }
+
+    fun explainFor(incoming: String, serious: Boolean = false, limit: Int = 2): String {
+        val result = reference(incoming, serious, limit)
+        markUsed(result, "")
+        return result.text
+    }
+    fun entries(): List<MemeEntry> = loaded.catalog.toList()
+
+    private fun avoided(incoming: String, avoid: String): Boolean = avoid.split(Regex("[、,，/；;]"))
+        .map(String::trim).filter { it.length >= 2 }.any { incoming.contains(it, ignoreCase = true) }
+}
