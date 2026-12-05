@@ -282,25 +282,32 @@ object AutoReplyEngine {
         val base = applyPersonalizedTemplate(rawReply, name, chat, cfg)
         // 随机尾巴：让同样的见面语每回都不一样（可选，默认开）
         val reply = if (cfg.replyVariety) vary(base, cfg) else base
+        // 辱骂语境里软话术（呀～/嘿嘿/抱抱）会显得人格分裂：换成带态度的短句，用户规则本身不改。
+        val hostileRuleContext = AiChatStylePolicy.hardenRuleContext(normText, PersonaProvider.reply(cfg), cfg.aiBanterEnabled)
+        val hardened = if (hostileRuleContext) AiChatStylePolicy.hardenedForHostile(reply) else null
+        val spoken = if (hardened != null) {
+            HistoryLog.add("规则回复[$chat]：收到辱骂，软话术已换成嘴硬回应，原规则仍保留")
+            hardened
+        } else reply
 
         // 冷却从决定回复时开始，避免异步延迟期间重复排队；同时把已排队消息暂记为水位线，
         // 这样聊天页刷新时不会在发送延迟窗口再次把同一条来信交给 AI。
         markChatReplyTime(chat)
         markPendingWatermarks(chat, normText, pendingKey)
-        HistoryLog.add("准备发送[$chat]（按回复规则）：${normText.take(20)} → $reply")
+        HistoryLog.add("准备发送[$chat]（按回复规则）：${normText.take(20)} → $spoken")
         // 【关键】持久的 ReplyWatermark 仍只在**真的发送成功**之后写；内存中的临时水位线
         // 会在发送失败时清掉，保留失败可重试语义。
         // 以前是在这里（决定回复时）就写，于是发送失败的那次也记成"已回过"，
         // 之后同样的消息永远被判成"已回过/自己发的"而不再回复 ——
         // 用户的真实体验就是"它说回过了，可我一条都没收到"（实测：14:52 那条 666 发送失败，
         // 15:05 再发 666 就被跳过）。
-        val extraReply = if (burst == null && cfg.multiReply && matchedRule.replies.size > 1 && rnd.nextInt(100) < 35) {
+        val extraReply = if (!hostileRuleContext && burst == null && cfg.multiReply && matchedRule.replies.size > 1 && rnd.nextInt(100) < 35) {
             matchedRule.replies.filter { it != rawReply }.randomOrNull(rnd)?.takeIf { it.isNotBlank() }?.let {
                 val extraBase = applyPersonalizedTemplate(it, name, chat, cfg)
                 if (cfg.replyVariety) vary(extraBase, cfg) else extraBase
             }
         } else null
-        sendDelayed(svc, cfg, reply, chat, actionIdentity = ledgerIdentity(cfg, chat, normText, occurrenceId), achievementSource = ReplySource.RULE, achievementPolite = politeRuleReply,
+        sendDelayed(svc, cfg, spoken, chat, actionIdentity = ledgerIdentity(cfg, chat, normText, occurrenceId), achievementSource = ReplySource.RULE, achievementPolite = politeRuleReply,
             policyCheck = { localReplyBlockReason(svc, cfg, chat, isGroup, normText, mentionEvidence) },
             continuation = burst?.let { AiBubblePolicy.Continuation(it.latest, "") }, onSent = {
             markChatReplyTime(chat)

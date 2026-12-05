@@ -105,13 +105,13 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File ./tools/check-common-fixes.ps1
 
 ## 测试包编号
 
-副本 release 当前名称 1.3.78.100、versionCode 137900；debug 使用可传参数：
+副本 release 当前名称 1.3.78.101、versionCode 137901；debug 使用可传参数：
 
 ```powershell
-./gradlew.bat -PtestBuild=1010 assembleDebug
+./gradlew.bat -PtestBuild=1011 assembleDebug
 ```
 
-1010 对应 1.0.10；范围 1001～9999。本轮默认 1010，后续交付必须递增。相同参数用于可复现同一轮构建，不自动生成随时钟变化的编号。原项目 2.0.8 / 9。本轮只运行代码检查，未执行以上 APK 构建命令。
+1011 对应 1.0.11；范围 1001～9999。本轮默认 1011，后续交付必须递增。相同参数用于可复现同一轮构建，不自动生成随时钟变化的编号。原项目 2.0.9 / 10。本轮只运行代码检查，未执行以上 APK 构建命令。
 
 release 元信息验证只做本地编译，不发布；缺少正式签名时产物为 unsigned，不能当作已签名安装包交付。
 
@@ -126,6 +126,8 @@ D:/.gradle 等既有缓存只做读取核对；未覆盖、移动或删除其它
 ## 大肥鱼宠物
 
 两版共用 pet/ 源码、设置底部工具区和 115 段动画。共用检查同时校验素材 SHA-256；`python tools/check-pet-assets.py` 进一步解码核对 H.264 帧、原始分辨率/帧率和许可文件。来源与非商业形象授权见 [宠物来源声明](../docs/dsh-pet-android.md)。
+
+悬浮宠物的 ViewRoot、输入、Choreographer、MediaPlayer 和控制回调属于独立 `pet-window` 线程，隔开无障碍扫描和页面跳转的主线程负载；设置页预览仍属于 Activity 主线程，GPU 合成仍使用独立渲染线程。跨线程入口统一投递，窗口必须在创建它的线程销毁。不要重新把播放回调绑定到主 Looper，也不要从 Activity 直接操作宠物 View。
 
 ## 本地梗库与宠物抛掷（2026-12-05）
 

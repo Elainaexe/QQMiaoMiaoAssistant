@@ -10,7 +10,6 @@ import android.opengl.GLES11Ext
 import android.opengl.GLES20
 import android.os.Handler
 import android.os.HandlerThread
-import android.os.Looper
 import android.view.Surface
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -20,14 +19,14 @@ internal class PetVideoRenderer(
     private val output: SurfaceTexture,
     width: Int,
     height: Int,
+    private val owner: Handler,
     private val ready: (Surface) -> Unit,
     private val failed: () -> Unit
 ) {
     private val thread = HandlerThread("pet-video-render").apply { start() }
     private val worker = Handler(thread.looper)
-    private val main = Handler(Looper.getMainLooper())
     @Volatile private var closing = false
-    private var broken = false
+    @Volatile private var broken = false
     private var display: EGLDisplay = EGL14.EGL_NO_DISPLAY
     private var context: EGLContext = EGL14.EGL_NO_CONTEXT
     private var window: EGLSurface = EGL14.EGL_NO_SURFACE
@@ -105,7 +104,7 @@ internal class PetVideoRenderer(
         GLES20.glClearColor(0f, 0f, 0f, 0f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)
         check(EGL14.eglSwapBuffers(display, window))
-        main.post { if (!closing && !broken) inputSurface?.let(ready) }
+        owner.post { if (!closing && !broken) inputSurface?.let(ready) }
     }
 
     private fun shader(type: Int, text: String): Int {
@@ -151,7 +150,7 @@ internal class PetVideoRenderer(
 
     private fun reportFailure() {
         broken = true
-        main.post { if (!closing) failed() }
+        owner.post { if (!closing) failed() }
     }
 
     /** Called only after the MediaPlayer is released. This renderer owns the output texture. */

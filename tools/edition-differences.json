@@ -148,6 +148,8 @@
     "tools/check_pet_alpha.py",
     "tools/test_meme_catalog.py",
     "docs/meme-library.md",
-    "docs/meme-import-example.json"
+    "docs/meme-import-example.json",
+    "app/src/test/java/com/miaomiao/assistant/pet/PetFramePolicyTest.kt",
+    "app/src/test/java/com/miaomiao/assistant/core/BanterContinuityTest.kt"
   ]
 }

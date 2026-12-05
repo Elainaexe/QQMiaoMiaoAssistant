@@ -41,7 +41,8 @@ object AiPromptBuilder {
         tsundereSeed: Int = 0,
         tsundereRecentActions: List<String> = emptyList(),
         tsundereModelChanged: Boolean = false,
-        memeInstruction: String = ""
+        memeInstruction: String = "",
+        banterRecent: List<String> = emptyList()
     ): String = buildString {
         append("你正在替用户回复 QQ 消息，以第一人称参与聊天。\n")
         append(capabilityInstruction).append('\n')
@@ -129,6 +130,11 @@ object AiPromptBuilder {
                     append("句式换着来：").append(BanterLexicon.templates().take(3).joinToString("；")).append("。\n")
                 }
             }
+        }
+        if (banter && !persona.serious && !persona.customized && banterLevel >= BanterPolicy.NORMAL) {
+            val used = BanterPolicy.recentProfanity(banterRecent)
+            if (used.isNotEmpty()) append("最近两轮已经用过这些词：").append(used.joinToString("、"))
+                .append("；本轮换新的骂法，上面这些最多再用一次，别只会那几句。\n")
         }
         // 傲娇放在提示词末尾：越靠后的指令权重越高，与上面档位冲突时以本节为准。
         if (tsundereActive) {

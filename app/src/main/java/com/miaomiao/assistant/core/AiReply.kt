@@ -172,6 +172,7 @@ object AiReply {
             limit = cfg.aiMemeMax, scope = cfg.aiMemeScope, conversation = memeConversation, preview = preview, nowMs = now)
             else com.miaomiao.assistant.core.meme.MemeLibrary.Reference("", emptyList(), emptyList(), emptyList())
         HistoryLog.add("AI 梗库[${if (preview) "试聊" else if (isGroup == true) "群聊" else "私聊"} · $chat]：" +
+            "模式=${if (memeReference.listing) "举例" else "来信匹配"}；" +
             "命中=${memeReference.hits.size}(${memeReference.hits.joinToString { it.entry.id + "@" + it.at }})；" +
             "注入=${memeReference.selected.size} 条 ${memeReference.text.length} 字；跳过=${memeReference.skipped.joinToString().ifEmpty { if (cfg.aiMemeEnabled) "无" else "已关闭" }}")
         val tsundereScene = TsundereVoice.scene(user)
@@ -185,7 +186,8 @@ object AiReply {
             tsundereSeed = user.hashCode(),
             tsundereRecentActions = tsundereActions,
             tsundereModelChanged = tsundereModelChanged,
-            memeInstruction = memeReference.text)
+            memeInstruction = memeReference.text,
+            banterRecent = recentSelf)
     // COMMON-END: reply.prompt
         val brief = AiPromptBuilder.brief(persona, chat, isGroup == true, length.instruction, context, facts, recentSelf, user, localTime, register, groupRhythm, cfg.aiBanterEnabled, cfg.aiBanterLevel) +
             if (MessageDescriptionParser.mediaPreview(user) == MessageDescriptionParser.MediaPreview.STICKER) "\n本条是表情消息，方括号内只是表情名称，不是对方报告的事实。看不到图片，不把感冒了之类的表情名当成对方真的生病；根据当下语境接一个反应。" else ""
@@ -298,6 +300,11 @@ object AiReply {
             val repeat = if (TsundereVoice.repeatRhythm(answer)) "是" else "否"
             val actions = TsundereVoice.recentActions(listOf(answer)).joinToString(" ").ifEmpty { "无" }
             HistoryLog.add("AI 傲娇统计[$label]：颜文字=$emoji；复读=$repeat；动作=$actions")
+        }
+        if (memeReference.selected.isNotEmpty()) {
+            val literalUsed = memeReference.selected.filter { hit -> hit.entry.keys.any { answer.contains(it, ignoreCase = true) } }
+            HistoryLog.add("AI 梗库采用[$label]：参考=${memeReference.selected.joinToString { it.entry.id }}；" +
+                "字面采用=${literalUsed.joinToString { it.entry.id }.ifEmpty { "未检出" }}；未检出可能为意译，不据此强制重写")
         }
         if (!preview && answer.isNotBlank()) memeLibrary.markUsed(memeReference, memeConversation, now)
     // COMMON-END: reply.final-repair

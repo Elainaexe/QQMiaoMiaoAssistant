@@ -115,6 +115,31 @@ object AiChatStylePolicy {
             "认真(?:点|回答|说)|别(?:开玩笑|整活|阴阳|演了|怼了|怼我|嘲讽我)|正常说话|我(?:感到|觉得)?不舒服|被霸凌|认错人|搞错人"
     ).containsMatchIn(incoming)
 
+
+    /** 骂战语境（比 provoked 宽）：家人、性侮辱、威胁、连续辱骂；认真求助不算。 */
+    fun hostileIncoming(incoming: String): Boolean {
+        if (seriousRequest(incoming)) return false
+        val text = intentText(incoming)
+        if (text.length > 60) return false
+        return Regex("你妈|你妈逼|你全家|死全家|祖宗|傻逼|煞笔|脑残|智障|废物|垃圾|滚|草死|操死|弄死|打死|去死|欠c|欠操|嘴臭|臭嘴")
+            .containsMatchIn(text) || BanterPolicy.provoked(incoming)
+    }
+
+    /** 卖萌/示好话术：辱骂语境里原样发出去会显得人格分裂。 */
+    fun softAffection(text: String): Boolean =
+        Regex("呀～|啦～|嘛～|嘿嘿|么么|抱抱|蹭蹭|贴贴|想你了|想你呀|么么哒|乖|可爱|～$").containsMatchIn(text.trim())
+
+    /** 辱骂语境里把软话术换成带态度的短句；用户规则本身不改，只换这一句。 */
+    fun hardenedForHostile(reply: String): String? {
+        if (!softAffection(reply)) return null
+        val options = listOf("……哼，骂得这么难听还想听好话。", "本鱼记下了，等你骂顺了再说。", "……就这？骂人都没点新词。")
+        return options[Math.floorMod(reply.hashCode(), options.size)]
+    }
+
+    /** Rule fallback must still respect the selected persona and the banter switch. */
+    fun hardenRuleContext(incoming: String, persona: PersonaProvider.AiPersona, banter: Boolean): Boolean =
+        banter && persona.id == "bigfish" && !persona.serious && !persona.customized && hostileIncoming(incoming)
+
     /** 明确停止角色扮演后，在仍提供的当前会话记录里保持，直到明确恢复。 */
     fun banterPaused(incoming: String, history: List<ChatMemoryMessage>): Boolean {
         val utterances = history.filter { it.role == "user" }.map { it.text } + incoming
@@ -178,6 +203,14 @@ object AiChatStylePolicy {
         val opening = BanterPolicy.openingKey(answer)
         if (banter && opening.isNotEmpty() && recent.takeLast(2).any { BanterPolicy.openingKey(it) == opening }) {
             result += Issue("fixed_opening", "开场别和上一轮一样；换反问、拆漏洞、冷嘲或动作句起手，不要每轮都从同一个脏话开头。", weight = 5)
+        }
+        if (banter && !persona.serious && !persona.customized && !seriousRequest(incoming) && banterLevel >= BanterPolicy.NORMAL) {
+            val recentWords = BanterPolicy.recentProfanity(recent)
+            if (recentWords.isNotEmpty()) {
+                val mine = BanterPolicy.recentProfanity(listOf(answer))
+                if (mine.isNotEmpty() && mine.all { it in recentWords })
+                    result += Issue("repeated_insult", "这轮脏话和最近两轮重复（${mine.joinToString("、")}），换词或换骂法，不要只会这几句。", weight = 5)
+            }
         }
         result += AiCapabilityPolicy.issues(answer, incoming, history)
         if (directAttack(answer)) result += Issue("personal_attack", "去掉对发言人的辱骂、身份归类、威胁或控制。只吐槽当前事情、说法或角色自己，保留具体反差。", true, 10)

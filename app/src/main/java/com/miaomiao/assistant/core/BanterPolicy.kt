@@ -83,6 +83,15 @@ object BanterPolicy {
     fun cliche(answer: String): Boolean = Regex("扣帽子|帽子扣|帽子|词穷").containsMatchIn(answer)
 
     /** 同一个脏词出现三次以上，视为复读。 */
+    /** 最近两轮回复里已经出现过的脏话，用来要求换词（复用同一份词表）。 */
+    fun recentProfanity(recent: List<String>): List<String> {
+        val found = LinkedHashSet<String>()
+        recent.takeLast(2).forEach { text ->
+            profanityWords.forEach { word -> if (text.contains(word, ignoreCase = true)) found += word }
+        }
+        return found.toList()
+    }
+
     fun profanityLoop(answer: String): Boolean = profanityWords.any { word ->
         Regex(Regex.escape(word)).findAll(answer).count() >= 3
     }

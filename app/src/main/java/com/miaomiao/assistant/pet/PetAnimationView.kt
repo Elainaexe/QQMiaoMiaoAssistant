@@ -14,7 +14,8 @@ import android.view.ViewConfiguration
 class PetAnimationView(context: Context) : TextureView(context), TextureView.SurfaceTextureListener {
     enum class Failure { ANIMATION, RENDERER }
     private data class Request(val animation: PetAssets.Animation, val repeat: Boolean, val ended: (() -> Unit)?, val token: Int)
-    private val main = Handler(Looper.getMainLooper())
+    // Preview belongs to the Activity loop; the floating pet belongs to its own window loop.
+    private val owner = Handler(requireNotNull(Looper.myLooper()))
     private var renderer: PetVideoRenderer? = null
     private var videoSurface: Surface? = null
     private var player: MediaPlayer? = null
@@ -42,6 +43,8 @@ class PetAnimationView(context: Context) : TextureView(context), TextureView.Sur
 
     fun play(animation: PetAssets.Animation, repeat: Boolean, ended: (() -> Unit)? = null) {
         if (disposed) return
+        // Repeated sleep/drag commands should not tear down an already playing loop's codec.
+        if (repeat && request?.repeat == true && request?.animation == animation) return
         generation++
         releasePlayer()
         request = Request(animation, repeat, ended, generation)
@@ -52,7 +55,7 @@ class PetAnimationView(context: Context) : TextureView(context), TextureView.Sur
         val pending = request ?: return
         if (disposed || paused) return
         if (!prepared && loadTimeout == null) {
-            loadTimeout = Runnable { fail(pending.token) }.also { main.postDelayed(it, 8_000L) }
+            loadTimeout = Runnable { fail(pending.token) }.also { owner.postDelayed(it, 8_000L) }
         }
         val surface = videoSurface ?: return
         if (player != null) return
@@ -64,7 +67,7 @@ class PetAnimationView(context: Context) : TextureView(context), TextureView.Sur
             video.isLooping = pending.repeat
             video.setOnPreparedListener {
                 if (player !== video || request?.token != pending.token || disposed) return@setOnPreparedListener
-                loadTimeout?.let(main::removeCallbacks); loadTimeout = null
+                loadTimeout?.let(owner::removeCallbacks); loadTimeout = null
                 prepared = true
                 if (!paused) runCatching { video.start() }.onFailure { fail(pending.token) }
             }
@@ -102,7 +105,7 @@ class PetAnimationView(context: Context) : TextureView(context), TextureView.Sur
     }
 
     private fun releasePlayer() {
-        loadTimeout?.let(main::removeCallbacks); loadTimeout = null
+        loadTimeout?.let(owner::removeCallbacks); loadTimeout = null
         val video = player
         player = null
         prepared = false
@@ -120,7 +123,7 @@ class PetAnimationView(context: Context) : TextureView(context), TextureView.Sur
         if (value) {
             touchAccepted = false
             removeCallbacks(longPress)
-            loadTimeout?.let(main::removeCallbacks); loadTimeout = null
+            loadTimeout?.let(owner::removeCallbacks); loadTimeout = null
             if (prepared) runCatching { player?.pause() }.onFailure { request?.let { fail(it.token) } }
         } else {
             val pending = request
@@ -133,7 +136,7 @@ class PetAnimationView(context: Context) : TextureView(context), TextureView.Sur
     override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
         if (disposed) return
         val token = ++surfaceGeneration
-        renderer = PetVideoRenderer(surface, width, height, ready = { input ->
+        renderer = PetVideoRenderer(surface, width, height, owner, ready = { input ->
             if (!disposed && token == surfaceGeneration) {
                 videoSurface = input
                 startRequested()

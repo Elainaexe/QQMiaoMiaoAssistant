@@ -60,17 +60,19 @@ class MemeLibrary(private val sources: List<MemeSource>, private val nowProvider
         loaded = Snapshot(values, MemeMatcher(values), versions)
     }
 
-    data class Reference(val text: String, val hits: List<MemeHit>, val selected: List<MemeHit>, val skipped: List<String>)
+    data class Reference(val text: String, val hits: List<MemeHit>, val selected: List<MemeHit>, val skipped: List<String>, val listing: Boolean = false)
 
     fun reference(incoming: String, serious: Boolean = false, limit: Int = 2, scope: String = "all",
                   conversation: String = "", preview: Boolean = false, nowMs: Long = nowProvider()): Reference {
         val snapshot = loaded
-        val matches = snapshot.matcher.match(incoming.take(2000), snapshot.catalog.size)
+        val listing = Regex("你会什么梗|会什么梗|懂什么梗|会玩梗吗|有什么梗|你懂梗吗").containsMatchIn(incoming)
+        val matches = if (listing) snapshot.catalog.shuffled(java.util.Random(nowMs)).map { MemeHit(it, it.title, 0, it.title.length) }
+            else snapshot.matcher.match(incoming.take(2000), snapshot.catalog.size)
         val skipped = ArrayList<String>()
-        val asked = MemePrompt.asked(incoming)
+        val asked = listing || MemePrompt.asked(incoming)
         val usable = matches.filter { hit ->
             val reason = when {
-                serious || Regex("正式|工作汇报|商务|悼念|讣告|别玩梗|不要玩梗|别用梗|正常说话|^打住[。！! ]*$").containsMatchIn(incoming) -> "认真或正式场合"
+                serious || Regex("正式|工作汇报|商务|悼念|讣告|停止|别玩梗|不要玩梗|别用梗|正常说话|^打住[。！! ]*$").containsMatchIn(incoming) -> "认真或正式场合"
                 hit.entry.risk == MemeRisk.SENSITIVE -> "敏感"
                 MemeTime.month(hit.entry.since)?.let { it > MemeTime.nowMonth(nowMs) } == true -> "尚未生效"
                 scope != "all" && hit.entry.scope != MemeScope.GENERAL -> "圈层"
@@ -81,12 +83,13 @@ class MemeLibrary(private val sources: List<MemeSource>, private val nowProvider
             if (reason != null) skipped += "${hit.entry.id}($reason)"
             reason == null
         }
-        val result = MemePrompt.render(usable, nowMs, serious, asked, limit)
-        usable.filter { it !in result.hits }.forEach { skipped += "${it.entry.id}(条数或字数上限)" }
-        return Reference(result.text, matches, result.hits, skipped)
+        val result = MemePrompt.render(usable, nowMs, serious, asked, limit, listing)
+        if (!listing) usable.filter { it !in result.hits }.forEach { skipped += "${it.entry.id}(条数或字数上限)" }
+        return Reference(result.text, if (listing) emptyList() else matches, result.hits, skipped, listing)
     }
 
     fun markUsed(reference: Reference, conversation: String, nowMs: Long = nowProvider()) {
+        if (reference.listing) return // Listing examples does not spend ordinary-chat cooldown.
         reference.selected.forEach { MemeUsage.mark(it.entry.id, nowMs, conversation) }
     }
 

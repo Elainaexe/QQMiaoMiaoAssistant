@@ -64,7 +64,10 @@
       "risk": "SAFE",
       "since": "2025-12",
       "until": "",
-      "avoidWords": []
+      "avoidWords": [
+        "正式汇报",
+        "年终总结"
+      ]
     },
     {
       "id": "qianbaici",
@@ -235,7 +238,10 @@
       "risk": "SAFE",
       "since": "2025-08",
       "until": "",
-      "avoidWords": []
+      "avoidWords": [
+        "身材",
+        "长相"
+      ]
     },
     {
       "id": "amaterasu",
@@ -251,7 +257,10 @@
       "risk": "SAFE",
       "since": "2025-06",
       "until": "",
-      "avoidWords": []
+      "avoidWords": [
+        "病痛",
+        "真名"
+      ]
     },
     {
       "id": "motoushanbi",
@@ -282,7 +291,10 @@
       "risk": "SAFE",
       "since": "2025-01",
       "until": "",
-      "avoidWords": []
+      "avoidWords": [
+        "女玩家",
+        "女生"
+      ]
     },
     {
       "id": "renma",
@@ -369,7 +381,10 @@
       "risk": "EDGY",
       "since": "2021-05",
       "until": "",
-      "avoidWords": []
+      "avoidWords": [
+        "父母",
+        "家人"
+      ]
     },
     {
       "id": "bengbu",
@@ -421,7 +436,10 @@
       "risk": "EDGY",
       "since": "2021-02",
       "until": "",
-      "avoidWords": []
+      "avoidWords": [
+        "真生气",
+        "难受"
+      ]
     },
     {
       "id": "yingmale",
@@ -482,7 +500,10 @@
       "risk": "EDGY",
       "since": "2022-03",
       "until": "",
-      "avoidWords": []
+      "avoidWords": [
+        "身材",
+        "长相"
+      ]
     },
     {
       "id": "chouxiang",
@@ -513,7 +534,10 @@
       "risk": "SAFE",
       "since": "2022-07",
       "until": "",
-      "avoidWords": []
+      "avoidWords": [
+        "正式",
+        "道谢"
+      ]
     },
     {
       "id": "zundu",
@@ -528,7 +552,10 @@
       "risk": "SAFE",
       "since": "2023-08",
       "until": "",
-      "avoidWords": []
+      "avoidWords": [
+        "长辈",
+        "正式"
+      ]
     },
     {
       "id": "tuituitui",
@@ -802,7 +829,10 @@
       "risk": "SAFE",
       "since": "2019-12",
       "until": "",
-      "avoidWords": []
+      "avoidWords": [
+        "身材",
+        "长相"
+      ]
     },
     {
       "id": "aa",
@@ -863,7 +893,10 @@
       "risk": "SAFE",
       "since": "2021-06",
       "until": "",
-      "avoidWords": []
+      "avoidWords": [
+        "正式",
+        "汇报"
+      ]
     },
     {
       "id": "xiugou",
@@ -939,7 +972,10 @@
       "risk": "SAFE",
       "since": "2020-03",
       "until": "",
-      "avoidWords": []
+      "avoidWords": [
+        "心理疾病",
+        "抑郁症"
+      ]
     },
     {
       "id": "shezao",

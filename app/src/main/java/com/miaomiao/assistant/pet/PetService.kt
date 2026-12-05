@@ -16,8 +16,9 @@ import android.graphics.PixelFormat
 import android.graphics.Point
 import android.os.Build
 import android.os.Handler
+import android.os.HandlerThread
 import android.os.IBinder
-import android.os.Looper
+import android.os.Process
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.Gravity
@@ -39,7 +40,10 @@ import kotlin.random.Random
 
 /** User-started local pet. It never arms QQ replies, restarts on boot, or contacts an AI service. */
 class PetService : Service() {
-    private val main = Handler(Looper.getMainLooper())
+    // This thread owns the complete overlay ViewRoot: input, vsync, player callbacks and teardown.
+    // QQ accessibility Binder scans must not block pet gestures or animation transitions.
+    private val windowThread = HandlerThread("pet-window", Process.THREAD_PRIORITY_DISPLAY).apply { start() }
+    private val windowHandler = Handler(windowThread.looper)
     private lateinit var wm: WindowManager
     private var pet: PetAnimationView? = null
     private var container: FrameLayout? = null
@@ -53,6 +57,11 @@ class PetService : Service() {
     private var scoreUntil = 0L
     private var totalScore = 0L
     private var lastGain = 0
+    private val framePolicy = PetFramePolicy()
+    private var lastWindowX = Int.MIN_VALUE
+    private var lastWindowY = Int.MIN_VALUE
+    private var lastWindowWidth = 0
+    private var lastWindowHeight = 0
     private var screenBounds = Point()
     private val density: Float get() = resources.displayMetrics.density
     private val hideScore = Runnable { if (flight == null) hud?.visibility = View.INVISIBLE }
@@ -69,8 +78,9 @@ class PetService : Service() {
             flight = step.state
             layout.x = (step.state.x * density).toInt(); layout.y = (step.state.y * density).toInt()
             updatePosition()
+            if (finishing) return
             updateHud(step.state.speed)
-            if (step.impact >= 400 && SystemClock.uptimeMillis() - lastImpactAt >= 400) {
+            if (step.impact >= 400 && !current.startsWith("碰撞回应-") && SystemClock.uptimeMillis() - lastImpactAt >= 400) {
                 lastImpactAt = SystemClock.uptimeMillis()
                 val impacts = animations.keys.filter { it.startsWith("碰撞回应-") }
                 if (impacts.isNotEmpty()) play(PetPolicy.choose(impacts, current, Random::nextInt))
@@ -81,11 +91,11 @@ class PetService : Service() {
     }
     private lateinit var layout: WindowManager.LayoutParams
     private var animations = emptyMap<String, PetAssets.Animation>()
-    private var sleeping = false
-    private var current = PetPolicy.IDLE
+    @Volatile private var sleeping = false
+    @Volatile private var current = PetPolicy.IDLE
     private var screenHidden = false
     private var receiverRegistered = false
-    private var finishing = false
+    @Volatile private var finishing = false
     private var downX = 0f
     private var downY = 0f
     private var startX = 0
@@ -114,13 +124,25 @@ class PetService : Service() {
 
     @android.annotation.SuppressLint("RtlHardcoded") // Saved positions and drag deltas use physical left/top coordinates in every locale.
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == STOP) { finish("已停止"); return START_NOT_STICKY }
-        if (intent?.action != START) { finish("未启动"); return START_NOT_STICKY }
-        if (pet != null) return START_NOT_STICKY
+        if (intent?.action != START) {
+            windowHandler.post { if (!finishing) finish(if (intent?.action == STOP) "已停止" else "未启动") }
+            return START_NOT_STICKY
+        }
+        // Meet the foreground-service deadline on the lifecycle thread before loading any assets.
         try {
-            if (!Settings.canDrawOverlays(this)) { finish("请先开启悬浮窗权限"); return START_NOT_STICKY }
             if (Build.VERSION.SDK_INT >= 34) startForeground(NOTIFICATION, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
             else startForeground(NOTIFICATION, notification())
+            windowHandler.post { if (!finishing && pet == null) createOverlay() }
+        } catch (_: Exception) {
+            windowHandler.post { if (!finishing) finish("系统未允许启动，请返回宠物设置重试") }
+        }
+        return START_NOT_STICKY
+    }
+
+    @android.annotation.SuppressLint("RtlHardcoded")
+    private fun createOverlay() {
+        try {
+            if (!Settings.canDrawOverlays(this)) { finish("请先开启悬浮窗权限"); return }
             animations = PetAssets.catalog(this).associateBy { it.name }
             require(PetPolicy.IDLE in animations && PetPolicy.SLEEP_LOOP in animations)
             screenBounds = screenSize()
@@ -155,7 +177,8 @@ class PetService : Service() {
             hud = TextView(this).apply {
                 textSize = 12f; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
                 setBackgroundColor(0xCC263238.toInt()); visibility = View.INVISIBLE
-                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+                // A rapidly changing score is not a chat/window change for the reply scanner.
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             }.also { root.addView(it, FrameLayout.LayoutParams(-1, dp(36), Gravity.BOTTOM)) }
             view.setOnClickListener {
                 if (!scoredGrab) { if (sleeping) sleep(false) else play(PetPolicy.choose(PetPolicy.clicks, current, Random::nextInt)) }
@@ -221,12 +244,13 @@ class PetService : Service() {
             }
             boundPosition()
             wm.addView(root, layout)
+            rememberWindowBounds()
             live = this
             status = "运行中 · 抓住甩动，碰边反弹；飞行时点击身体计分；通知可管理"
             val filter = IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_OFF); addAction(Intent.ACTION_SCREEN_ON); addAction(Intent.ACTION_USER_PRESENT)
             }
-            ContextCompat.registerReceiver(this, screen, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+            ContextCompat.registerReceiver(this, screen, filter, null, windowHandler, ContextCompat.RECEIVER_NOT_EXPORTED)
             receiverRegistered = true
             refreshVisibility()
             idle()
@@ -234,7 +258,6 @@ class PetService : Service() {
             HistoryLog.add("宠物启动失败：${error.javaClass.simpleName}")
             finish("宠物启动失败，请检查悬浮窗权限后重试")
         }
-        return START_NOT_STICKY
     }
 
     private fun idle() {
@@ -260,6 +283,7 @@ class PetService : Service() {
     }
 
     fun select(name: String) {
+        if (finishing || pet == null) return
         stopFlight()
         if (name !in animations) return
         when (name) {
@@ -269,6 +293,7 @@ class PetService : Service() {
     }
 
     fun resize(size: Int) {
+        if (finishing || pet == null) return
         stopFlight()
         screenBounds = screenSize()
         preferences.edit().putInt("size", PetPolicy.size(size)).apply()
@@ -295,11 +320,12 @@ class PetService : Service() {
     private fun stopFlight() {
         flight = null; previousFrame = 0L
         Choreographer.getInstance().removeFrameCallback(motionFrame)
-        main.removeCallbacks(hideScore)
-        main.postDelayed(hideScore, 2200L)
+        windowHandler.removeCallbacks(hideScore)
+        if (!finishing) windowHandler.postDelayed(hideScore, 2200L)
     }
 
     private fun updateHud(speed: Float) {
+        if (!framePolicy.updateHud(SystemClock.uptimeMillis())) return
         if (SystemClock.uptimeMillis() >= scoreUntil) hud?.text = getString(com.miaomiao.assistant.R.string.pet_score_live, totalScore, speed.toInt())
         else hud?.text = getString(com.miaomiao.assistant.R.string.pet_score_hit, lastGain, totalScore, speed.toInt())
         hud?.visibility = View.VISIBLE
@@ -310,7 +336,7 @@ class PetService : Service() {
         .coerceAtMost(((screenBounds.y - dp(36)).coerceAtLeast(1) * 16 / 9).coerceAtLeast(1))
 
     private fun refreshVisibility() {
-        main.removeCallbacks(visibilityTick)
+        windowHandler.removeCallbacks(visibilityTick)
         if (finishing) return
         val hidden = !getSystemService(PowerManager::class.java).isInteractive ||
             getSystemService(KeyguardManager::class.java).isKeyguardLocked || FakeScreenOffService.isRunning() || settingsVisible
@@ -319,7 +345,7 @@ class PetService : Service() {
             // Pause before hiding: TextureView may tear down its decoder surface when gone.
             if (hidden) {
                 stopFlight(); dragging = false; velocity?.recycle(); velocity = null
-                main.removeCallbacks(hideScore)
+                windowHandler.removeCallbacks(hideScore)
                 hud?.visibility = View.INVISIBLE
                 savePosition()
             }
@@ -327,7 +353,7 @@ class PetService : Service() {
             container?.visibility = if (hidden) View.GONE else View.VISIBLE
         }
         // Screen broadcasts and the two local windows resume us; no polling while hidden.
-        if (!hidden) main.postDelayed(visibilityTick, 5_000L)
+        if (!hidden) windowHandler.postDelayed(visibilityTick, 5_000L)
     }
 
     @Suppress("DEPRECATION")
@@ -341,7 +367,14 @@ class PetService : Service() {
 
     private fun updatePosition() {
         boundPosition()
-        container?.let { view -> runCatching { wm.updateViewLayout(view, layout) }.onFailure { finish("宠物小窗已失效，请重新启动") } }
+        if (layout.x == lastWindowX && layout.y == lastWindowY && layout.width == lastWindowWidth && layout.height == lastWindowHeight) return
+        container?.let { view -> runCatching { wm.updateViewLayout(view, layout); rememberWindowBounds() }
+            .onFailure { finish("宠物小窗已失效，请重新启动") } }
+    }
+
+    private fun rememberWindowBounds() {
+        lastWindowX = layout.x; lastWindowY = layout.y
+        lastWindowWidth = layout.width; lastWindowHeight = layout.height
     }
 
     private fun savePosition() {
@@ -350,7 +383,7 @@ class PetService : Service() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        if (pet != null) resize(preferences.getInt("size", 240))
+        windowHandler.post { if (!finishing && pet != null) resize(preferences.getInt("size", 240)) }
     }
 
     @Suppress("DEPRECATION")
@@ -376,9 +409,15 @@ class PetService : Service() {
 
     override fun onDestroy() {
         finishing = true
+        // Never touch the overlay from the service's main-thread lifecycle callback.
+        windowHandler.post { try { disposeOverlay() } finally { windowThread.quitSafely() } }
+        super.onDestroy()
+    }
+
+    private fun disposeOverlay() {
         stopFlight()
         velocity?.recycle(); velocity = null
-        main.removeCallbacksAndMessages(null)
+        windowHandler.removeCallbacksAndMessages(null)
         if (receiverRegistered) unregisterReceiver(screen)
         pet?.let { view ->
             savePosition()
@@ -386,9 +425,10 @@ class PetService : Service() {
             container?.let { runCatching { wm.removeViewImmediate(it) } }
         }
         pet = null; container = null; hud = null
-        live = null
-        if (status.startsWith("运行中")) status = "已停止"
-        super.onDestroy()
+        if (live === this) {
+            live = null
+            if (status.startsWith("运行中")) status = "已停止"
+        }
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -399,17 +439,21 @@ class PetService : Service() {
         private const val NOTIFICATION = 6220
         private const val START = "com.miaomiao.assistant.pet.START"
         private const val STOP = "com.miaomiao.assistant.pet.STOP"
-        private var liveRef = java.lang.ref.WeakReference<PetService>(null)
+        @Volatile private var liveRef = java.lang.ref.WeakReference<PetService>(null)
         private var live: PetService?
             get() = liveRef.get()
             set(value) { liveRef = java.lang.ref.WeakReference(value) }
-        var status: String = "未启动"
+        @Volatile var status: String = "未启动"
             private set
-        val running: Boolean get() = live != null
+        val running: Boolean get() = live?.let { !it.finishing } == true
         val isSleeping: Boolean get() = live?.sleeping == true
         val animation: String get() = live?.current.orEmpty()
-        var settingsVisible: Boolean = false
-            set(value) { field = value; live?.refreshVisibility() }
+        @Volatile var settingsVisible: Boolean = false
+            set(value) { field = value; dispatch { refreshVisibility() } }
+        private fun dispatch(action: PetService.() -> Unit) {
+            val service = live ?: return
+            service.windowHandler.post { if (!service.finishing) service.action() }
+        }
         fun start(context: Context) {
             if (running) return
             status = "正在启动…"
@@ -420,9 +464,9 @@ class PetService : Service() {
             context.stopService(Intent(context, PetService::class.java))
             status = "已停止"
         }
-        fun setSize(size: Int) { live?.resize(size) }
-        fun visibilityChanged() { live?.refreshVisibility() }
-        fun setSleep(value: Boolean) { live?.sleep(value) }
-        fun play(name: String) { live?.select(name) }
+        fun setSize(size: Int) { dispatch { resize(size) } }
+        fun visibilityChanged() { dispatch { refreshVisibility() } }
+        fun setSleep(value: Boolean) { dispatch { sleep(value) } }
+        fun play(name: String) { dispatch { select(name) } }
     }
 }
