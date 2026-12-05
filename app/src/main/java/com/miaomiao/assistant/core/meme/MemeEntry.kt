@@ -28,7 +28,8 @@ data class MemeEntry(
     val risk: MemeRisk = MemeRisk.SAFE,
     val since: String = "",
     val until: String = "",
-    val source: String = ""
+    val source: String = "",
+    val avoidWords: List<String> = emptyList()
 ) {
     /** 命中词：标题 + 别名，去空去重，统一小写。 */
     val keys: List<String>
@@ -64,6 +65,10 @@ object MemeCatalog {
             }
             val aliases = row["aliases"] as? List<*> ?: error("$id 缺少 aliases")
             require(aliases.size in 1..12 && aliases.all { it is String && it.isNotBlank() && it.length <= 32 && it.none(Char::isISOControl) }) { "$id 别名无效" }
+            val avoidWords = row["avoidWords"]
+            require(avoidWords == null || avoidWords is List<*> && avoidWords.size <= 12 && avoidWords.all {
+                it is String && it.trim().length in 2..24 && it.none(Char::isISOControl)
+            }) { "$id 的 avoidWords 需为最多 12 个、每个 2–24 字的关键词" }
             require(text(row["scope"]) in MemeScope.values().map { it.name }) { "$id scope 无效" }
             require(text(row["risk"]) in MemeRisk.values().map { it.name }) { "$id risk 无效" }
             for (key in listOf("since", "until")) {
@@ -81,7 +86,7 @@ object MemeCatalog {
         "version" to version, "entries" to entries.map { e -> mapOf(
             "id" to e.id, "title" to e.title, "aliases" to e.aliases.ifEmpty { listOf(e.title) }, "meaning" to e.meaning, "usage" to e.usage,
             "avoid" to e.avoid, "example" to e.example, "scope" to e.scope.name, "risk" to e.risk.name,
-            "since" to e.since, "until" to e.until, "source" to e.source
+            "since" to e.since, "until" to e.until, "source" to e.source, "avoidWords" to e.avoidWords
         ) }
     ))
     fun decode(raw: String): List<MemeEntry> {
@@ -100,6 +105,7 @@ object MemeCatalog {
                 meaning = meaning,
                 usage = text(map["usage"]),
                 avoid = text(map["avoid"]),
+                avoidWords = strings(map["avoidWords"]),
                 example = text(map["example"]),
                 scope = scope(map["scope"]),
                 risk = risk(map["risk"]),

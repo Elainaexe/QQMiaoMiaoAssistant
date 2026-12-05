@@ -31,7 +31,7 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File ./tools/check-common-fixes.ps1
 - QQAccessibilityService 中少数旧私有接管实现暂留以保持和完整版的结构相近，入口由本版 stub 阻断。已在代码附近标记为不可达；不得从 Basic 新增调用点。
 - Basic 的接管倒计时、时段限制、敏感内容保护、目标保护固定开启，私聊转发许可固定关闭；时段固定 08–23 点，说说/转发间隔固定 20/10 分钟。这九个兼容属性不读磁盘，setter 为空操作，避免旧配置影响或写回接管参数。完整版继续使用其用户配置。
 - Basic 的所有两版共有单测逐文件检查。测试差异写入 testDifferences，接管独有测试写入 testFullOnly，副本专有测试写入 testBasicOnly。
-- 原项目 `app/src/test` 目录当前对本机账号不可写（文件属主是另一账户且带低完整性标签），本轮新增的傲娇日常场景测试只能先落在副本 `core/TsundereDailyChatTest.kt` 并登记 testBasicOnly；权限恢复后应并入 `TsundereVoiceTest` 改为共用。
+- 傲娇日常场景测试 `core/TsundereDailyChatTest.kt` 已同步到两版并纳入精确检查；Basic 配置导入净化测试单独保留在副本。
 
 ## 混合文件允许差异
 
@@ -105,13 +105,13 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File ./tools/check-common-fixes.ps1
 
 ## 测试包编号
 
-副本 release 固定名称 1.3.78.95、versionCode 137895；debug 使用可传参数：
+副本 release 当前名称 1.3.78.100、versionCode 137900；debug 使用可传参数：
 
 ```powershell
-./gradlew.bat -PtestBuild=1006 assembleDebug
+./gradlew.bat -PtestBuild=1010 assembleDebug
 ```
 
-1005 对应 1.0.5，1006 对应 1.0.6；范围 1001～9999。本轮默认 1006，后续交付必须显式递增。相同参数用于可复现同一轮构建，不自动生成随时钟变化的编号。原项目 2.0.4 / 5。
+1010 对应 1.0.10；范围 1001～9999。本轮默认 1010，后续交付必须递增。相同参数用于可复现同一轮构建，不自动生成随时钟变化的编号。原项目 2.0.8 / 9。本轮只运行代码检查，未执行以上 APK 构建命令。
 
 release 元信息验证只做本地编译，不发布；缺少正式签名时产物为 unsigned，不能当作已签名安装包交付。
 

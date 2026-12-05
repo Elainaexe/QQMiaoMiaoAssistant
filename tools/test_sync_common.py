@@ -66,6 +66,20 @@ class CommonSyncTest(unittest.TestCase):
                 sync.plan_changes(workspace, 'basic')
             self.assertEqual(contents, target.read_text(encoding='utf-8'))
 
+    def test_exact_resources_preserve_original_bytes_in_both_directions(self):
+        with tempfile.TemporaryDirectory() as temp:
+            workspace = Path(temp)
+            roots, _ = self.fixture(workspace)
+            for i, root in enumerate(roots):
+                rules_path = root / 'tools/edition-differences.json'
+                rules = json.loads(rules_path.read_text(encoding='utf-8'))
+                rules['extraExactFiles'] = ['catalog.json']
+                rules_path.write_text(json.dumps(rules), encoding='utf-8')
+                (root / 'catalog.json').write_bytes(b'{\r\n}\r\n' if i == 0 else b'{\n}\n')
+            for source_name, source, target in [('basic', roots[0], roots[1]), ('full', roots[1], roots[0])]:
+                _, _, changes = sync.plan_changes(workspace, source_name)
+                self.assertEqual((source / 'catalog.json').read_bytes(), changes[target / 'catalog.json'])
+
 
 if __name__ == '__main__':
     unittest.main()

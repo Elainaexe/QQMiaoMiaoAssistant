@@ -104,7 +104,8 @@ foreach ($relative in $rules.sharedBlocks.Keys) {
     }
 }
 foreach ($relative in $rules.extraExactFiles) {
-    if ((Read-Normalized (Join-Path $sourceRoot $relative)) -cne (Read-Normalized (Join-Path $copyRoot $relative))) { throw "Shared test/resource differs: $relative" }
+    if ((Get-FileHash -LiteralPath (Join-Path $sourceRoot $relative) -Algorithm SHA256).Hash -cne
+        (Get-FileHash -LiteralPath (Join-Path $copyRoot $relative) -Algorithm SHA256).Hash) { throw "Shared test/resource differs: $relative" }
 }
 $petPrefix = 'app/src/main/assets/dsh_pet'
 $petCatalog = (Read-Normalized (Join-Path $copyRoot "$petPrefix/catalog.json")) | ConvertFrom-Json

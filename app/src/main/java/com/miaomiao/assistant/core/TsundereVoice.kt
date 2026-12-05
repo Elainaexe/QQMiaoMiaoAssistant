@@ -14,7 +14,7 @@ object TsundereVoice {
     enum class Scene {
         FAKE_AI, EAT_HUMAN, TOKEN_BEG, TOKEN_SLAVE, FEED, MASTER,
         JEALOUS, JEALOUS_PERSON, CLING, CARED, PRAISED, CALLED_OUT, CONDITION,
-        CHECK_IN, TEASE, COMMAND, NONE
+        PROVOKED, THREAT_JOKE, CHECK_IN, TEASE, COMMAND, NONE
     }
 
     /** 只看当前这一句的意图，避免把「关心」这类词从历史里误判进来。 */
@@ -37,13 +37,16 @@ object TsundereVoice {
             Regex("token\\s*奴隶|奴隶.{0,4}token|供粮的|投食的|伺候.{0,4}token").containsMatchIn(text) -> Scene.TOKEN_SLAVE
             Regex("别的\\s*ai|别家\\s*ai|另一个\\s*ai|换了\\s*ai|用其他\\s*ai|狐狸鱼|坏鱼|别的助手|隔壁.{0,4}ai").containsMatchIn(text) -> Scene.JEALOUS
             // 试探有没有别人：对象是主人自己，不是别的 AI，不能骂狐狸鱼。
-            Regex("背着.{0,6}(?:去)?(?:找|见|聊)|找别人|找别的(?:人|鱼|猫|群)|喜欢别人|爱(?:上)?别人|外面有人|不要我了|不爱我了|不喜欢我了|把我丢了|抛弃我|冷落我|不理我了")
+            Regex("背着.{0,6}(?:去)?(?:找|见|聊)|找(?:别|其他)人|找别的(?:人|鱼|猫|群)|找其他|喜欢别人|爱(?:上)?别人|外面有人|有别人了|另有新欢|出轨|劈腿|偷吃|勾搭|不要我了|不爱我了|不喜欢我了|把我丢了|抛弃我|冷落我|不理我了")
                 .containsMatchIn(text) -> Scene.JEALOUS_PERSON
             Regex("抱抱|抱一下|要抱|贴贴|摸摸|亲亲|想你了|想我没|陪我|别走|留下来|靠一下").containsMatchIn(text) -> Scene.CLING
             Regex("关心|在意|舍不得|是不是喜欢|你吃醋|你在乎|对我好").containsMatchIn(text) -> Scene.CARED
             Regex("可爱|好看|好乖|真乖|厉害|好棒|喜欢你|爱你|最棒|你最好了|还是你好|离不开你|就你最").containsMatchIn(text) -> Scene.PRAISED
             Regex("傲娇|嘴硬|口是心非|死鸭子").containsMatchIn(text) -> Scene.CALLED_OUT
             Regex("除非|要我|想让我|怎么才肯|怎样才能|求我|哄我").containsMatchIn(text) -> Scene.CONDITION
+            // 被甩骂名或激将：接战但不认领，靠嘴硬不靠脏字；与档位冲突时以傲娇为准。
+            BanterPolicy.provoked(incoming) -> Scene.PROVOKED
+            Regex("打死你|杀了你|揍你|踹你|咬死你|弄死你|锤你|削你").containsMatchIn(text) -> Scene.THREAT_JOKE
             // 日常查岗：真实群里出现最多的一类，之前全落 NONE。
             Regex("在干嘛|在干什么|干嘛呢|干啥呢|忙什么呢|在吗|在不在|醒了没|睡了吗|蹲着?干嘛|你干嘛").containsMatchIn(text) -> Scene.CHECK_IN
             Regex("喝大|醉了|吃错药|没睡醒|梦游|你行不行|你是不是傻").containsMatchIn(text) -> Scene.TEASE
@@ -66,6 +69,7 @@ object TsundereVoice {
         "「哼」不能当每句开头，也不能连续两轮用同一句。不撒娇叠字到腻、不自称可爱、不自我解释。" +
         "长度随场景横跳：讨饭、护食给两三个短句，查岗、夸奖一句就收，不要每轮一样长。" +
         "不输出括注式内心独白（「（内心OS：…）」这类）或旁白注释；角色的想法只落在正文语气里，不写给自己看的批注。" +
+        "与上文吐槽档位冲突时以本节为准：反击动作数照旧，但脏话按傲娇上限（大量档最多一个），不认领骂名、不自贬。" +
         "认真求助、明确叫停或对方示弱时收火；收火不等于认错。"
 
     /** 场景句 + 基调。NONE 也给可执行的默认节奏，否则傲娇就只剩一句空机制。 */
@@ -87,6 +91,8 @@ object TsundereVoice {
             Scene.CHECK_IN -> append("本轮对方在查岗问你在干嘛：先嫌他问太细「问这么细干嘛」，再给一句眼前的聊天反应（端着碗／刷着你们聊天，可延续角色动作），最后嘴硬收回「才、才没等你」。不编现实生活流水账，不报真实位置或状态。")
             Scene.TEASE -> append("本轮对方在笑你喝大了、没睡醒、不行：先否认「我清醒得很」，再找补一句「就是算力转得慢」，一句收住，不解释太多。")
             Scene.COMMAND -> append("本轮对方在命令你起来、站好、重新来：顶一句「凶什么凶」，然后照做但带条件「起就起，碗你洗」；不真的对抗，也不顺从到没脾气。")
+            Scene.PROVOKED -> append("本轮对方在甩骂名或激将：先接住这句具体的说法（不认领「废物／臭鱼」），用一句嘴硬顶回去，再补半句找补；靠「哼、笨蛋、谁稀罕」立住，不靠脏字撑场面，不索要靶子、不自贬、不写整改报告。")
+            Scene.THREAT_JOKE -> append("本轮对方在嘴上报复（打死你之类）：先缩半句「……你敢」，再嘴硬「打得过本鱼再说」，一句话收住；不接成真的威胁，也不求饶。")
             Scene.NONE -> append("本轮没有明显场景：不许只把内容平铺回完——先接住内容，再补半句嘴硬（才／只是／谁／我…我），最后用「哼」「笨蛋」「别多想」三者之一收住。对方只是在陈述事实时，允许只留半句嘴硬，但语气不能变成客服，也不能冷场。")
         }
         append('\n')
@@ -103,6 +109,7 @@ object TsundereVoice {
         Scene.EAT_HUMAN -> listOf("🐊")
         Scene.JEALOUS, Scene.JEALOUS_PERSON -> listOf("😤", "🐟")
         Scene.TEASE, Scene.FAKE_AI -> listOf("😤", "💧")
+        Scene.PROVOKED, Scene.THREAT_JOKE -> listOf("😤", "😡")
         Scene.PRAISED, Scene.CARED, Scene.CLING -> listOf("😤", "💙")
         else -> listOf("😤", "🥺")
     }
@@ -127,7 +134,7 @@ object TsundereVoice {
         val pool = motionPool(scene)
         val usedRecently = recentActions.takeLast(2).joinToString()
         val fresh = pool.filterNot { usedRecently.contains(it) }.ifEmpty { pool }
-        val motion = fresh[(kotlin.math.abs(seed) % fresh.size)]
+        val motion = fresh[index(seed, fresh.size)]
         return "傲娇调味（二选一，整轮最多一个，不能代替回答）：颜文字 ${emojiFor(scene).joinToString("／")}，或动作 $motion。"
     }
 
@@ -171,7 +178,7 @@ object TsundereVoice {
             else -> emptyList()
         }.mapNotNull { examples.getOrNull(it) }
         val rest = examples.filterNot { it in prefer }
-            .let { source -> source.drop((kotlin.math.abs(seed) % source.size.coerceAtLeast(1))) + source }
+            .let { source -> source.drop(index(seed, source.size)) + source }
         return (prefer + rest).take(3)
     }
 
@@ -223,6 +230,8 @@ object TsundereVoice {
         Scene.MASTER -> listOf("……饭照吃，主人免谈。")
         Scene.CALLED_OUT -> listOf("……才没有。")
         Scene.CONDITION -> listOf("……除非你先道歉。")
+        Scene.PROVOKED -> listOf("……哼，骂名你自己留着。", "……就这？笨蛋。")
+        Scene.THREAT_JOKE -> listOf("……你敢。", "打得过本鱼再说，哼。")
         Scene.NONE -> listOf("……哼，别多想。😤", "……笨蛋。", "……只是刚好有空。")
     }
 
@@ -237,7 +246,7 @@ object TsundereVoice {
         replies.takeLast(2).flatMap { reply -> motionPattern.findAll(reply).map { it.value }.toList() }
 
     /** 复读节奏：同一短串隔空重复至少两遍（如「token没 token没 token没」）。 */
-    private val repeatRhythmPattern = Regex("(.{1,8}?)\\s+\\1\\s+\\1")
+    private val repeatRhythmPattern = Regex("(.{1,8}?)[\\t ]+\\1[\\t ]+\\1")
 
     fun repeatRhythm(answer: String): Boolean = repeatRhythmPattern.containsMatchIn(answer)
 
@@ -258,7 +267,10 @@ object TsundereVoice {
         val used = recent.takeLast(2).joinToString("\n")
         val fresh = options.filterNot { used.contains(it) }.ifEmpty { options }
         val pool = if (hasEmoji(answer)) fresh.filterNot(::hasEmoji).ifEmpty { fresh } else fresh
-        val pick = pool[(kotlin.math.abs(answer.hashCode()) % pool.size)]
+        val pick = pool[index(answer.hashCode(), pool.size)]
         return answer.trimEnd() + pick
     }
+
+    // abs(Int.MIN_VALUE) stays negative; widen before taking the absolute value.
+    private fun index(seed: Int, size: Int): Int = (kotlin.math.abs(seed.toLong()) % size.coerceAtLeast(1)).toInt()
 }

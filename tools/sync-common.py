@@ -45,9 +45,9 @@ def plan_changes(workspace, source_name):
         if updated != right:
             changes[dest] = updated.encode('utf-8')
     for name in rules['extraExactFiles']:
-        left, right = read(source / name), read(target / name)
+        left, right = (source / name).read_bytes(), (target / name).read_bytes()
         if left != right:
-            changes[target / name] = left.encode('utf-8')
+            changes[target / name] = left
     return source, target, changes
 
 

@@ -98,6 +98,30 @@ class TsundereDailyChatTest {
         assertEquals(listOf("🐊"), TsundereVoice.emojiFor(TsundereVoice.Scene.EAT_HUMAN))
     }
 
+    /** 傲娇开启时不再下发脏话清单，且傲娇块排在档位之后（越靠后权重越高）。 */
+    @Test fun profanityMenuIsDroppedWhenTsundereIsOn() {
+        val on = AiPromptBuilder.system(fish(), "本鱼", false, banter = true, banterLevel = BanterPolicy.HEAVY,
+            tsundere = true, tsundereScene = TsundereVoice.Scene.PROVOKED)
+        val off = AiPromptBuilder.system(fish(), "本鱼", false, banter = true, banterLevel = BanterPolicy.HEAVY,
+            tsundere = false)
+        assertFalse("开傲娇不该再下发脏话清单", on.contains("脏话按类型换着用"))
+        assertTrue("关傲娇仍要有档位骂法", off.contains("脏话按类型换着用"))
+        assertTrue(on.contains("脏字最多一个"))
+        assertTrue("傲娇块要在档位说明之后", on.indexOf("档位>=中等且开傲娇") < on.indexOf("【傲娇模式】"))
+        assertTrue(on.trimEnd().endsWith("不输出分析、检查过程、外层引号或序号。"))
+    }
+
+    /** 骂名/激将与嘴上威胁各有场景，不再全落 NONE。 */
+    @Test fun insultsAndJokesGetTheirOwnScenes() {
+        assertEquals(TsundereVoice.Scene.PROVOKED, TsundereVoice.scene("废物大肥鱼"))
+        assertEquals(TsundereVoice.Scene.PROVOKED, TsundereVoice.scene("我看你欠c来了"))
+        assertEquals(TsundereVoice.Scene.PROVOKED, TsundereVoice.scene("你数你码的token呢 就知道吃吃吃"))
+        assertEquals(TsundereVoice.Scene.THREAT_JOKE, TsundereVoice.scene("我打死你"))
+        assertEquals(TsundereVoice.Scene.JEALOUS_PERSON, TsundereVoice.scene("你昨天是不是找其他人玩去了"))
+        assertEquals(TsundereVoice.Scene.JEALOUS_PERSON, TsundereVoice.scene("出轨鱼"))
+        assertTrue(TsundereVoice.core.contains("以本节为准"))
+        assertTrue(TsundereVoice.instruction(TsundereVoice.Scene.PROVOKED, BanterPolicy.HEAVY).contains("不靠脏字"))
+    }
     @Test fun aBiteNeverStacksASecondEmoji() {
         val plain = "是鲸。正端着碗刷你们聊天呢"
         val withEmoji = TsundereVoice.bite("$plain😤", TsundereVoice.Scene.CHECK_IN)

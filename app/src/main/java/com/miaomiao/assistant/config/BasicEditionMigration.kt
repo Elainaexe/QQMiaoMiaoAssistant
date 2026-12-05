@@ -9,6 +9,14 @@ import java.io.File
 object BasicEditionMigration {
     @Volatile private var attempted = false
 
+    /** Also used on the private import buffer, before any settings reach disk. */
+    internal fun sanitize(preferences: android.content.SharedPreferences) {
+        val keys = preferences.all.keys.filter(BasicEditionPolicy::forbiddenKey)
+        if (keys.isNotEmpty()) check(preferences.edit().apply { keys.forEach(::remove) }.commit()) {
+            "无法清理旧接管配置"
+        }
+    }
+
     @Synchronized
     fun run(context: Context) {
         if (attempted) return

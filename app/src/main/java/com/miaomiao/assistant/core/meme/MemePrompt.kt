@@ -24,6 +24,7 @@ object MemePrompt {
             if (selected.size >= limit.coerceIn(1, 3)) break
             val data = linkedMapOf("词" to hit.entry.title, "义" to hit.entry.meaning)
             if (!asked) data["用"] = hit.entry.usage
+            if (hit.entry.avoid.isNotBlank()) data["避"] = hit.entry.avoid
             val line = StructuredJson.encode(data) + "\n"
             if (header.length + body.length + line.length + footer.length > MAX_CHARS) continue
             body.append(line)

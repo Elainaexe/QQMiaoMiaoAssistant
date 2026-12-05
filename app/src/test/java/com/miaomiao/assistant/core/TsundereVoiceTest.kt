@@ -75,4 +75,28 @@ class TsundereVoiceTest {
         assertTrue(on.contains("【傲娇模式】"))
         assertFalse(off.contains("【傲娇模式】"))
     }
+
+    @Test fun minimumIntegerSeedsAndHashesNeverCrashSelection() {
+        assertEquals(Int.MIN_VALUE, "polygenelubricants".hashCode())
+        for (scene in TsundereVoice.Scene.values()) {
+            assertTrue(TsundereVoice.flavor(scene, Int.MIN_VALUE).isNotEmpty())
+            assertEquals(3, TsundereVoice.examplesFor(scene, Int.MIN_VALUE).size)
+            assertTrue(TsundereVoice.bite("polygenelubricants", scene).startsWith("polygenelubricants"))
+        }
+    }
+
+    @Test fun separateReplyBubblesAreNotARepeatedChant() {
+        assertTrue(TsundereVoice.repeatRhythm("token没 token没 token没"))
+        assertFalse(TsundereVoice.repeatRhythm("token没\ntoken没\ntoken没"))
+    }
+
+    @Test fun tsunderePromptDoesNotDemandFourSwearsAndExplainsAskedMemesFirst() {
+        val prompt = AiPromptBuilder.system(fish(), "助手", false, true,
+            banterLevel = BanterPolicy.HEAVY, tsundere = true,
+            memeInstruction = "对方在问含义：可以用一句白话解释，不背出处。")
+        assertFalse(prompt.contains("至少四个脏字"))
+        assertFalse(prompt.contains("越脏越好"))
+        assertTrue(prompt.contains("共四个动作"))
+        assertTrue(prompt.indexOf("先直答词义") > prompt.indexOf("【傲娇模式】"))
+    }
 }

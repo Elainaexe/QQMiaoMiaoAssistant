@@ -75,7 +75,7 @@ class MemeLibrary(private val sources: List<MemeSource>, private val nowProvider
                 MemeTime.month(hit.entry.since)?.let { it > MemeTime.nowMonth(nowMs) } == true -> "尚未生效"
                 scope != "all" && hit.entry.scope != MemeScope.GENERAL -> "圈层"
                 !asked && !preview && !MemeUsage.allowed(hit.entry.id, nowMs, conversation) -> "冷却"
-                !asked && avoided(incoming, hit.entry.avoid) -> "不适用场景"
+                !asked && hit.entry.avoidWords.any { incoming.contains(it, ignoreCase = true) } -> "不适用场景"
                 else -> null
             }
             if (reason != null) skipped += "${hit.entry.id}($reason)"
@@ -97,6 +97,4 @@ class MemeLibrary(private val sources: List<MemeSource>, private val nowProvider
     }
     fun entries(): List<MemeEntry> = loaded.catalog.toList()
 
-    private fun avoided(incoming: String, avoid: String): Boolean = avoid.split(Regex("[、,，/；;]"))
-        .map(String::trim).filter { it.length >= 2 }.any { incoming.contains(it, ignoreCase = true) }
 }

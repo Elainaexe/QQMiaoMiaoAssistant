@@ -165,4 +165,31 @@ class MemeLibraryTest {
         val lib = MemeLibrary(listOf(FixedSource(listOf(entry("a", meaning = "旧释义"))), FixedSource(listOf(entry("a", meaning = "新释义"))))) { nowMs }
         assertEquals("新释义", lib.entries().single().meaning)
     }
+
+    @Test fun avoidanceUsesKeywordsAndKeepsHumanGuidanceInThePrompt() {
+        val e = entry("food", "电子榨菜").copy(avoid = "不要拿吃饭开恶心玩笑", avoidWords = listOf("吃饭"))
+        val lib = library(e)
+        assertTrue(lib.reference("吃饭时看电子榨菜").text.isEmpty())
+        val asked = lib.reference("吃饭时说的电子榨菜什么意思")
+        assertTrue(asked.text.contains("不要拿吃饭开恶心玩笑"))
+        assertTrue(asked.text.contains("可以用一句白话解释"))
+        val plain = lib.reference("电子榨菜")
+        assertTrue(plain.text.contains("\"避\""))
+        assertTrue(plain.text.length <= MemePrompt.MAX_CHARS)
+        assertEquals(listOf("吃饭"), MemeCatalog.validate(MemeCatalog.encode(listOf(e))).single().avoidWords)
+    }
+
+    @Test fun oldCatalogsRemainValidButInvalidAvoidKeywordsFailImport() {
+        val valid = MemeCatalog.encode(listOf(entry("a")))
+        assertEquals(1, MemeCatalog.validate(valid.replace(",\"avoidWords\":[]", "")).size)
+        for (bad in listOf("\"吃饭\"", "[\"饭\"]", "[true]", "[\"" + "长".repeat(25) + "\"]")) {
+            assertTrue(bad, runCatching { MemeCatalog.validate(valid.replace("\"avoidWords\":[]", "\"avoidWords\":$bad")) }.isFailure)
+        }
+    }
+
+    @Test fun singleMemesDoNotMatchInsideOrdinaryChineseWords() {
+        val matcher = MemeMatcher(listOf("典", "孝", "乐", "寄", "接").map { entry("u${it.codePointAt(0)}", it) } + entry("rip", "寄了"))
+        for (text in listOf("字典", "孝敬", "音乐", "寄快递", "接受", "接下来")) assertTrue(text, matcher.match(text).isEmpty())
+        for (text in listOf("典", "乐，哈哈", "寄了", "接！")) assertTrue(text, matcher.match(text).isNotEmpty())
+    }
 }

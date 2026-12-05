@@ -85,7 +85,7 @@
     "core/BasicAssistantTutorialTest.kt": "副本单源教程和新手指南契约",
     "core/BasicDispatchBackoffTest.kt": "副本的按会话自动回复失败退避",
     "core/BasicEditionPolicyTest.kt": "副本的接管配置清理与禁用边界",
-    "core/TsundereDailyChatTest.kt": "副本真实日志的傲娇场景与本地收尾；原项目 app/src/test 目录当前不可写，权限恢复后并入 TsundereVoiceTest 改为共用"
+    "config/BasicConfigImportTest.kt": "副本配置导入缓冲的接管键清理与原子回滚"
   },
   "sharedBlocks": {
     "MainActivity.kt": [
@@ -142,6 +142,12 @@
     "app/src/main/res/values/pet_strings.xml",
     "tools/edition-differences.md",
     "tools/check-meme-catalog.py",
-    "app/src/main/res/values/meme_strings.xml"
+    "app/src/main/res/values/meme_strings.xml",
+    "app/src/test/java/com/miaomiao/assistant/core/TsundereDailyChatTest.kt",
+    "app/src/test/java/com/miaomiao/assistant/core/meme/MemeLibraryTest.kt",
+    "tools/check_pet_alpha.py",
+    "tools/test_meme_catalog.py",
+    "docs/meme-library.md",
+    "docs/meme-import-example.json"
   ]
 }

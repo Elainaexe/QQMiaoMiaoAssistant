@@ -699,7 +699,7 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         get() = sp.getInt("ai_meme_max", 2).coerceIn(1, 3)
         set(v) = sp.edit().putInt("ai_meme_max", v.coerceIn(1, 3)).apply()
     var aiMemeScope: String
-        get() = if (sp.getString("ai_meme_scope", "general") == "all") "all" else "general"
+        get() = if (sp.getString("ai_meme_scope", "all") == "all") "all" else "general"
         set(v) = sp.edit().putString("ai_meme_scope", if (v == "all") "all" else "general").apply()
     // COMMON-END: config.meme
     var aiGroupMode: Int
@@ -1286,7 +1286,7 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
     /** 先在缓冲中完整解析并迁移，成功后一次提交；失败不改动本机设置。 */
     fun importJson(json: String): Boolean = BufferedPreferences.transaction(sp) { buffer ->
         AppConfig(applicationContext, buffer).importIntoBuffer(json)
-        com.miaomiao.assistant.core.BasicEditionPolicy.sanitizeForBasic(buffer.all)
+        BasicEditionMigration.sanitize(buffer)
     }
 
     private fun importIntoBuffer(json: String) {
