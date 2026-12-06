@@ -116,6 +116,7 @@ object AiReply {
     fun generate(cfg: AppConfig, incoming: String, contact: String, isGroup: Boolean? = false, preview: Boolean = false,
                  previewHistory: List<ChatMemoryMessage> = emptyList(), previewPersona: PersonaProvider.AiPersona? = null,
                  personaSnapshot: PersonaProvider.AiPersona? = null, burst: IncomingBurst? = null, replyPlan: AiBubblePolicy.Plan? = null,
+                 participation: GroupParticipationPolicy.Decision? = null,
                  onFailure: ((AiFailurePolicy.Failure) -> Unit)? = null): String? {
         if (!ready(cfg)) return null
         if (incoming.isBlank() || MessageDescriptionParser.isAutomaticReceipt(incoming)) return null
@@ -193,8 +194,13 @@ object AiReply {
             memeInstruction = memeReference.text,
             banterRecent = recentSelf)
     // COMMON-END: reply.prompt
-        val brief = AiPromptBuilder.brief(persona, chat, isGroup == true, length.instruction, context, facts, recentSelf, user, localTime, register, groupRhythm, cfg.aiBanterEnabled, cfg.aiBanterLevel) +
+        val normalBrief = AiPromptBuilder.brief(persona, chat, isGroup == true, length.instruction, context, facts, recentSelf, user, localTime, register, groupRhythm, cfg.aiBanterEnabled, cfg.aiBanterLevel) +
             if (MessageDescriptionParser.mediaPreview(user) == MessageDescriptionParser.MediaPreview.STICKER) "\n本条是表情消息，方括号内只是表情名称，不是对方报告的事实。看不到图片，不把感冒了之类的表情名当成对方真的生病；根据当下语境接一个反应。" else ""
+    // COMMON-BEGIN: reply.group-brief
+        val interjecting = participation?.action == GroupParticipationPolicy.Action.INTERJECT
+        val brief = normalBrief + if (interjecting)
+            "\n本轮是群聊热聊中的偶尔插话：只接当前最后一句，用所选人格表达一个不超过20字的反应；不@人、不提问、不换行、不另起话题，不把群成员拉进一对一对话。" else ""
+    // COMMON-END: reply.group-brief
         val unsentDraft = if (preview) null else interruptedReplies.peek(chat, isGroup, AssistantRuntime.generation, selectedPersona, now)
         if (unsentDraft != null) HistoryLog.add("AI 续接[$chat]：参考上一轮未发送草稿，按新来信重写，不原样补发")
         val originalMessages = AiPromptBuilder.messages(prompt, shortHistory, user, brief, burst, bubblePlan, unsentDraft)
@@ -216,7 +222,7 @@ object AiReply {
         var latestFailure: AiFailurePolicy.Failure? = null
         fun complete(messages: JSONArray, retry: Boolean = false, phase: String = "生成"): CompletionResult {
             fun once(): CompletionResult {
-                if (requests >= 3) return CompletionResult(-2, problem = "本轮请求次数已达上限")
+                if (requests >= (if (interjecting) 1 else 3)) return CompletionResult(-2, problem = "本轮请求次数已达上限")
                 requests++
                 val plan = AiRequestPolicy.plan(cfg.aiBaseUrl, cfg.aiModel, cfg.aiThinkingMode, cfg.aiThinkingEffort,
                     user, facts.isNotEmpty(), retry, length, compatible,
@@ -225,7 +231,7 @@ object AiReply {
                     if (preview) AiUsageKind.TRIAL else if (phase == "生成") AiUsageKind.AUTO_REPLY else AiUsageKind.REVIEW)
             }
             var result = once()
-            if (!compatible && result.code in setOf(400, 422) && requests < 3) {
+            if (!interjecting && !compatible && result.code in setOf(400, 422) && requests < 3) {
                 compatible = true
                 HistoryLog.add("AI请求[$label]：服务拒绝当前参数，尝试最小兼容请求；这次不传思考控制，是否推理由服务决定")
                 result = once()
@@ -237,7 +243,7 @@ object AiReply {
 
         var result = complete(messages)
         // 推理占满额度/正文截断时只补救一次；绝不把 reasoning_content 当 QQ 正文。
-        if (result.content == null && result.code == 200 && result.problem != null && requests < 3) {
+        if (!interjecting && result.content == null && result.code == 200 && result.problem != null && requests < 3) {
             HistoryLog.add("AI回复：${result.problem}，增加正文预算后重试一次")
             result = complete(messages, retry = true, phase = "正文补救")
         }
@@ -250,6 +256,13 @@ object AiReply {
             return null
         }
 
+    // COMMON-BEGIN: reply.interject-result
+        if (interjecting) {
+            runStatus.record(preview, requests, null, System.currentTimeMillis())
+            HistoryLog.add("AI 插话[$label]：一次生成，不审稿重试；发送前校验长度、@ 与问句")
+            return answer
+        }
+    // COMMON-END: reply.interject-result
     // COMMON-BEGIN: reply.style-issues
         fun issues(value: String) = AiChatStylePolicy.issues(value, user, persona, context.messages, recentSelf, cfg.aiBanterEnabled, cfg.aiBanterLevel, cfg.aiTsundere) +
     // COMMON-END: reply.style-issues

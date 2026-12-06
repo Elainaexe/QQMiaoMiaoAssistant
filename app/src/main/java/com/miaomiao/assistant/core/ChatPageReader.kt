@@ -122,11 +122,27 @@ object ChatPageReader {
                 title = name
             }
         }
-        val bodyNodes = readable.filter { it.bounds.top >= height / 5 && it.bounds.bottom <= inputTop }
+        fun quoted(node: Node): Boolean {
+            var current: Node? = node
+            val seen = HashSet<Int>()
+            repeat(8) {
+                val value = current ?: return false
+                val id = value.resourceId.substringAfterLast('/').lowercase()
+                if (id.contains("quote") || id.contains("reply_source") || id.contains("source_msg") ||
+                    value.description.trim().startsWith("引用消息") || value.description.trim().startsWith("被引用的消息")) return true
+                if (value.parentIndex !in nodes.indices || !seen.add(value.parentIndex)) return false
+                current = nodes[value.parentIndex]
+            }
+            return false
+        }
+        val bodyNodes = readable.filter { it.bounds.top >= height / 5 && it.bounds.bottom <= inputTop && !quoted(it) }
+
         val childrenByParent = nodes.groupBy { it.parentIndex }
         fun bodyText(node: Node) = node.text.trim().ifEmpty { MessageDescriptionParser.messageText(node.description) }
         val receipts = bodyNodes.filter { MessageDescriptionParser.isAutomaticReceipt(bodyText(it)) }
         for (node in bodyNodes) {
+            // Avatar accessibility names identify the speaker; they are never incoming message text.
+            if (node.text.isBlank() && node.description.trim().endsWith("的头像")) continue
             val text = bodyText(node)
             val receiptText = MessageDescriptionParser.isAutomaticReceipt(text)
             // 卡片内部可能另有 icon/查看详情节点，不能让这些子节点成为最新来信。
@@ -141,10 +157,11 @@ object ChatPageReader {
             }
             if (receiptText) continue
             if (text !in allTexts) allTexts.add(text)
-            if (node.leaf) bubbles.add(UnreadMessageSelector.Bubble(
-                text, node.bounds.top, node.bounds.left, node.bounds.right,
-                GroupSpeakerPolicy.pageSender(node, text, nodes, width, height, overlayBounds, childrenByParent)
-            ))
+            if (node.leaf) {
+                val sender = GroupSpeakerPolicy.pageSenderEvidence(node, text, nodes, width, height, overlayBounds, childrenByParent)
+                bubbles.add(UnreadMessageSelector.Bubble(text, node.bounds.top, node.bounds.left, node.bounds.right,
+                    sender.name, sender.source))
+            }
         }
         return Result(title, latest, allTexts, bubbles, typeNodes, inputTop,
             overlayBounds, visibleContent, content.size)

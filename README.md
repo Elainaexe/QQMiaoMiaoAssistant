@@ -1,4 +1,6 @@
-# QQMiaoMiaoAssistant
+# QQ喵喵助手 Basic 1.3.78.103
+
+当前群聊修复见 [多人群聊发布复核](docs/group-conversation-release-20261206.md)。标准策略优先回复已定位的 @，可跟队形、低频插话；私聊沿用原有流程。
 
 
 

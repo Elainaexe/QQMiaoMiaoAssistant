@@ -418,6 +418,16 @@ class ChatMonitor {
             svc.isRecentAssistantMessage(target.text, target.name)
         lastOpenedUnreadCount = target.unreadCount
         lastOpenedMentionEvidenceText = target.mentionEvidenceText
+    // COMMON-BEGIN: monitor.mention-open
+        if (MentionDetector.hasEvidence(target.mentionEvidenceText, myNicknameCache))
+            pendingGroupMentions.offer(target.name, lastOpenedPreview, target.mentionEvidenceText, now)
+        pendingGroupMentions.ready(target.name, now)?.let { pending ->
+            lastOpenedPreview = pending.preview
+            lastOpenedMentionEvidenceText = pending.evidence
+            lastOpenedUnreadCount = maxOf(lastOpenedUnreadCount, 1)
+        }
+        mentionSearchChat = ""
+    // COMMON-END: monitor.mention-open
         lastOpenedRowContent = rowContentKey(target)
         // 重试次数决定用第几种点击策略：一次点不开就换下一种，全部试过才拉黑。
         // 一旦某种策略成功过（preferredStrategy），以后就直接从它开始，不必每次都从头试一遍。
@@ -660,6 +670,77 @@ class ChatMonitor {
     private var lastOpenedUnreadCount = 0
     private var lastOpenedMentionEvidenceText = ""
     private var lastOpenedRowContent: String? = null
+    // COMMON-BEGIN: monitor.mention-state
+    private val pendingGroupMentions = PendingGroupMentions()
+    private var mentionSearchChat = ""
+    private var mentionSearchPreview = ""
+    private var mentionSearchStarted = 0L
+    private var mentionSearchPages = 0
+    private var mentionSearchScrolledAt = 0L
+
+    private data class MentionSearch(val waiting: Boolean = false, val failed: Boolean = false,
+                                     val bubble: UnreadMessageSelector.Bubble? = null)
+
+    private fun locatePriorityMention(svc: QQAccessibilityService, r: ScanResult, cfg: AppConfig,
+                                      preview: String, evidence: String, now: Long): MentionSearch {
+        if (r.isGroup != true || !MentionDetector.hasEvidence(preview + " " + evidence, cfg.myNickname)) return MentionSearch()
+        if (mentionSearchChat != r.chatName || mentionSearchPreview != preview) {
+            mentionSearchChat = r.chatName
+            mentionSearchPreview = preview
+            mentionSearchStarted = now
+            mentionSearchPages = 0
+            mentionSearchScrolledAt = 0
+            pendingGroupMentions.offer(r.chatName, preview, evidence, now)
+        }
+        val found = GroupMentionPolicy.locate(preview, r.visibleBubbles, r.screenWidth, r.screenHeight)
+        if (found != null) {
+            HistoryLog.add("AI 群 @ 定位[${r.chatName}]：上翻 $mentionSearchPages 屏命中；发言人=${found.sender ?: "列表确认"}；正文=${found.text.take(40)}")
+            return MentionSearch(bubble = found)
+        }
+        val latest = UnreadMessageSelector.latestIncoming(r.visibleBubbles, r.screenWidth, r.screenHeight)
+        val anchor = GroupSpeakerPolicy.preview(preview)
+        val directSender = latest?.let { GroupSpeakerPolicy.resolveIncoming(it, true, r.visibleBubbles, r.screenWidth, r.screenHeight, preview) }
+        if (mentionSearchPages == 0 && latest != null && anchor != null && directSender != null &&
+            directSender == anchor.sender && GroupMentionPolicy.matches(anchor.body, latest)) {
+            return MentionSearch(bubble = r.visibleBubbles.lastOrNull { it.text == latest }?.copy(sender = directSender, senderEvidence = "list-exact"))
+        }
+        if (now - mentionSearchScrolledAt < 650 && mentionSearchPages > 0) return MentionSearch(waiting = true)
+        if (mentionSearchPages < 3 && now - mentionSearchStarted < 2500 && !svc.isUserTakeoverActive()) {
+            val root = svc.rootInActiveWindow
+            var moved = false
+            try {
+                if (root != null && svc.classifyPage(root) == QQAccessibilityService.Page.CHAT) {
+                    val nodes = ArrayDeque<AccessibilityNodeInfo>()
+                    nodes.addLast(AccessibilityNodeInfo.obtain(root))
+                    var count = 0
+                    try {
+                        while (nodes.isNotEmpty() && count++ < 300 && !moved) {
+                            val node = nodes.removeFirst()
+                            try {
+                                val area = Rect().also { node.getBoundsInScreen(it) }
+                                val cls = node.className?.toString().orEmpty()
+                                if ((node.isScrollable || cls.contains("ListView") || cls.contains("RecyclerView")) &&
+                                    area.height() > r.screenHeight / 4 && area.top < r.screenHeight / 2) {
+                                    moved = node.performAction(AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD)
+                                }
+                                if (!moved) for (i in 0 until node.childCount) node.getChild(i)?.let { nodes.addLast(it) }
+                            } finally { node.recycle() }
+                        }
+                    } finally { while (nodes.isNotEmpty()) nodes.removeFirst().recycle() }
+                }
+            } finally { root?.recycle() }
+            if (moved) {
+                mentionSearchPages++
+                mentionSearchScrolledAt = now
+                return MentionSearch(waiting = true)
+            }
+        }
+        val retry = pendingGroupMentions.failed(r.chatName, now)
+        HistoryLog.add("AI 群 @ 未定位[${r.chatName}]：已上翻 $mentionSearchPages 屏；${if (retry) "保留 60 秒待办，再试一次" else "两次失败，放弃本条"}；不回复屏底其他人的消息")
+        return MentionSearch(failed = true)
+    }
+    // COMMON-END: monitor.mention-state
+
 
     /** 列表行名是点击时的权威会话键，只做可逆的显示清洗，不套聊天页标题启发式。 */
     private fun sanitizeListChatName(value: String): String =
@@ -672,6 +753,8 @@ class ChatMonitor {
         lastOpenedUnreadCount = 0
         lastOpenedMentionEvidenceText = ""
         lastOpenedRowContent = null
+        mentionSearchChat = ""
+        mentionSearchPages = 0
     }
     private data class UnreadItem(val text: String, val occurrenceId: String)
     private val unreadBatch = ArrayDeque<UnreadItem>()
@@ -786,6 +869,12 @@ class ChatMonitor {
      * 直接回一句再返回列表，整个流程从第 1 秒就全乱了。（实测日志：开局 1 秒就出现"点入跳过"）
      */
     fun resetListBaseline() {
+    // COMMON-BEGIN: monitor.mention-reset
+        pendingGroupMentions.clear()
+        GroupReplyRuntime.samples.clear()
+        mentionSearchChat = ""
+        mentionSearchPages = 0
+    // COMMON-END: monitor.mention-reset
         replyHandoff.reset()
         pageRecovery.reset()
         messageListRequiredAfterQqLaunch = false
@@ -1023,7 +1112,7 @@ class ChatMonitor {
             startTypeProbe(svc, r, now)
         ) return
         AutoReplyEngine.onNewMessage(svc, cfg, r.latestText, r.chatName, r.isGroup,
-            sender = GroupSpeakerPolicy.resolve(r.latestText, r.isGroup, r.visibleBubbles, r.screenWidth, r.screenHeight))
+            sender = GroupSpeakerPolicy.resolveIncoming(r.latestText, r.isGroup, r.visibleBubbles, r.screenWidth, r.screenHeight))
     }
 
     /** 扫描：输入栏以上、屏幕最靠下的文本节点 = 最新消息；第一个文本节点 = 标题；同时返回全部候选消息文本 */
@@ -1040,7 +1129,7 @@ class ChatMonitor {
                 ReplyScopePolicy.isExcluded(cfg.autoReplyScope, null, r.chatName, cfg.neverSkip)) return false
             HistoryLog.add("QQ内跳转：已确认会话「${r.chatName.take(24)}」，类型=${r.isGroup?.let { if (it) "群聊" else "私聊" } ?: "未知"}（${r.groupReason}）")
             AutoReplyEngine.onNewMessage(svc, cfg, text, r.chatName, r.isGroup, occurrenceId = occurrenceId,
-                sender = GroupSpeakerPolicy.resolve(text, r.isGroup, r.visibleBubbles, r.screenWidth, r.screenHeight))
+                sender = GroupSpeakerPolicy.resolveIncoming(text, r.isGroup, r.visibleBubbles, r.screenWidth, r.screenHeight))
             return true
         } finally {
             root.recycle()
@@ -1788,7 +1877,9 @@ class ChatMonitor {
                 }
             }
         }
-        fun usable(i: Int): Boolean = rejectReason(rows[i], now) == null
+    // COMMON-BEGIN: monitor.mention-retry-filter
+        fun usable(i: Int): Boolean = rejectReason(rows[i], now) == null && !pendingGroupMentions.waiting(rows[i].name, rows[i].preview, now)
+    // COMMON-END: monitor.mention-retry-filter
 
         val unreadIdx = when {
             descUnreadUseful -> pickBestUnread(rows, { i -> usable(i) }) { it.unreadCount > 0 }
@@ -1801,7 +1892,12 @@ class ChatMonitor {
         val pendingIdx = rows.indices.firstOrNull { i ->
             QqPendingMessages.matches(rows[i].name) && usable(i)
         } ?: -1
-        val chosenIdx = if (pendingIdx >= 0) pendingIdx else unreadIdx
+    // COMMON-BEGIN: monitor.mention-priority
+        val mentionIdx = rows.indices.firstOrNull { i -> usable(i) &&
+            (pendingGroupMentions.ready(rows[i].name, now) != null ||
+                MentionDetector.hasEvidence(rows[i].mentionEvidenceText, myNicknameCache)) } ?: -1
+        val chosenIdx = when { mentionIdx >= 0 -> mentionIdx; pendingIdx >= 0 -> pendingIdx; else -> unreadIdx }
+    // COMMON-END: monitor.mention-priority
         if (!descUnreadUseful && !markReadUseful && !badgeUseful && !markReadNoiseLogged) {
             markReadNoiseLogged = true
             HistoryLog.add(
@@ -1915,6 +2011,13 @@ class ChatMonitor {
     /** 聊天页：把刚点入会话里的最新一条回掉，然后返回列表；QQ 自己停着的聊天页只回真正的新消息 */
     private fun tickInChat(svc: QQAccessibilityService, cfg: AppConfig, r: ScanResult, now: Long) {
         if (svc.isUserTakeoverActive()) return
+    // COMMON-BEGIN: monitor.group-samples
+        if (r.isGroup == true && mentionSearchPages == 0) {
+            GroupReplyRuntime.samples.observe(r.chatName,
+                r.visibleBubbles.filterNot { svc.isRecentAssistantMessage(it.text, r.chatName) || it.text == svc.lastWrittenText() },
+                r.screenWidth, r.screenHeight, now, if (openedFromList) lastOpenedUnreadCount else 0)
+        }
+    // COMMON-END: monitor.group-samples
         // Recheck queued messages after dispatch records the successful click.
         // A deferred occurrence must never bypass the self-message guard.
         deferredIncoming.discard(r.chatName, r.isGroup) {
@@ -1935,7 +2038,7 @@ class ChatMonitor {
                 }
                     .filter { !ReplyWatermark.hasReplied(r.chatName, it.text, it.occurrenceId) }
                     .forEach { deferredIncoming.offerChat(r.chatName, r.isGroup, it.text, now, activeIncomingText, it.occurrenceId,
-                        GroupSpeakerPolicy.resolve(it.text, r.isGroup, r.visibleBubbles, r.screenWidth, r.screenHeight)) }
+                        GroupSpeakerPolicy.resolveIncoming(it.text, r.isGroup, r.visibleBubbles, r.screenWidth, r.screenHeight)) }
                 if (!svc.isReplyPending() && !AutoReplyEngine.isAiPending()) {
                     if (deferredIncoming.hasBatch(r.chatName, r.isGroup, now) && unreadBatchSent) {
                         HistoryLog.add("自动回复：合并处理期间又有新来信，停止旧批重试，接着处理已观察的新来信")
@@ -2022,20 +2125,42 @@ class ChatMonitor {
             val notificationTexts = QqPendingMessages.peekTexts(r.chatName)
             val notificationText = notificationTexts.lastOrNull()
             val batchReadable = UnreadMessageSelector.batchReadable(r.isGroup, cfg.autoReplyScope)
-            val pageIncoming = if (batchReadable) {
+    // COMMON-BEGIN: monitor.page-incoming
+            val pageIncoming = if (batchReadable || r.isGroup == true) {
                 UnreadMessageSelector.latestIncoming(r.visibleBubbles, r.screenWidth, r.screenHeight)
             } else null
+    // COMMON-END: monitor.page-incoming
             val selected = IncomingTextSelector.select(notificationText, pageIncoming, r.latestText, preview)
             // QQ 某些版本只暴露标题栏文字，页面扫描会把聊天名误当成最新消息。
             // 这种值没有任何来信证据，不能交给 AI，否则会出现“回复聊天名称”的假消息。
             val titleOnly = selected != null &&
                 ReplyIdentity.normalizeChat(selected.text) == ReplyIdentity.normalizeChat(r.chatName) &&
                 notificationText == null && pageIncoming == null
-            val incomingText = when {
+    // COMMON-BEGIN: monitor.incoming-selection
+            var incomingText = when {
                 !titleOnly -> selected?.text.orEmpty()
                 preview != null && ReplyIdentity.normalizeChat(preview) != ReplyIdentity.normalizeChat(r.chatName) -> preview
                 else -> ""
             }
+    // COMMON-END: monitor.incoming-selection
+    // COMMON-BEGIN: monitor.group-attribution
+            val priority = locatePriorityMention(svc, r, cfg, openedListPreview, openedListMentionText, now)
+            if (priority.waiting) return
+            if (priority.failed) {
+                clearOpenedListContext()
+                openedFromList = false
+                rebaselineAfterReply()
+                backToList(svc)
+                return
+            }
+            priority.bubble?.let { incomingText = it.text }
+            val mentionEvidence = priority.bubble != null ||
+                MentionDetector.forMessage(incomingText, openedListPreview, openedListMentionText, cfg.myNickname)
+            val sender = priority.bubble?.sender ?: if (priority.bubble != null)
+                GroupSpeakerPolicy.preview(openedListPreview)?.sender else
+                GroupSpeakerPolicy.resolveIncoming(incomingText, r.isGroup, r.visibleBubbles, r.screenWidth, r.screenHeight, openedListPreview)
+            if (r.isGroup == true) HistoryLog.add("AI 群发言人[${r.chatName}]：${sender ?: "未知"}；证据=${if (priority.bubble?.sender != null) priority.bubble.senderEvidence else if (sender != null) "页面或一致预览" else r.visibleBubbles.lastOrNull { it.text == incomingText }?.senderEvidence ?: "无可读气泡"}")
+    // COMMON-END: monitor.group-attribution
             if (incomingText.isBlank()) {
                 val systemReceipt = MessageDescriptionParser.isAutomaticReceipt(r.latestText)
                 if (!systemReceipt && now - openedListAt < OPEN_TIMEOUT_MS) return
@@ -2052,15 +2177,10 @@ class ChatMonitor {
                 notePaused("本会话回复间隔未到，保留当前未读会话等待", now)
                 return
             }
-    // COMMON-BEGIN: monitor.group-attribution
-            val mentionEvidence = MentionDetector.forMessage(incomingText, openedListPreview, openedListMentionText, cfg.myNickname)
-            val sender = GroupSpeakerPolicy.resolve(incomingText, r.isGroup, r.visibleBubbles,
-                r.screenWidth, r.screenHeight, openedListPreview)
-            if (r.isGroup == true && !mentionEvidence &&
-                (MentionDetector.hasEvidence(openedListPreview, cfg.myNickname) || MentionDetector.hasEvidence(openedListMentionText, cfg.myNickname))) {
-                HistoryLog.add("自动回复：列表 @ 对应的正文与当前来信不同，未把旧 @ 套给新消息；不拿旧预览冒充当前正文")
-            }
-    // COMMON-END: monitor.group-attribution
+
+    // COMMON-BEGIN: monitor.mention-consume
+            if (priority.bubble != null) pendingGroupMentions.remove(r.chatName)
+    // COMMON-END: monitor.mention-consume
             QqPendingMessages.takeText(r.chatName)
             clearOpenedListContext()
             openedFromList = false
@@ -2194,7 +2314,7 @@ class ChatMonitor {
         var newlyQueued = 0
         timelineMessages.filter { !ReplyWatermark.hasReplied(r.chatName, it.text, it.occurrenceId) }.forEach {
             if (deferredIncoming.offerChat(r.chatName, r.isGroup, it.text, now, activeIncomingText, it.occurrenceId,
-                    GroupSpeakerPolicy.resolve(it.text, r.isGroup, r.visibleBubbles, r.screenWidth, r.screenHeight))) newlyQueued++
+                    GroupSpeakerPolicy.resolveIncoming(it.text, r.isGroup, r.visibleBubbles, r.screenWidth, r.screenHeight))) newlyQueued++
         }
         if (newlyQueued > 0) {
             HistoryLog.add("自动回复：聊天页检测到 $newlyQueued 条新来信（按气泡位置区分），当前回复结束后继续处理")
@@ -2259,11 +2379,11 @@ class ChatMonitor {
         else if (deferred != null)
             AutoReplyEngine.onNewMessage(svc, cfg, incomingText, r.chatName, r.isGroup,
                 sameUnreadBatch = true, occurrenceId = occurrenceId,
-                sender = deferred.senders.lastOrNull() ?: GroupSpeakerPolicy.resolve(incomingText, r.isGroup, r.visibleBubbles, r.screenWidth, r.screenHeight))
+                sender = deferred.senders.lastOrNull() ?: GroupSpeakerPolicy.resolveIncoming(incomingText, r.isGroup, r.visibleBubbles, r.screenWidth, r.screenHeight))
         else if (observed != null && observed.texts.size > 1 && UnreadMessageSelector.batchReadable(r.isGroup, cfg.autoReplyScope))
             AutoReplyEngine.onBurst(svc, cfg, observed, r.chatName, r.isGroup)
         else AutoReplyEngine.onNewMessage(svc, cfg, incomingText, r.chatName, r.isGroup,
-            sender = GroupSpeakerPolicy.resolve(incomingText, r.isGroup, r.visibleBubbles, r.screenWidth, r.screenHeight))
+            sender = GroupSpeakerPolicy.resolveIncoming(incomingText, r.isGroup, r.visibleBubbles, r.screenWidth, r.screenHeight))
         if (svc.isReplyPending() || AutoReplyEngine.isAiPending()) {
             waitSendBeforeLeaving = true
             replyHandoff.reset()

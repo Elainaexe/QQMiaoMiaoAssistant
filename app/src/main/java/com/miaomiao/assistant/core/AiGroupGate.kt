@@ -30,10 +30,10 @@ class AiGroupGate {
             val matched = matchEntry(name, whitelist)
             if (matched == null) return Decision(false, "AI 群名单里没有「$name」", Gate.WHITELIST)
             val kind = if (clean(matched) == name) "完全一样" else "开头一样"
-            val limit = cooldownAllows(clean(rateKey), now, cooldownSec, floodGuardSec, maxPerHour, mentioned)
+            val limit = cooldownAllows(key(rateKey), now, cooldownSec, floodGuardSec, maxPerHour, mentioned)
             return if (limit.allowed) limit.copy(reason = "在群名单里（$kind：${matched.trim()}）" + limit.reason) else limit
         }
-        val limit = cooldownAllows(clean(rateKey), now, cooldownSec, floodGuardSec, maxPerHour, mentioned)
+        val limit = cooldownAllows(key(rateKey), now, cooldownSec, floodGuardSec, maxPerHour, mentioned)
         return if (limit.allowed) limit.copy(reason = "群聊设置允许" + limit.reason) else limit
     }
 
@@ -96,14 +96,48 @@ class AiGroupGate {
         maxPerHour: Int
     ): Boolean = check(chat, blacklist, whitelist, whitelistOnly, now, cooldownSec, floodGuardSec, maxPerHour).allowed
 
-    @Synchronized fun markSent(chat: String, now: Long) {
-        val name = clean(chat)
-        if (name.isEmpty()) return
+    @Synchronized fun markSent(chat: String, now: Long, countQuota: Boolean = true) {
+        if (clean(chat).isEmpty()) return
+        val name = key(chat)
         lastReplyAt[name] = now
         val times = replyTimes.getOrPut(name) { ArrayDeque() }
-        times.addLast(now)
+        if (countQuota) times.addLast(now)
         while (times.isNotEmpty() && now - times.first() >= 60 * 60_000L) times.removeFirst()
     }
+
+    @Synchronized fun sinceLastSent(chat: String, now: Long): Long =
+        lastReplyAt[key(chat)]?.let { (now - it).coerceAtLeast(0) } ?: Long.MAX_VALUE
+
+    /** Only hashed names and bounded timestamps leave memory. Future dates stay charged on clock rollback. */
+    @Synchronized fun encode(now: Long): String = StructuredJson.encode(lastReplyAt.entries
+        .filter { now - it.value < 3_600_000L }.map { (name, last) ->
+            listOf(name, last, replyTimes[name].orEmpty().filter { now - it < 3_600_000L })
+        })
+
+    @Synchronized fun restore(raw: String, now: Long): Int {
+        val rows = StructuredJson.parse(raw) as? List<*> ?: error("群额度格式错误")
+        require(rows.size <= 500)
+        val restored = rows.map { value ->
+            val row = value as? List<*> ?: error("群额度记录错误")
+            require(row.size == 3)
+            val name = row[0] as? String ?: error("群额度键错误")
+            require(name.matches(Regex("[0-9a-f]{64}")))
+            val last = (row[1] as? Number)?.toLong() ?: error("群额度时间错误")
+            val times = (row[2] as? List<*>)?.map { (it as? Number)?.toLong() ?: error("群额度时间错误") }
+                ?: error("群额度窗口错误")
+            require(last >= 0 && times.size <= 10_000 && times.all { it >= 0 })
+            Triple(name, last.coerceAtMost(now), times.filter { now - it < 3_600_000L }.map { it.coerceAtMost(now) }.sorted())
+        }
+        lastReplyAt.clear(); replyTimes.clear()
+        restored.filter { now - it.second < 3_600_000L }.forEach { (name, last, times) ->
+            lastReplyAt[name] = last
+            replyTimes[name] = ArrayDeque(times)
+        }
+        return lastReplyAt.size
+    }
+
+    private fun key(chat: String): String = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(clean(chat).toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 
     // 黑名单命中任意候选都应拒绝；白名单才要求前缀能唯一识别。
     private fun matches(name: String, entries: List<String>): Boolean = entries.any {

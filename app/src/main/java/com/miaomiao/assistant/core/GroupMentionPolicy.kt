@@ -1,0 +1,59 @@
+package com.miaomiao.assistant.core
+
+/** List text is a locator, never a replacement for the actual message body. */
+object GroupMentionPolicy {
+    private val ws = Regex("\\s+")
+    private fun body(text: String) = text.trim().replace(ws, " ")
+
+    fun matches(preview: String, incoming: String): Boolean {
+        val expected = body(preview).removeSuffix("...").removeSuffix("…").trimEnd()
+        val actual = body(AiGroupParticipation.body(incoming))
+        return expected.isNotEmpty() && (actual == expected || expected.length >= 6 && actual.startsWith(expected))
+    }
+
+    fun locate(preview: String, bubbles: List<UnreadMessageSelector.Bubble>, width: Int,
+               height: Int): UnreadMessageSelector.Bubble? {
+        val anchor = GroupSpeakerPolicy.preview(preview) ?: return null
+        val candidates = bubbles.filter { it.top in 0 until height && it.left >= 0 && it.left < width * .45f &&
+            it.right > it.left && matches(anchor.body, it.text) &&
+            GroupSpeakerPolicy.cleanName(it.sender)?.let { name -> name == anchor.sender } != false }
+            .distinctBy { it.top / 24 to it.text }
+        // A short repeated “1” needs sender evidence, and ambiguous identical bubbles are not guessed.
+        return candidates.singleOrNull()?.takeIf {
+            it.sender == anchor.sender || anchor.body.trim().length >= 6
+        }
+    }
+}
+
+/** One retry within a minute, including when entering the page has cleared QQ's unread badge. */
+class PendingGroupMentions {
+    data class Item(val preview: String, val evidence: String, val createdAt: Long, var attempts: Int = 0,
+                    var retryAt: Long = 0)
+    private val items = LinkedHashMap<String, Item>()
+    @Synchronized fun offer(chat: String, preview: String, evidence: String, now: Long): Item {
+        prune(now)
+        val old = items[chat]
+        if (old != null && old.preview == preview) return old
+        return Item(preview, evidence, now).also {
+            items[chat] = it
+            while (items.size > 50) items.remove(items.keys.first())
+        }
+    }
+    @Synchronized fun ready(chat: String, now: Long): Item? {
+        prune(now)
+        return items[chat]?.takeIf { it.attempts < 2 && now >= it.retryAt }
+    }
+    @Synchronized fun failed(chat: String, now: Long): Boolean {
+        val item = items[chat] ?: return false
+        item.attempts++
+        item.retryAt = now + 5000
+        return item.attempts < 2
+    }
+    @Synchronized fun waiting(chat: String, preview: String, now: Long): Boolean {
+        prune(now)
+        return items[chat]?.let { it.preview == preview && (it.attempts >= 2 || now < it.retryAt) } ?: false
+    }
+    @Synchronized fun remove(chat: String) { items.remove(chat) }
+    @Synchronized fun clear() { items.clear() }
+    private fun prune(now: Long) { items.entries.removeAll { now - it.value.createdAt !in 0..60_000 } }
+}

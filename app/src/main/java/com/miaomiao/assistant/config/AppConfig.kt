@@ -702,6 +702,18 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         get() = if (sp.getString("ai_meme_scope", "all") == "all") "all" else "general"
         set(v) = sp.edit().putString("ai_meme_scope", if (v == "all") "all" else "general").apply()
     // COMMON-END: config.meme
+    // COMMON-BEGIN: config.group-participation
+    /** 0 conservative / 1 standard / 2 active; explicit @-only/off modes still take precedence. */
+    var aiGroupParticipation: Int
+        get() = sp.getInt("ai_group_participation", 1).coerceIn(0, 2)
+        set(v) = sp.edit().putInt("ai_group_participation", v.coerceIn(0, 2)).apply()
+    var aiGroupFollowEnabled: Boolean
+        get() = sp.getBoolean("ai_group_follow_enabled", true)
+        set(v) = sp.edit().putBoolean("ai_group_follow_enabled", v).apply()
+    var aiGroupInterjectEnabled: Boolean
+        get() = sp.getBoolean("ai_group_interject_enabled", true)
+        set(v) = sp.edit().putBoolean("ai_group_interject_enabled", v).apply()
+    // COMMON-END: config.group-participation
     var aiGroupMode: Int
         get() = sp.getInt(KEY_AI_GROUP_MODE, 0)
         set(v) = sp.edit().putInt(KEY_AI_GROUP_MODE, v.coerceIn(0, 2)).apply()
@@ -1217,6 +1229,11 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         put(KEY_REPLY_MODE, replyMode)
         put(KEY_REPLY_RULES_IN_GROUP_MODE, replyRulesInGroupMode)
         put(KEY_AI_PRIVATE_ONLY, aiPrivateOnly)
+    // COMMON-BEGIN: config.group-export
+        put("ai_group_participation", aiGroupParticipation)
+        put("ai_group_follow_enabled", aiGroupFollowEnabled)
+        put("ai_group_interject_enabled", aiGroupInterjectEnabled)
+    // COMMON-END: config.group-export
         put(KEY_AI_GROUP_MODE, aiGroupMode)
         put(KEY_AI_GROUP_WHITELIST, JSONArray(aiGroupWhitelist))
         put(KEY_AI_GROUP_BLACKLIST, JSONArray(aiGroupBlacklist))
@@ -1394,6 +1411,11 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         replyMode = o.optInt(KEY_REPLY_MODE, replyMode)
         replyRulesInGroupMode = o.optInt(KEY_REPLY_RULES_IN_GROUP_MODE, replyRulesInGroupMode)
         aiPrivateOnly = o.optBoolean(KEY_AI_PRIVATE_ONLY, aiPrivateOnly)
+    // COMMON-BEGIN: config.group-import
+        aiGroupParticipation = o.optInt("ai_group_participation", aiGroupParticipation)
+        aiGroupFollowEnabled = o.optBoolean("ai_group_follow_enabled", aiGroupFollowEnabled)
+        aiGroupInterjectEnabled = o.optBoolean("ai_group_interject_enabled", aiGroupInterjectEnabled)
+    // COMMON-END: config.group-import
         aiGroupMode = o.optInt(KEY_AI_GROUP_MODE, aiGroupMode)
         o.optJSONArray(KEY_AI_GROUP_WHITELIST)?.let { aiGroupWhitelist = jsonToStringList(it) }
         o.optJSONArray(KEY_AI_GROUP_BLACKLIST)?.let { aiGroupBlacklist = jsonToStringList(it) }

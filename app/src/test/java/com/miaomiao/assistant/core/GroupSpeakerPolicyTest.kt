@@ -61,6 +61,7 @@ class GroupSpeakerPolicyTest {
         val message = page.bubbles.single { it.text == "5" }
         assertEquals("墨水", message.sender)
         assertEquals("5", page.latestText)
+        assertFalse(page.bubbles.any { it.text.endsWith("的头像") })
     }
 
     @Test fun promptAndMemoryKeepSpeakerAsDataWhileTheLastUserStaysUnmodified() {

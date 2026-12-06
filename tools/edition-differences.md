@@ -7,7 +7,7 @@
 ## 三层检查
 
 1. 自动枚举两版所有 main Kotlin 源码。两边都有且不在差异清单中的文件，归一 CRLF 后必须完全一致；新文件自动纳入检查。
-2. 混合文件 `MainActivity`、`AppConfig`、`AiReply`、`AutoReplyEngine`、`ChatMonitor` 内 27 个基础功能区域用 `COMMON-BEGIN/END` 标记；缺标记、重复标记、内容不同均失败。覆盖傲娇配置/导入导出、开关/加载/保存、提示词/审稿/日志及最终兜底、基础设置/赞赏/服务页、缺价格提示刷新、直连接口，以及群发言人/@ 归属和确认发送后的群额度计数。
+2. 混合文件 `MainActivity`、`AppConfig`、`AiReply`、`AutoReplyEngine`、`ChatMonitor` 内 51 个基础功能区域用 `COMMON-BEGIN/END` 标记；缺标记、重复标记、内容不同均失败。覆盖傲娇配置/导入导出、开关/加载/保存、提示词/审稿/日志及最终兜底、基础设置/赞赏/服务页、缺价格提示刷新、直连接口，以及群发言人/@ 归属和确认发送后的群额度计数。
 3. 每个混合差异和单版文件都在 [edition-differences.json](edition-differences.json) 逐项说明；未列入的单版文件或差异直接报错。共享傲娇/计费/连接/错误策略测试与赞赏资源另做全文检查。
 
 检查不会把桥接或接管代码覆盖到副本，也不声称允许差异文件的其它内容自动得到行为等价证明。修改混合文件的新基础段落时，应补入标记和清单。
@@ -105,13 +105,13 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File ./tools/check-common-fixes.ps1
 
 ## 测试包编号
 
-副本 release 当前名称 1.3.78.102、versionCode 137902；debug 使用可传参数：
+副本 release 当前名称 1.3.78.103、versionCode 137903；debug 使用可传参数：
 
 ```powershell
-./gradlew.bat -PtestBuild=1012 assembleDebug
+./gradlew.bat -PtestBuild=1013 assembleDebug
 ```
 
-1012 对应 1.0.12；范围 1001～9999。本轮默认 1012，后续交付必须递增。相同参数用于可复现同一轮构建，不自动生成随时钟变化的编号。原项目 2.0.10 / 11。本轮只运行代码检查，未执行以上 APK 构建命令。
+1013 对应 1.0.13；范围 1001～9999。本轮默认 1013，后续交付必须递增。相同参数用于可复现同一轮构建，不自动生成随时钟变化的编号。原项目 2.0.11 / 12。本轮只运行代码检查，未执行以上 APK 构建命令。
 
 release 元信息验证只做本地编译，不发布；缺少正式签名时产物为 unsigned，不能当作已签名安装包交付。
 
@@ -132,3 +132,10 @@ D:/.gradle 等既有缓存只做读取核对；未覆盖、移动或删除其它
 ## 本地梗库与宠物抛掷（2026-12-05）
 
 两版共用 MemeLibrary/MemeRuntime、管理与导入页、内置 catalog、梗库配置/导入导出和回复注入区域，以及宠物物理、透明身体命中与计分。梗库接口测试现已同步为共用测试；词条 JSON 与校验脚本、资源纳入 extraExactFiles。原项目 AstrBot/全自动接管仍保留，Basic 的接管禁用边界不变。
+
+## 多人群聊（2026-12-06）
+
+两版共用 GroupMentionPolicy、GroupParticipationPolicy、GroupConversationSamples 与 GroupReplyRuntime。
+新增区域检查涵盖群参与配置/导入导出/设置页、@ 队首选择与有界定位、待办重试、发送后额度、群单气泡和插话输出校验。
+群限频状态存入独立 prefs，仅保存群名/队形内容的 SHA-256 与时间戳，不随配置导出；插话独立每小时两次，不占普通 @ 回复次数。
+已有规则优先、群 AI 关闭和只回 @ 的入口约束保留。完整说明及手机验收剧本见 [多人群聊发布复核](../docs/group-conversation-release-20261206.md)。

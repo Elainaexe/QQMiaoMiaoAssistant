@@ -41,7 +41,7 @@ class AiPromptBuilderTest {
     @Test fun finalUserMessageIsOnlyTheActualIncomingTextAndNicknameIsMetadata() {
         val messages = AiPromptBuilder.messages(prompt(), listOf("user" to "旧来信", "assistant" to "旧回复"), " 在干嘛呀 ")
         assertEquals("system", messages.first().first)
-        assertTrue(messages.first().second.contains("当前私聊对象的昵称：彳亍"))
+        assertTrue(messages.first().second.contains("当前私聊对象的昵称资料：\"彳亍\""))
         assertTrue(messages.first().second.contains("不要当成第三个人"))
         assertEquals("user" to "在干嘛呀", messages.last())
         assertEquals(listOf("system", "user", "assistant", "user"), messages.map { it.first })

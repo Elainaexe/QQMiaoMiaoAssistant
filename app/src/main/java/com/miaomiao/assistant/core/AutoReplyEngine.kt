@@ -38,7 +38,7 @@ object AutoReplyEngine {
     private val aiFailureCount = HashMap<String, Int>()
     private val aiCircuitOpenedAt = HashMap<String, Long>()
     private val aiUseTimes = ArrayDeque<Long>()
-    private val aiGroupGate = AiGroupGate()
+    private val aiGroupGate get() = GroupReplyRuntime.replies
 
     /** AI 兜底是否正在生成（异步网络请求）。挂机据此知道"还不能离开会话页" */
     @Volatile private var aiPending = false
@@ -187,7 +187,21 @@ object AutoReplyEngine {
             }
         }
         ProactiveEngine.noteIncoming()
-        val aiDecision = aiAllowed(cfg, chat, isGroup, text, mentionEvidence)
+        val groupPolicyChat = chat
+    // COMMON-BEGIN: engine.group-decision
+        val groupTurn = if (isGroup == true && cfg.aiGroupMode > 0 && cfg.aiEnabled && cfg.replyMode >= 2) GroupReplyRuntime.decide(cfg, groupPolicyChat, normText,
+            mentionEvidence || MentionDetector.mentionsMe(normText, cfg.myNickname), identity = chat) else null
+    // COMMON-END: engine.group-decision
+        val aiDecision = aiAllowed(cfg, chat, isGroup, text, mentionEvidence, groupTurn = groupTurn)
+    // COMMON-BEGIN: engine.group-background
+        if (cfg.aiEnabled && cfg.aiGroupMode == 2 && cfg.replyMode >= 2 && (cfg.replyMode == 3 || rule == null) &&
+            groupTurn?.action == GroupParticipationPolicy.Action.SKIP) {
+            HistoryLog.add("AI 群参与[$chat]：SKIP（${groupTurn.reason}；策略=${cfg.aiGroupParticipation}），不转规则／备用话术")
+            markHandled(pendingKey); markHandled(textKey)
+            synchronized(pendingReplyKeys) { pendingReplyKeys.remove(pendingKey) }
+            return
+        }
+    // COMMON-END: engine.group-background
         val aiReadyForChat = aiDecision.allowed
         val groupRulesDecision = groupRulesAllowed(cfg, chat, isGroup, text, mentionEvidence)
         val politeRuleReply = isGroup == true && cfg.replyRulesInGroupMode == 2 &&
@@ -234,19 +248,30 @@ object AutoReplyEngine {
         } else plan.reason
         com.miaomiao.assistant.util.DecisionLog.event("reply", chat, "decision", "$source：$reason")
         HistoryLog.add("回复决策[$chat]：$source（$reason）")
+    // COMMON-BEGIN: engine.group-dispatch
+        if (groupTurn?.action in setOf(GroupParticipationPolicy.Action.INTERJECT, GroupParticipationPolicy.Action.FOLLOW) &&
+            plan.source != ReplySource.AI) {
+            HistoryLog.add("AI 群参与[$chat]：${groupTurn?.action} 被预算、限频或服务设置挡下，放弃；不转规则／备用话术")
+            synchronized(pendingReplyKeys) { pendingReplyKeys.remove(pendingKey) }
+            return
+        }
         if (plan.source == ReplySource.AI) {
             val participation = AiGroupParticipation.decide(normText, isGroup,
-                mentionEvidence || MentionDetector.hasEvidence(normText, cfg.myNickname))
-            if (!participation.allowed) {
-                HistoryLog.add("AI群聊留白[$chat]：${participation.reason}（未请求 AI，不触发失败兜底）")
+                mentionEvidence || MentionDetector.mentionsMe(normText, cfg.myNickname))
+            if (groupTurn != null) HistoryLog.add("AI 群参与[$chat]：${groupTurn.action}（${groupTurn.reason}；策略=${cfg.aiGroupParticipation}）")
+            if (!participation.allowed || groupTurn?.action == GroupParticipationPolicy.Action.SKIP) {
+                HistoryLog.add("AI群聊留白[$chat]：${groupTurn?.reason ?: participation.reason}（未请求 AI，不触发失败兜底）")
                 markHandled(pendingKey)
                 markHandled(textKey)
                 synchronized(pendingReplyKeys) { pendingReplyKeys.remove(pendingKey) }
                 return
             }
-            maybeAiFallback(svc, cfg, normText, chat, pendingKey, occurrenceId, isGroup, mentionEvidence, burst)
+            maybeAiFallback(svc, cfg, normText, chat, pendingKey, occurrenceId, isGroup, mentionEvidence, burst, groupTurn)
             return
         }
+        if (isGroup == true && plan.source in setOf(ReplySource.RULE, ReplySource.FALLBACK))
+            HistoryLog.add("群规则／备用回复[$chat]：不受群 AI 次数限制，仍遵守全局发送限频和守护设置")
+    // COMMON-END: engine.group-dispatch
         if (plan.source == ReplySource.FALLBACK) {
             sendFallback(svc, cfg, normText, chat, pendingKey, occurrenceId, isGroup, burst, mentionEvidence)
             return
@@ -344,14 +369,15 @@ object AutoReplyEngine {
     /** AI 优先或规则未命中时调用；结果不经过内置人格改写。 */
     private fun maybeAiFallback(
         svc: QQAccessibilityService, cfg: AppConfig, text: String, chatName: String,
-        pendingKey: String, occurrenceId: String?, isGroup: Boolean?, mentionEvidence: Boolean, burst: IncomingBurst? = null
+        pendingKey: String, occurrenceId: String?, isGroup: Boolean?, mentionEvidence: Boolean, burst: IncomingBurst? = null,
+        groupTurn: GroupParticipationPolicy.Decision? = null
     ) {
-        if (!aiAllowed(cfg, chatName, isGroup, text, mentionEvidence).allowed ||
+        if (!aiAllowed(cfg, chatName, isGroup, text, mentionEvidence, groupTurn = groupTurn).allowed ||
             !aiBudgetAvailable(cfg) || aiCircuitOpen(cfg)) {
             synchronized(pendingReplyKeys) { pendingReplyKeys.remove(pendingKey) }
             return
         }
-        markAiAttempt()
+        if (groupTurn?.action != GroupParticipationPolicy.Action.FOLLOW) markAiAttempt()
         // 标记"AI 正在生成"：AI 兜底是异步网络请求，这段时间 isReplyPending() 还是 false。
         // 挂机若据此认为"没排队任何回复"而立刻离开会话页，等 AI 生成完再写输入框就找不到了。
         aiPending = true
@@ -360,9 +386,19 @@ object AutoReplyEngine {
             var sendScheduled = false
             try {
                 val aiPersona = PersonaProvider.reply(cfg)
-                val bubblePlan = AiBubblePolicy.plan(cfg.aiMultiBubble, burst?.texts?.size ?: 1, maxBubbles = cfg.aiMaxBubbles)
+    // COMMON-BEGIN: engine.group-generation
+                val bubblePlan = AiBubblePolicy.plan(cfg.aiMultiBubble && isGroup != true, burst?.texts?.size ?: 1, maxBubbles = cfg.aiMaxBubbles)
+    // COMMON-END: engine.group-generation
                 var aiFailure: AiFailurePolicy.Failure? = null
-                val reply = AiReply.generate(cfg, text, chatName, isGroup, personaSnapshot = aiPersona, burst = burst, replyPlan = bubblePlan, onFailure = { aiFailure = it })
+                val generateReply = { AiReply.generate(cfg, text, chatName, isGroup, personaSnapshot = aiPersona, burst = burst,
+                    replyPlan = bubblePlan, participation = groupTurn, onFailure = { aiFailure = it }) }
+    // COMMON-BEGIN: engine.group-answer
+                val generated = if (groupTurn?.action == GroupParticipationPolicy.Action.FOLLOW) groupTurn.copyText else generateReply()
+                val reply = generated?.takeIf { groupTurn?.action != GroupParticipationPolicy.Action.INTERJECT ||
+                    (it.codePointCount(0, it.length) <= 20 && !it.contains('@') && !it.contains('＠') &&
+                        !it.contains('?') && !it.contains('？') && !it.contains('\n')) }
+                if (generated != null && reply == null) HistoryLog.add("AI 插话[$chatName]：输出超过 20 字或带提问／@，放弃，不重试")
+    // COMMON-END: engine.group-answer
                 if (!AssistantRuntime.running || AssistantRuntime.generation != runId || svc.isUserTakeoverActive() ||
                     PersonaProvider.reply(cfg) != aiPersona) {
                     val reason = when {
@@ -374,12 +410,16 @@ object AutoReplyEngine {
                     HistoryLog.add("AI回复取消：$reason")
                     return@Thread
                 }
-                val currentAiPolicy = aiAllowed(cfg, chatName, isGroup, text, mentionEvidence, checkRate = false)
+                val currentAiPolicy = aiAllowed(cfg, chatName, isGroup, text, mentionEvidence, checkRate = false, groupTurn = groupTurn)
                 if (!currentAiPolicy.allowed) {
                     HistoryLog.add("AI回复取消：${currentAiPolicy.reason}（不降级为备用话术）")
                     return@Thread
                 }
                 if (reply == null) {
+                    if (groupTurn?.action == GroupParticipationPolicy.Action.INTERJECT) {
+                        HistoryLog.add("AI 插话[$chatName]：未发送，失败或输出不合要求；不重试、不转备用话术")
+                        return@Thread
+                    }
                     if (aiFailure?.countsAsServiceFailure != false) markAiFailure(cfg)
                     if (aiFailure?.code == -4) {
                         val localBlock = localReplyBlockReason(svc,cfg,chatName,isGroup,text,mentionEvidence)
@@ -411,15 +451,16 @@ object AutoReplyEngine {
                         else -> HistoryLog.add("AI回复：没生成（AI 服务没响应或出错），这次不回复")
                     }
                 } else {
-                    markAiSuccess()
+                    if (groupTurn?.action != GroupParticipationPolicy.Action.FOLLOW) markAiSuccess()
                     HistoryLog.add("准备发送[$chatName]（AI回复）：${text.take(20)} → $reply")
                     val chat = normalizeChat(chatName)
                     markChatReplyTime(chat)
                     markPendingWatermarks(chat, text, pendingKey)
-                    sendAiBubbles(svc, cfg, reply, chat, text, aiPersona, runId, bubblePlan, isGroup, checkIncoming = true, actionIdentity = ledgerIdentity(cfg, chat, text, occurrenceId, burst?.senders?.lastOrNull()),
-                        policyCheck = { aiAllowed(cfg, chatName, isGroup, text, mentionEvidence, checkRate = false).takeUnless { it.allowed }?.reason }, onFirstSent = {
+                    sendAiBubbles(svc, cfg, reply, chat, text, aiPersona, runId, bubblePlan, isGroup, checkIncoming = !(isGroup == true && mentionEvidence), actionIdentity = ledgerIdentity(cfg, chat, text, occurrenceId, burst?.senders?.lastOrNull()),
+                        policyCheck = { aiAllowed(cfg, chatName, isGroup, text, mentionEvidence, checkRate = false, groupTurn = groupTurn).takeUnless { it.allowed }?.reason }, onFirstSent = {
     // COMMON-BEGIN: engine.sent-quota
-                        if (isGroup == true) aiGroupGate.markSent(chat, System.currentTimeMillis())
+                        if (isGroup == true) GroupReplyRuntime.sent(cfg, chat,
+                            groupTurn ?: GroupParticipationPolicy.Decision(GroupParticipationPolicy.Action.REPLY, "群回复"), System.currentTimeMillis())
     // COMMON-END: engine.sent-quota
                         ReplyWatermark.markReplied(chat, text, occurrenceId)
                         markBurstReplied(chat, burst)
@@ -444,24 +485,30 @@ object AutoReplyEngine {
         }.start()
     }
 
+    // COMMON-BEGIN: engine.ai-allowed
     private fun aiAllowed(
-        cfg: AppConfig, chat: String, isGroup: Boolean?, text: String = "", mentionEvidence: Boolean = false, checkRate: Boolean = true
+        cfg: AppConfig, chat: String, isGroup: Boolean?, text: String = "", mentionEvidence: Boolean = false, identity: String = chat, checkRate: Boolean = true,
+        groupTurn: GroupParticipationPolicy.Decision? = null
     ): AiDecision {
         if (!AiReply.ready(cfg)) return AiDecision(false, "AI 未配置或网络未允许")
         if (isGroup == true) {
             if (cfg.aiGroupMode == 0) return AiDecision(false, "你的设置是不回复群聊")
-            val mentioned = mentionEvidence || MentionDetector.hasEvidence(text, cfg.myNickname)
+            GroupReplyRuntime.load(cfg)
+            if (GroupReplyRuntime.recoveryBlocked(System.currentTimeMillis())) return AiDecision(false, "群额度记录异常，暂缓一小时")
+            val mentioned = mentionEvidence || MentionDetector.mentionsMe(text, cfg.myNickname)
             if (cfg.aiGroupMode == 1 && !mentioned) return AiDecision(false, "群聊未 @ 我")
-            val gate = aiGroupGate.check(
+            val interject = groupTurn?.action == GroupParticipationPolicy.Action.INTERJECT
+            val rateGate = if (interject) GroupReplyRuntime.interjections else aiGroupGate
+            val gate = rateGate.check(
                 chat, cfg.aiGroupBlacklist, cfg.aiGroupWhitelist, cfg.aiGroupWhitelistOnly,
-                System.currentTimeMillis(), if (checkRate) cfg.aiGroupCooldownSec else 0,
-                if (checkRate) cfg.aiGroupFloodGuardSec else 0, if (checkRate) cfg.aiGroupMaxPerHour else 0,
+                System.currentTimeMillis(), if (checkRate) (if (interject) 300 else cfg.aiGroupCooldownSec) else 0,
+                if (checkRate) cfg.aiGroupFloodGuardSec else 0, if (checkRate) (if (interject) 2 else cfg.aiGroupMaxPerHour) else 0, rateKey = identity,
                 mentioned = mentioned
             )
             if (!gate.allowed) return AiDecision(false, gate.reason)
             if (cfg.aiGroupMode == 1) {
                 val mentionedByContext = mentionEvidence
-                val mentionedByText = MentionDetector.hasEvidence(text, cfg.myNickname)
+                val mentionedByText = MentionDetector.mentionsMe(text, cfg.myNickname)
                 return if (mentionedByContext || mentionedByText) {
                     AiDecision(true, "检测到本条来信 @ 我；${gate.reason}")
                 } else {
@@ -476,6 +523,9 @@ object AutoReplyEngine {
             else -> AiDecision(false, "不知道是群还是私聊，而 AI 只回私聊")
         }
     }
+
+
+    // COMMON-END: engine.ai-allowed
 
     /** 规则和备用话术共用群名单/@ 判断。 */
     private fun groupRulesAllowed(

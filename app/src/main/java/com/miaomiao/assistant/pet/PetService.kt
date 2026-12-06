@@ -410,7 +410,14 @@ class PetService : Service() {
     override fun onDestroy() {
         finishing = true
         // Never touch the overlay from the service's main-thread lifecycle callback.
-        windowHandler.post { try { disposeOverlay() } finally { windowThread.quitSafely() } }
+        val disposed = java.util.concurrent.CountDownLatch(1)
+        val started = android.os.SystemClock.elapsedRealtime()
+        windowHandler.post {
+            try { disposeOverlay() } finally { disposed.countDown(); windowThread.quitSafely() }
+        }
+        val completed = try { disposed.await(200, java.util.concurrent.TimeUnit.MILLISECONDS) }
+            catch (_: InterruptedException) { Thread.currentThread().interrupt(); false }
+        com.miaomiao.assistant.util.HistoryLog.add("宠物窗口销毁：${android.os.SystemClock.elapsedRealtime() - started}ms；${if (completed) "已完成" else "后台线程继续收尾"}")
         super.onDestroy()
     }
 

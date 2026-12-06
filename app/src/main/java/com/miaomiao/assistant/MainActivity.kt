@@ -151,6 +151,11 @@ class MainActivity : Activity() {
     private lateinit var aiModeGroup: RadioGroup
     private lateinit var aiThinkingModeGroup: RadioGroup
     private lateinit var aiThinkingEffortGroup: RadioGroup
+    // COMMON-BEGIN: ui.group-fields
+    private lateinit var aiGroupParticipationGroup: RadioGroup
+    private lateinit var cbGroupFollow: CheckBox
+    private lateinit var cbGroupInterject: CheckBox
+    // COMMON-END: ui.group-fields
     private lateinit var aiGroupModeGroup: RadioGroup
     private lateinit var cbAiPrivateOnly: CheckBox
     private lateinit var cbAiFallback: CheckBox
@@ -1002,6 +1007,18 @@ class MainActivity : Activity() {
         }
         p.addView(aiGroupModeGroup)
         p.addView(hint("这里决定 AI 在群里怎么回复：关闭＝完全不进群；只回复 @＝必须有人 @ 你；名单群自由陪聊＝允许的群里普通消息也能聊。"))
+    // COMMON-BEGIN: ui.group-participation
+        p.addView(sectionTitle("群聊参与策略"))
+        aiGroupParticipationGroup = RadioGroup(this)
+        listOf("保守：只回 @ 和明确点名" to 0, "标准：优先 @，可跟队形、偶尔插话（默认）" to 1,
+            "积极：普通消息也接话" to 2).forEach { (label, value) ->
+            aiGroupParticipationGroup.addView(RadioButton(this).apply { text = label; tag = value; id = View.generateViewId() })
+        }
+        p.addView(aiGroupParticipationGroup)
+        p.addView(checkBox("允许跟队形：至少三位不同成员复制同一句话").also { cbGroupFollow = it })
+        p.addView(checkBox("允许偶尔插话：名单群热聊时参与一句").also { cbGroupInterject = it })
+        p.addView(hint("先定位 @ 原消息，必要时最多上翻三屏；找不到会短暂保留再试一次，不拿旧预览冒充正文。只回 @ 模式仍严格只回 @。标准策略不再见未读就答；队形不跟纯数字、+1、单表情，五分钟最多一次，同文十分钟不重复。插话只在启用群名单限制时生效，热聊概率 15%，距上次 AI 至少五分钟，独立每小时两次。群聊 AI 一次发完整；规则和固定备用话术不占群 AI 次数，仍受全局发送限制。"))
+    // COMMON-END: ui.group-participation
         p.addView(checkBox("启用群名单限制（只允许下面名单里的群使用 AI）").also { cbAiGroupWhitelistOnly = it })
         p.addView(rowEdit("允许使用 AI 的群名单（每行一个群名）", "打开上面的限制后生效；留空＝AI 不进任何群", 3) { etAiGroupWhitelist = it })
         p.addView(hint("“群聊方式”决定要不要 @；“群名单限制”决定哪些群有资格使用 AI。两项会同时生效。"))
@@ -1424,6 +1441,16 @@ class MainActivity : Activity() {
         if (::cbAiGroupWhitelistOnly.isInitialized) cbAiGroupWhitelistOnly.isChecked = cfg.aiGroupWhitelistOnly
         if (::etAiGroupWhitelist.isInitialized) etAiGroupWhitelist.setText(cfg.aiGroupWhitelist.joinToString("\n"))
         if (::etAiGroupBlacklist.isInitialized) etAiGroupBlacklist.setText(cfg.aiGroupBlacklist.joinToString("\n"))
+    // COMMON-BEGIN: ui.group-load
+        if (::aiGroupParticipationGroup.isInitialized) {
+            for (i in 0 until aiGroupParticipationGroup.childCount) {
+                val rb = aiGroupParticipationGroup.getChildAt(i) as RadioButton
+                if (rb.tag == cfg.aiGroupParticipation) aiGroupParticipationGroup.check(rb.id)
+            }
+            cbGroupFollow.isChecked = cfg.aiGroupFollowEnabled
+            cbGroupInterject.isChecked = cfg.aiGroupInterjectEnabled
+        }
+    // COMMON-END: ui.group-load
         if (::etAiGroupCooldown.isInitialized) etAiGroupCooldown.setText(cfg.aiGroupCooldownSec.toString())
         if (::etAiReplyDelay.isInitialized) etAiReplyDelay.setText(cfg.aiReplyDelaySec.toString())
         if (::etAiFloodGuard.isInitialized) etAiFloodGuard.setText(cfg.aiGroupFloodGuardSec.toString())
@@ -1578,6 +1605,16 @@ class MainActivity : Activity() {
             cfg.aiGroupBlacklist = normalizeMultilineLines(etAiGroupBlacklist.text.toString())
             setTextIfChanged(etAiGroupBlacklist, cfg.aiGroupBlacklist.joinToString("\n"))
         }
+    // COMMON-BEGIN: ui.group-save
+        if (::aiGroupParticipationGroup.isInitialized) {
+            for (i in 0 until aiGroupParticipationGroup.childCount) {
+                val rb = aiGroupParticipationGroup.getChildAt(i) as RadioButton
+                if (rb.isChecked) cfg.aiGroupParticipation = rb.tag as Int
+            }
+            cfg.aiGroupFollowEnabled = cbGroupFollow.isChecked
+            cfg.aiGroupInterjectEnabled = cbGroupInterject.isChecked
+        }
+    // COMMON-END: ui.group-save
         if (::etAiGroupCooldown.isInitialized) cfg.aiGroupCooldownSec = etAiGroupCooldown.text.toString().toIntOrNull() ?: cfg.aiGroupCooldownSec
         if (::etAiReplyDelay.isInitialized) cfg.aiReplyDelaySec = etAiReplyDelay.text.toString().toIntOrNull() ?: cfg.aiReplyDelaySec
         if (::etAiFloodGuard.isInitialized) cfg.aiGroupFloodGuardSec = etAiFloodGuard.text.toString().toIntOrNull() ?: cfg.aiGroupFloodGuardSec

@@ -16,8 +16,10 @@ object GroupSpeakerPolicy {
         return Preview(name, raw.substring(separator + 1).trim())
     }
 
+    private val ws = Regex("\\s+")
+
     fun sameBody(first: String, second: String): Boolean =
-        first.trim().replace(Regex("\\s+"), " ") == second.trim().replace(Regex("\\s+"), " ")
+        first.trim().replace(ws, " ") == second.trim().replace(ws, " ")
 
     fun resolve(incoming: String, isGroup: Boolean?, bubbles: List<UnreadMessageSelector.Bubble>,
                 width: Int, height: Int, listPreview: String = ""): String? {
@@ -33,33 +35,61 @@ object GroupSpeakerPolicy {
         return fromList.takeIf { matching.size <= 1 }
     }
 
-    /** Only explicit accessibility metadata on the same compact message row supplies a page sender. */
+    /** The selected latest bubble has positional evidence, unlike an arbitrary matching historical body. */
+    fun resolveLatest(incoming: String, isGroup: Boolean?, bubbles: List<UnreadMessageSelector.Bubble>,
+                      width: Int, height: Int): String? {
+        if (isGroup != true || width <= 0 || height <= 0) return null
+        val candidates = bubbles.filter { it.top in 0 until height && it.left >= 0 && it.left < width * .45f && it.right > it.left }
+        val latestTop = candidates.maxOfOrNull { it.top } ?: return null
+        val row = candidates.filter { it.top == latestTop }
+        if (row.any { !sameBody(it.text, incoming) }) return null
+        return row.map { cleanName(it.sender) }.distinct().singleOrNull()
+    }
+
+    fun resolveIncoming(incoming: String, isGroup: Boolean?, bubbles: List<UnreadMessageSelector.Bubble>,
+                        width: Int, height: Int, listPreview: String = ""): String? =
+        resolveLatest(incoming, isGroup, bubbles, width, height) ?: resolve(incoming, isGroup, bubbles, width, height, listPreview)
+
+    data class SenderEvidence(val name: String?, val source: String)
+
     fun pageSender(node: ChatPageReader.Node, body: String, nodes: List<ChatPageReader.Node>,
                    width: Int, height: Int, allowHidden: Boolean,
-                   children: Map<Int, List<ChatPageReader.Node>> = nodes.groupBy { it.parentIndex }): String? {
+                   children: Map<Int, List<ChatPageReader.Node>> = nodes.groupBy { it.parentIndex }): String? =
+        pageSenderEvidence(node, body, nodes, width, height, allowHidden, children).name
+
+    /** Only local row metadata supplies a name; nested avatars are common on newer QQ versions. */
+    fun pageSenderEvidence(node: ChatPageReader.Node, body: String, nodes: List<ChatPageReader.Node>,
+                           width: Int, height: Int, allowHidden: Boolean,
+                           children: Map<Int, List<ChatPageReader.Node>>): SenderEvidence {
         fun fromDescription(value: String) = preview(value)?.takeIf { sameBody(it.body, body) }?.sender
-        fromDescription(node.description)?.let { return it }
+        fromDescription(node.description)?.let { return SenderEvidence(it, "description") }
         var parent = node.parentIndex
         val visited = HashSet<Int>()
         repeat(5) {
-            if (parent !in nodes.indices || !visited.add(parent)) return null
+            if (parent !in nodes.indices || !visited.add(parent)) return SenderEvidence(null, "无同排头像描述")
             val row = nodes[parent]
             val b = row.bounds
-            if (b.bottom - b.top > height / 3 || b.top < height / 5 ||
-                node.bounds.top < b.top || node.bounds.bottom > b.bottom) return null
-            if (row.visible || allowHidden) fromDescription(row.description)?.let { return it }
-            val rowIndex = parent
-            val names = children[rowIndex].orEmpty().asSequence().filter {
-                (it.visible || allowHidden) &&
-                    it.bounds.left >= 0 && it.bounds.left < width * .25f &&
-                    it.bounds.top >= b.top && it.bounds.bottom <= b.bottom &&
-                    it.description.endsWith("的头像")
-            }.mapNotNull { cleanName(it.description.removeSuffix("的头像")) }.distinct().toList()
-            if (names.size == 1) return names.single()
-            if (names.size > 1) return null
+            if (b.bottom - b.top > maxOf(height / 3, node.bounds.bottom - node.bounds.top + height / 8) || b.top < height / 5 ||
+                node.bounds.top < b.top || node.bounds.bottom > b.bottom) return SenderEvidence(null, "行过高或跨越消息区")
+            if (row.visible || allowHidden) fromDescription(row.description)?.let { return SenderEvidence(it, "row-description") }
+            val descendants = ArrayDeque<ChatPageReader.Node>()
+            descendants.addAll(children[parent].orEmpty())
+            val names = linkedSetOf<String>()
+            var checked = 0
+            while (descendants.isNotEmpty() && checked++ < 80) {
+                val child = descendants.removeFirst()
+                if ((child.visible || allowHidden) && child.bounds.left >= 0 && child.bounds.left < width * .25f &&
+                    child.bounds.top >= b.top && child.bounds.bottom <= b.bottom && child.description.endsWith("的头像")) {
+                    cleanName(child.description.removeSuffix("的头像"))?.let { names.add(it) }
+                }
+                val childIndex = nodes.indexOf(child)
+                if (childIndex >= 0) descendants.addAll(children[childIndex].orEmpty())
+            }
+            if (names.size > 1) return SenderEvidence(null, "同排多个头像冲突")
+            if (names.size == 1 && descendants.isEmpty()) return SenderEvidence(names.single(), "avatar")
             parent = row.parentIndex
         }
-        return null
+        return SenderEvidence(null, "无可见左侧头像描述")
     }
 
     fun instruction(names: List<String?>): String {

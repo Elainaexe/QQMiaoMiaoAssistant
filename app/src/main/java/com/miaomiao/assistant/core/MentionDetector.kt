@@ -3,18 +3,18 @@ package com.miaomiao.assistant.core
 object MentionDetector {
     /** A list badge belongs to the previewed message, not whichever newer bubble we happen to read. */
     fun forMessage(incoming: String, listPreview: String, listEvidence: String, nickname: String): Boolean {
-        if (hasEvidence(incoming, nickname)) return true
+        if (mentionsMe(incoming, nickname)) return true
         return listOf(listPreview, listEvidence).any { value ->
-            hasEvidence(value, nickname) && GroupSpeakerPolicy.sameBody(
+            hasEvidence(value, nickname) && GroupMentionPolicy.matches(
                 GroupSpeakerPolicy.preview(value)?.body ?: value.trim().removePrefix("[有人@我]").trim(), incoming)
         }
     }
     fun mentionsMe(text: String, nickname: String): Boolean {
         val name = nickname.trim()
-        if (name.isEmpty()) return false
-        return Regex("@\\s*${Regex.escape(name)}(?:\\s|$|[，。！？、])", RegexOption.IGNORE_CASE)
-            .containsMatchIn(text) &&
-            !Regex("@\\s*全体成员", RegexOption.IGNORE_CASE).containsMatchIn(text)
+        if (name.isEmpty() || name == "全体成员") return false
+        return Regex("[@＠][^\\S\\r\\n]*${Regex.escape(name)}(?:[^\\S\\r\\n]|$|[，。！？、])", RegexOption.IGNORE_CASE)
+            .containsMatchIn(text.replace(Regex("[「『“\"][^」』”\"]*[」』”\"]"), "")
+                .lineSequence().filterNot { it.trimStart().startsWith('>') }.joinToString("\n"))
     }
 
     /** QQ's conversation list uses this marker when the current account was mentioned. */

@@ -39,13 +39,14 @@ data class IncomingBurst(val texts: List<String>, val occurrenceIds: List<String
         }.asReversed()
         return older + latestText
     }
-    fun memoryText(): String {
+    fun memoryText(maxChars: Int = 500): String {
+        require(maxChars >= 100)
         val reserved = senders.sumOf { GroupSpeakerPolicy.memoryText("", it).length } + texts.size - 1
-        val parts = promptTexts((500 - reserved).coerceAtLeast(100))
+        val parts = promptTexts((maxChars - reserved).coerceAtLeast(100))
         val joined = parts.mapIndexed { index, text ->
             GroupSpeakerPolicy.memoryText(text, senders.getOrNull(texts.size - parts.size + index))
         }.joinToString("\n")
-        val start = (joined.length - 500).coerceAtLeast(0)
+        val start = (joined.length - maxChars).coerceAtLeast(0)
         return joined.substring(if (start < joined.length && joined[start].isLowSurrogate()) start + 1 else start)
     }
 }

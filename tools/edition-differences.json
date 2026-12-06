@@ -90,40 +90,64 @@
   "sharedBlocks": {
     "MainActivity.kt": [
       "ui.tsundere-field",
+      "ui.budget-warning-field",
+      "ui.group-fields",
+      "ui.budget-warning-host",
+      "ui.budget-warning-layout",
       "ui.basic-settings",
       "ui.support",
+      "ui.group-participation",
       "ui.service",
       "ui.tsundere",
-      "ui.tsundere-load",
-      "ui.tsundere-save",
-      "ui.tsundere-visibility",
-      "ui.budget-warning-field",
       "ui.budget-warning-refresh",
-      "ui.budget-warning-host",
-      "ui.budget-warning-layout"
+      "ui.group-load",
+      "ui.tsundere-load",
+      "ui.group-save",
+      "ui.tsundere-save",
+      "ui.tsundere-visibility"
     ],
     "config/AppConfig.kt": [
-      "config.tsundere",
-      "config.persona-export",
-      "config.persona-import",
       "config.meme",
+      "config.group-participation",
+      "config.tsundere",
+      "config.group-export",
+      "config.persona-export",
       "config.meme-export",
-      "config.meme-import"
+      "config.meme-import",
+      "config.group-import",
+      "config.persona-import"
     ],
     "core/AiReply.kt": [
       "reply.prompt",
+      "reply.group-brief",
       "reply.tsundere-log",
+      "reply.interject-result",
       "reply.style-issues",
       "reply.review",
-      "reply.direct-transport",
-      "reply.final-repair"
+      "reply.final-repair",
+      "reply.direct-transport"
     ],
     "core/AutoReplyEngine.kt": [
       "engine.group-speaker",
-      "engine.sent-quota"
+      "engine.group-decision",
+      "engine.group-background",
+      "engine.group-dispatch",
+      "engine.group-generation",
+      "engine.group-answer",
+      "engine.sent-quota",
+      "engine.ai-allowed"
     ],
     "core/ChatMonitor.kt": [
-      "monitor.group-attribution"
+      "monitor.mention-open",
+      "monitor.mention-state",
+      "monitor.mention-reset",
+      "monitor.mention-retry-filter",
+      "monitor.mention-priority",
+      "monitor.group-samples",
+      "monitor.page-incoming",
+      "monitor.incoming-selection",
+      "monitor.group-attribution",
+      "monitor.mention-consume"
     ]
   },
   "extraExactFiles": [
@@ -159,6 +183,8 @@
     "app/src/test/java/com/miaomiao/assistant/pet/PetFramePolicyTest.kt",
     "app/src/test/java/com/miaomiao/assistant/core/BanterContinuityTest.kt",
     "app/src/test/java/com/miaomiao/assistant/core/GroupSpeakerPolicyTest.kt",
-    "app/src/test/java/com/miaomiao/assistant/core/GroupReplyFollowupTest.kt"
+    "app/src/test/java/com/miaomiao/assistant/core/GroupReplyFollowupTest.kt",
+    "app/src/test/java/com/miaomiao/assistant/core/AiPromptBuilderTest.kt",
+    "app/src/test/java/com/miaomiao/assistant/core/GroupConversationReleaseTest.kt"
   ]
 }
