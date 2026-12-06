@@ -1240,6 +1240,154 @@
       "since": "2020-11",
       "until": "2022-12",
       "avoidWords": []
+    },
+    {
+      "id": "fudu",
+      "title": "复读",
+      "aliases": [
+        "复读",
+        "复读机",
+        "人类本质是复读机"
+      ],
+      "meaning": "把别人刚说的话原样再发一遍，群聊跟风玩法",
+      "usage": "多人刷同一句时跟一条，最多一次",
+      "avoid": "认真讨论、求助时不要复读",
+      "scope": "GENERAL",
+      "risk": "SAFE",
+      "since": "2019-03",
+      "until": "",
+      "avoidWords": [
+        "求助",
+        "正经"
+      ]
+    },
+    {
+      "id": "duixing",
+      "title": "队形",
+      "aliases": [
+        "队形",
+        "保持队形",
+        "破坏队形"
+      ],
+      "meaning": "多人复制同一句话刷屏的群聊玩法",
+      "usage": "群里排起队形时跟着刷一句",
+      "avoid": "别对骂人或敏感内容排队形",
+      "scope": "GENERAL",
+      "risk": "SAFE",
+      "since": "2018-06",
+      "until": "",
+      "avoidWords": [
+        "骂人",
+        "悼念"
+      ]
+    },
+    {
+      "id": "klbq",
+      "title": "卡拉彼丘",
+      "aliases": [
+        "卡拉彼丘",
+        "卡丘",
+        "喵拉喵丘"
+      ],
+      "meaning": "射击游戏《卡拉彼丘》，玩家自称猫娘",
+      "usage": "聊卡丘时用，别科普游戏机制",
+      "avoid": "别替人报点或承诺战绩",
+      "scope": "GAME",
+      "risk": "SAFE",
+      "since": "2022-12",
+      "until": "",
+      "avoidWords": []
+    },
+    {
+      "id": "fense",
+      "title": "粉色警报器",
+      "aliases": [
+        "粉色警报器",
+        "偶像狙",
+        "粉毛败犬"
+      ],
+      "meaning": "卡丘狙击手香奈美的外号：开一枪就暴露位置",
+      "usage": "聊卡丘角色、被偷背身时可用",
+      "avoid": "别用来嘲笑真人玩家",
+      "scope": "GAME",
+      "risk": "SAFE",
+      "since": "2024-03",
+      "until": "",
+      "avoidWords": [
+        "真人",
+        "长相"
+      ]
+    },
+    {
+      "id": "xinxiamama",
+      "title": "心夏妈妈",
+      "aliases": [
+        "心夏妈妈",
+        "妈妈奶一口"
+      ],
+      "meaning": "卡丘心夏能复活队友、回血，被叫妈妈",
+      "usage": "队友喊奶时接一句",
+      "avoid": "别拿“平”之类身材梗开玩笑",
+      "scope": "GAME",
+      "risk": "SAFE",
+      "since": "2024-03",
+      "until": "",
+      "avoidWords": [
+        "身材",
+        "长相"
+      ]
+    },
+    {
+      "id": "baomo",
+      "title": "绿色大蟑螂",
+      "aliases": [
+        "绿色大蟑螂",
+        "大黑耗子",
+        "冲刺男"
+      ],
+      "meaning": "卡丘白墨：机动太高，神出鬼没",
+      "usage": "被白墨偷背身时吐槽",
+      "avoid": "别用来骂真人",
+      "scope": "GAME",
+      "risk": "SAFE",
+      "since": "2024-03",
+      "until": "",
+      "avoidWords": [
+        "真人"
+      ]
+    },
+    {
+      "id": "pindao5",
+      "title": "频道5",
+      "aliases": [
+        "频道5",
+        "世界频道5",
+        "再写2000理想币"
+      ],
+      "meaning": "卡丘世界频道5的说书传统，追更就打赏理想币",
+      "usage": "聊卡丘社区梗时可用",
+      "avoid": "别真的讨要钱财",
+      "scope": "GAME",
+      "risk": "SAFE",
+      "since": "2023-06",
+      "until": "",
+      "avoidWords": []
+    },
+    {
+      "id": "kqcat",
+      "title": "猫娘",
+      "aliases": [
+        "猫娘",
+        "卡丘猫娘"
+      ],
+      "meaning": "卡丘玩家对自己的称呼，也是本应用的人格名",
+      "usage": "群里自称或互相称呼时可用",
+      "avoid": "别用来调情或评价真人",
+      "scope": "GAME",
+      "risk": "SAFE",
+      "since": "2023-01",
+      "until": "",
+      "avoidWords": []
     }
   ]
 }

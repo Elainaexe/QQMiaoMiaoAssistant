@@ -163,6 +163,10 @@ object AiReply {
         val localTime = SimpleDateFormat("yyyy-MM-dd HH:mm EEEE z", Locale.SIMPLIFIED_CHINESE).format(Date(now))
         val favoriteAvailable = false
     // COMMON-BEGIN: reply.prompt
+        if (isGroup == true) {
+            val speaker = burst?.senders?.lastOrNull()?.let(GroupSpeakerPolicy::cleanName)
+            HistoryLog.add("AI 群发言人[$chat]：${speaker?.let { "本轮发言人=${StructuredJson.encode(it)}；只接最后一句" } ?: "未知；不从群名或旧预览猜测"}")
+        }
         val memeLibrary = com.miaomiao.assistant.core.meme.MemeRuntime.library(cfg.applicationContext)
         val memeConversation = historyKey(chat, isGroup)
         val memeReference = if (cfg.aiMemeEnabled) memeLibrary.reference(user,

@@ -2,10 +2,12 @@ package com.miaomiao.assistant.core
 
 /** One bounded, ordered utterance. Repeated text at different positions is deliberately preserved. */
 data class IncomingBurst(val texts: List<String>, val occurrenceIds: List<String> = texts.map { "" },
-                         val evidence: String, val complete: Boolean, val missing: Int?) {
+                         val evidence: String, val complete: Boolean, val missing: Int?,
+                         val senders: List<String?> = emptyList()) {
     init {
         require(texts.isNotEmpty() && texts.size <= 5 && texts.all { it.isNotBlank() } && occurrenceIds.size == texts.size)
         require(if (complete) missing == 0 else missing == null || missing > 0)
+        require(senders.isEmpty() || senders.size == texts.size)
     }
     val latest: String get() = texts.last()
     fun excluding(excluded: (String) -> Boolean): IncomingBurst? {
@@ -13,12 +15,13 @@ data class IncomingBurst(val texts: List<String>, val occurrenceIds: List<String
         if (kept.isEmpty()) return null
         if (kept.size == texts.size) return this
         return copy(texts = kept.map { texts[it] }, occurrenceIds = kept.map { occurrenceIds[it] },
+            senders = if (senders.isEmpty()) emptyList() else kept.map { senders[it] },
             complete = false, missing = null)
     }
     fun identified(prefix: String) = copy(occurrenceIds = texts.indices.map { "$prefix:$it" })
 
     /** Keep the newest message and its ending, then spend the remaining budget on earlier messages. */
-    fun promptTexts(): List<String> {
+    fun promptTexts(maxChars: Int = 500): List<String> {
         fun compact(text: String, max: Int): String {
             if (text.length <= max) return text
             if (max < 10) return ""
@@ -28,8 +31,8 @@ data class IncomingBurst(val texts: List<String>, val occurrenceIds: List<String
             val tailStart = text.length - tail
             return start(head) + "…" + text.substring(if (text[tailStart].isLowSurrogate()) tailStart + 1 else tailStart)
         }
-        val latestText = compact(latest, if (texts.size > 1) 300 else 500)
-        var budget = 500 - latestText.length
+        val latestText = compact(latest, minOf(maxChars, if (texts.size > 1) 300 else 500))
+        var budget = maxChars - latestText.length
         val older = texts.dropLast(1).asReversed().mapNotNull { value ->
             val shortened = compact(value, minOf(120, budget))
             if (shortened.isBlank()) null else shortened.also { budget -= it.length }
@@ -37,7 +40,11 @@ data class IncomingBurst(val texts: List<String>, val occurrenceIds: List<String
         return older + latestText
     }
     fun memoryText(): String {
-        val joined = promptTexts().joinToString("\n")
+        val reserved = senders.sumOf { GroupSpeakerPolicy.memoryText("", it).length } + texts.size - 1
+        val parts = promptTexts((500 - reserved).coerceAtLeast(100))
+        val joined = parts.mapIndexed { index, text ->
+            GroupSpeakerPolicy.memoryText(text, senders.getOrNull(texts.size - parts.size + index))
+        }.joinToString("\n")
         val start = (joined.length - 500).coerceAtLeast(0)
         return joined.substring(if (start < joined.length && joined[start].isLowSurrogate()) start + 1 else start)
     }

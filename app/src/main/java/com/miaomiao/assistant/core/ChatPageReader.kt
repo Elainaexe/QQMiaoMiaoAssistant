@@ -123,6 +123,7 @@ object ChatPageReader {
             }
         }
         val bodyNodes = readable.filter { it.bounds.top >= height / 5 && it.bounds.bottom <= inputTop }
+        val childrenByParent = nodes.groupBy { it.parentIndex }
         fun bodyText(node: Node) = node.text.trim().ifEmpty { MessageDescriptionParser.messageText(node.description) }
         val receipts = bodyNodes.filter { MessageDescriptionParser.isAutomaticReceipt(bodyText(it)) }
         for (node in bodyNodes) {
@@ -141,7 +142,8 @@ object ChatPageReader {
             if (receiptText) continue
             if (text !in allTexts) allTexts.add(text)
             if (node.leaf) bubbles.add(UnreadMessageSelector.Bubble(
-                text, node.bounds.top, node.bounds.left, node.bounds.right
+                text, node.bounds.top, node.bounds.left, node.bounds.right,
+                GroupSpeakerPolicy.pageSender(node, text, nodes, width, height, overlayBounds, childrenByParent)
             ))
         }
         return Result(title, latest, allTexts, bubbles, typeNodes, inputTop,

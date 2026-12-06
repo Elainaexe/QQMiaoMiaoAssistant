@@ -196,7 +196,7 @@ object AiChatStylePolicy {
         val strongAction = BanterPolicy.actionCodes(answer).any { it in setOf("A2", "A4", "A5", "A6", "A7") }
         val softContext = banter && !persona.serious &&
             turn.move !in setOf(Move.PROVOKED, Move.HOSTILE, Move.COMFORT, Move.URGENT_HELP, Move.RISKY_JOKE, Move.IDENTITY_CHECK, Move.EXPLAIN) &&
-            (banterLevel >= BanterPolicy.HEAVY || (banterLevel == BanterPolicy.NORMAL && BanterPolicy.teased(incoming)))
+            banterLevel >= BanterPolicy.NORMAL && BanterPolicy.teased(incoming)
         if (softContext && !tsundereActive && !strongAction) {
             result += Issue("too_soft", if (BanterPolicy.teased(incoming)) "对方在叫亲昵称呼，别顺从；傲娇顶一句、拆一个点或反问，不必上脏话。" else "这轮太顺从了；挑一个点抬杠、嘴硬或反问，不要只接话。", weight = 4)
         }
@@ -208,7 +208,7 @@ object AiChatStylePolicy {
             val recentWords = BanterPolicy.recentProfanity(recent)
             if (recentWords.isNotEmpty()) {
                 val mine = BanterPolicy.recentProfanity(listOf(answer))
-                if (mine.isNotEmpty() && mine.all { it in recentWords })
+                if (mine.size >= 2 && mine.all { it in recentWords })
                     result += Issue("repeated_insult", "这轮脏话和最近两轮重复（${mine.joinToString("、")}），换词或换骂法，不要只会这几句。", weight = 5)
             }
         }

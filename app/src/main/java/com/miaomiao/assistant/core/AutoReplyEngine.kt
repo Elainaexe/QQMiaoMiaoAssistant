@@ -74,14 +74,24 @@ object AutoReplyEngine {
             ReplyWatermark.markReplied(chat, text)
             markHandled(ReplyIdentity.key(chat, text, burst.occurrenceIds[index].takeIf { it.isNotBlank() }))
             markHandled(ReplyIdentity.key(chat, text))
+            markHandled(ReplyIdentity.key(chat, GroupSpeakerPolicy.identityText(text, burst.senders.getOrNull(index))))
         }
     }
 
     fun onNewMessage(
         svc: QQAccessibilityService, cfg: AppConfig, text: String, chatName: String,
         isGroup: Boolean?, sameUnreadBatch: Boolean = false, occurrenceId: String? = null,
-        forceFallback: Boolean = false, mentionEvidence: Boolean = false, burst: IncomingBurst? = null
+        forceFallback: Boolean = false, mentionEvidence: Boolean = false, burst: IncomingBurst? = null,
+        sender: String? = null
     ) {
+    // COMMON-BEGIN: engine.group-speaker
+        val speaker = sender.takeIf { isGroup == true }?.let(GroupSpeakerPolicy::cleanName)
+        if (speaker != null && burst == null && text.isNotBlank()) {
+            onNewMessage(svc, cfg, text, chatName, isGroup, sameUnreadBatch, occurrenceId, forceFallback, mentionEvidence,
+                IncomingBurst(listOf(text), listOf(occurrenceId.orEmpty()), "group_speaker", true, 0, listOf(speaker)))
+            return
+        }
+    // COMMON-END: engine.group-speaker
         com.miaomiao.assistant.util.DecisionLog.event("reply", chatName, "incoming", "RECEIVED", trace = occurrenceId.orEmpty())
         if (svc.isUserTakeoverActive()) {
             HistoryLog.add("自动回复跳过：你正在操作手机")
@@ -122,7 +132,7 @@ object AutoReplyEngine {
             }
         } else HistoryLog.received(chat, normText, occurrenceId)
         val durableReady = runCatching {
-            val id = ledgerIdentity(cfg, chat, normText, occurrenceId)
+            val id = ledgerIdentity(cfg, chat, normText, occurrenceId, burst?.senders?.lastOrNull())
             val journal = com.miaomiao.assistant.util.ActionJournal.get(cfg.applicationContext)
             !journal.hasIntent("ui_text_reply", chat, id) && !journal.hasIntent("ui_text_reply", chat, "$id:0")
         }.getOrElse { false }
@@ -131,7 +141,7 @@ object AutoReplyEngine {
             return
         }
         val replyKey = ReplyIdentity.key(chat, normText, occurrenceId)
-        val textKey = ReplyIdentity.key(chat, normText)
+        val textKey = ReplyIdentity.key(chat, GroupSpeakerPolicy.identityText(normText, burst?.senders?.lastOrNull()))
         // 同一未读批次里的两条相同文字有不同实例；跨入口重复事件仍用文本短期拦截。
         if (alreadyHandled(replyKey) || (!sameUnreadBatch && alreadyHandled(textKey))) {
             HistoryLog.add("自动回复跳过：这句刚回过（10 秒内不重复）")
@@ -307,19 +317,19 @@ object AutoReplyEngine {
                 if (cfg.replyVariety) vary(extraBase, cfg) else extraBase
             }
         } else null
-        sendDelayed(svc, cfg, spoken, chat, actionIdentity = ledgerIdentity(cfg, chat, normText, occurrenceId), achievementSource = ReplySource.RULE, achievementPolite = politeRuleReply,
+        sendDelayed(svc, cfg, spoken, chat, actionIdentity = ledgerIdentity(cfg, chat, normText, occurrenceId, burst?.senders?.lastOrNull()), achievementSource = ReplySource.RULE, achievementPolite = politeRuleReply,
             policyCheck = { localReplyBlockReason(svc, cfg, chat, isGroup, normText, mentionEvidence) },
             continuation = burst?.let { AiBubblePolicy.Continuation(it.latest, "") }, onSent = {
             markChatReplyTime(chat)
             ReplyWatermark.markReplied(chat, normText, occurrenceId)
             markBurstReplied(chat, burst)
-            AiReply.recordSuccessfulTurn(cfg, chat, burst?.memoryText() ?: normText, reply, isGroup)
+            AiReply.recordSuccessfulTurn(cfg, chat, burst?.memoryText() ?: normText, spoken, isGroup)
             markHandled(pendingKey)
             markHandled(ReplyIdentity.key(chat, normText))
             if (extraReply != null) {
                 HistoryLog.add("准备发送[$chat]：再随机追加一条 → $extraReply")
                 // 追加内容属于同一条来信的同一批回复，不重复累计回复数或成就进度。
-                sendDelayed(svc, cfg, extraReply, chat, actionIdentity = ledgerIdentity(cfg, chat, normText, occurrenceId) + ":extra",
+                sendDelayed(svc, cfg, extraReply, chat, actionIdentity = ledgerIdentity(cfg, chat, normText, occurrenceId, burst?.senders?.lastOrNull()) + ":extra",
                     policyCheck = { localReplyBlockReason(svc, cfg, chat, isGroup, normText, mentionEvidence) })
             }
         }, onFinished = { ok ->
@@ -401,13 +411,16 @@ object AutoReplyEngine {
                         else -> HistoryLog.add("AI回复：没生成（AI 服务没响应或出错），这次不回复")
                     }
                 } else {
-                    markAiSuccess(chatName, isGroup)
+                    markAiSuccess()
                     HistoryLog.add("准备发送[$chatName]（AI回复）：${text.take(20)} → $reply")
                     val chat = normalizeChat(chatName)
                     markChatReplyTime(chat)
                     markPendingWatermarks(chat, text, pendingKey)
-                    sendAiBubbles(svc, cfg, reply, chat, text, aiPersona, runId, bubblePlan, isGroup, checkIncoming = true, actionIdentity = ledgerIdentity(cfg, chat, text, occurrenceId),
+                    sendAiBubbles(svc, cfg, reply, chat, text, aiPersona, runId, bubblePlan, isGroup, checkIncoming = true, actionIdentity = ledgerIdentity(cfg, chat, text, occurrenceId, burst?.senders?.lastOrNull()),
                         policyCheck = { aiAllowed(cfg, chatName, isGroup, text, mentionEvidence, checkRate = false).takeUnless { it.allowed }?.reason }, onFirstSent = {
+    // COMMON-BEGIN: engine.sent-quota
+                        if (isGroup == true) aiGroupGate.markSent(chat, System.currentTimeMillis())
+    // COMMON-END: engine.sent-quota
                         ReplyWatermark.markReplied(chat, text, occurrenceId)
                         markBurstReplied(chat, burst)
                         markHandled(pendingKey)
@@ -437,18 +450,20 @@ object AutoReplyEngine {
         if (!AiReply.ready(cfg)) return AiDecision(false, "AI 未配置或网络未允许")
         if (isGroup == true) {
             if (cfg.aiGroupMode == 0) return AiDecision(false, "你的设置是不回复群聊")
+            val mentioned = mentionEvidence || MentionDetector.hasEvidence(text, cfg.myNickname)
+            if (cfg.aiGroupMode == 1 && !mentioned) return AiDecision(false, "群聊未 @ 我")
             val gate = aiGroupGate.check(
                 chat, cfg.aiGroupBlacklist, cfg.aiGroupWhitelist, cfg.aiGroupWhitelistOnly,
                 System.currentTimeMillis(), if (checkRate) cfg.aiGroupCooldownSec else 0,
-                if (checkRate) cfg.aiGroupFloodGuardSec else 0, if (checkRate) cfg.aiGroupMaxPerHour else 0
+                if (checkRate) cfg.aiGroupFloodGuardSec else 0, if (checkRate) cfg.aiGroupMaxPerHour else 0,
+                mentioned = mentioned
             )
             if (!gate.allowed) return AiDecision(false, gate.reason)
             if (cfg.aiGroupMode == 1) {
                 val mentionedByContext = mentionEvidence
                 val mentionedByText = MentionDetector.hasEvidence(text, cfg.myNickname)
-                val mentioned = mentionedByContext || mentionedByText
-                return if (mentioned) {
-                    AiDecision(true, if (mentionedByContext) "检测到 @ 我（列表标记或未读气泡）" else "检测到 @ 我")
+                return if (mentionedByContext || mentionedByText) {
+                    AiDecision(true, "检测到本条来信 @ 我；${gate.reason}")
                 } else {
                     AiDecision(false, "群聊未 @ 我")
                 }
@@ -510,10 +525,9 @@ object AutoReplyEngine {
     }
 
     @Synchronized
-    private fun markAiSuccess(chat: String, isGroup: Boolean?) {
+    private fun markAiSuccess() {
         aiFailureCount.clear()
         aiCircuitOpenedAt.clear()
-        if (isGroup == true) aiGroupGate.markSent(chat, System.currentTimeMillis())
     }
 
     private fun match(keyword: String, text: String, mode: MatchMode): Boolean {
@@ -600,7 +614,7 @@ object AutoReplyEngine {
         markPendingWatermarks(chat, text, pendingKey)
         HistoryLog.add("准备发送[$chat]（备用话术）：${text.take(20)} → $reply")
         // 与规则回复使用相同的成功确认：找不到输入框或点击发送失败时，允许后续扫描重试。
-        sendDelayed(svc, cfg, reply, chat, actionIdentity = ledgerIdentity(cfg, chat, text, occurrenceId), achievementSource = ReplySource.FALLBACK,
+        sendDelayed(svc, cfg, reply, chat, actionIdentity = ledgerIdentity(cfg, chat, text, occurrenceId, burst?.senders?.lastOrNull()), achievementSource = ReplySource.FALLBACK,
             policyCheck = { localReplyBlockReason(svc, cfg, chat, isGroup, text, mentionEvidence) },
             continuation = burst?.let { AiBubblePolicy.Continuation(it.latest, "") }, onSent = {
             markChatReplyTime(chat)
@@ -662,8 +676,8 @@ object AutoReplyEngine {
         return sb.toString()
     }
 
-    private fun ledgerIdentity(cfg: AppConfig, chat: String, text: String, occurrenceId: String?): String =
-        com.miaomiao.assistant.util.ActionJournal.replyIdentity(cfg.applicationContext, chat, text, occurrenceId)
+    private fun ledgerIdentity(cfg: AppConfig, chat: String, text: String, occurrenceId: String?, sender: String? = null): String =
+        com.miaomiao.assistant.util.ActionJournal.replyIdentity(cfg.applicationContext, chat, GroupSpeakerPolicy.identityText(text, sender), occurrenceId)
 
     /** Delayed dispatch; [onSent] confirms dispatcher success, not delivery to the recipient. */
     fun sendDelayed(

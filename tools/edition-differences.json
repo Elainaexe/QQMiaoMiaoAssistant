@@ -117,6 +117,13 @@
       "reply.review",
       "reply.direct-transport",
       "reply.final-repair"
+    ],
+    "core/AutoReplyEngine.kt": [
+      "engine.group-speaker",
+      "engine.sent-quota"
+    ],
+    "core/ChatMonitor.kt": [
+      "monitor.group-attribution"
     ]
   },
   "extraExactFiles": [
@@ -150,6 +157,8 @@
     "docs/meme-library.md",
     "docs/meme-import-example.json",
     "app/src/test/java/com/miaomiao/assistant/pet/PetFramePolicyTest.kt",
-    "app/src/test/java/com/miaomiao/assistant/core/BanterContinuityTest.kt"
+    "app/src/test/java/com/miaomiao/assistant/core/BanterContinuityTest.kt",
+    "app/src/test/java/com/miaomiao/assistant/core/GroupSpeakerPolicyTest.kt",
+    "app/src/test/java/com/miaomiao/assistant/core/GroupReplyFollowupTest.kt"
   ]
 }

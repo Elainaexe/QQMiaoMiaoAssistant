@@ -2,19 +2,20 @@ package com.miaomiao.assistant.core
 
 /** Retains up to five distinct observed messages while a reply is in flight; never crosses chat/type. */
 class DeferredIncoming {
-    data class Message(val conversation: ChatMemoryConversation, val text: String, val at: Long, val occurrenceId: String)
+    data class Message(val conversation: ChatMemoryConversation, val text: String, val at: Long, val occurrenceId: String, val sender: String? = null)
     private data class UnknownMessage(val text: String, val at: Long, val occurrenceId: String)
     private val pending = ArrayDeque<Message>()
     private var chatKey = ""
     private var sequence = 0L
 
-    fun offer(conversation: ChatMemoryConversation?, text: String, now: Long, activeText: String = "", occurrenceId: String = ""): Boolean {
+    fun offer(conversation: ChatMemoryConversation?, text: String, now: Long, activeText: String = "", occurrenceId: String = "", sender: String? = null): Boolean {
         val value = text.trim()
         if (conversation == null || value.isBlank() || (occurrenceId.isBlank() && value == activeText.trim())) return false
         if (chatKey != conversation.key) clear()
         chatKey = conversation.key
         if (pending.any { if (occurrenceId.isBlank()) it.text == value else it.occurrenceId == occurrenceId }) return false
-        pending.addLast(Message(conversation, value, now, occurrenceId.ifBlank { "deferred:$now:${++sequence}" }))
+        pending.addLast(Message(conversation, value, now, occurrenceId.ifBlank { "deferred:$now:${++sequence}" },
+            sender.takeIf { conversation.isGroup }?.let(GroupSpeakerPolicy::cleanName)))
         while (pending.size > 5) pending.removeFirst()
         return true
     }
@@ -30,9 +31,9 @@ class DeferredIncoming {
         val expected = ChatMemoryConversation.of(chat, isGroup)?.key ?: "unknown:" + chat.trim()
         return expected == chatKey && (pending.any { now - it.at in 0L..60_000L } || unknown.any { now - it.at in 0L..60_000L })
     }
-    fun offerChat(chat: String, isGroup: Boolean?, text: String, now: Long, activeText: String = "", occurrenceId: String? = null): Boolean {
+    fun offerChat(chat: String, isGroup: Boolean?, text: String, now: Long, activeText: String = "", occurrenceId: String? = null, sender: String? = null): Boolean {
         val conversation = ChatMemoryConversation.of(chat, isGroup)
-        if (conversation != null) return offer(conversation, text, now, activeText, occurrenceId.orEmpty())
+        if (conversation != null) return offer(conversation, text, now, activeText, occurrenceId.orEmpty(), sender)
         val key = "unknown:" + chat.trim()
         if (chat.isBlank() || text.isBlank() || (occurrenceId.isNullOrBlank() && text == activeText)) return false
         if (key != chatKey) clear()
@@ -65,7 +66,9 @@ class DeferredIncoming {
             (pending.map { Triple(it.text, it.at, it.occurrenceId) } + unknown.map { Triple(it.text, it.at, it.occurrenceId) })
                 .filter { now - it.second in 0L..60_000L }
         if (messages.isEmpty()) return null
-        return IncomingBurst(messages.map { it.first }, messages.map { it.third }, "observed_during_send", false, null)
+        val speakers = pending.associate { it.occurrenceId to it.sender }
+        return IncomingBurst(messages.map { it.first }, messages.map { it.third }, "observed_during_send", false, null,
+            messages.map { speakers[it.third] })
     }
 
     fun clear() { pending.clear(); unknown.clear(); chatKey = "" }

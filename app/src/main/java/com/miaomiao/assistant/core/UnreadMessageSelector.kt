@@ -2,7 +2,7 @@ package com.miaomiao.assistant.core
 
 /** 只用 QQ 明确给出的未读数量，从当前可见的左侧消息气泡里取最近几条。 */
 object UnreadMessageSelector {
-    data class Bubble(val text: String, val top: Int, val left: Int, val right: Int)
+    data class Bubble(val text: String, val top: Int, val left: Int, val right: Int, val sender: String? = null)
 
     data class ReplyEvidence(val latestIncoming: String?, val visibleOutgoing: List<String>)
 

@@ -1022,7 +1022,8 @@ class ChatMonitor {
         if (needsTypeProbe(cfg, r) &&
             startTypeProbe(svc, r, now)
         ) return
-        AutoReplyEngine.onNewMessage(svc, cfg, r.latestText, r.chatName, r.isGroup)
+        AutoReplyEngine.onNewMessage(svc, cfg, r.latestText, r.chatName, r.isGroup,
+            sender = GroupSpeakerPolicy.resolve(r.latestText, r.isGroup, r.visibleBubbles, r.screenWidth, r.screenHeight))
     }
 
     /** 扫描：输入栏以上、屏幕最靠下的文本节点 = 最新消息；第一个文本节点 = 标题；同时返回全部候选消息文本 */
@@ -1038,7 +1039,8 @@ class ChatMonitor {
             if (r.isGroup == null && !finalAttempt &&
                 ReplyScopePolicy.isExcluded(cfg.autoReplyScope, null, r.chatName, cfg.neverSkip)) return false
             HistoryLog.add("QQ内跳转：已确认会话「${r.chatName.take(24)}」，类型=${r.isGroup?.let { if (it) "群聊" else "私聊" } ?: "未知"}（${r.groupReason}）")
-            AutoReplyEngine.onNewMessage(svc, cfg, text, r.chatName, r.isGroup, occurrenceId = occurrenceId)
+            AutoReplyEngine.onNewMessage(svc, cfg, text, r.chatName, r.isGroup, occurrenceId = occurrenceId,
+                sender = GroupSpeakerPolicy.resolve(text, r.isGroup, r.visibleBubbles, r.screenWidth, r.screenHeight))
             return true
         } finally {
             root.recycle()
@@ -1932,7 +1934,8 @@ class ChatMonitor {
                     svc.isRecentAssistantMessage(it, r.chatName) || it == svc.lastWrittenText()
                 }
                     .filter { !ReplyWatermark.hasReplied(r.chatName, it.text, it.occurrenceId) }
-                    .forEach { deferredIncoming.offerChat(r.chatName, r.isGroup, it.text, now, activeIncomingText, it.occurrenceId) }
+                    .forEach { deferredIncoming.offerChat(r.chatName, r.isGroup, it.text, now, activeIncomingText, it.occurrenceId,
+                        GroupSpeakerPolicy.resolve(it.text, r.isGroup, r.visibleBubbles, r.screenWidth, r.screenHeight)) }
                 if (!svc.isReplyPending() && !AutoReplyEngine.isAiPending()) {
                     if (deferredIncoming.hasBatch(r.chatName, r.isGroup, now) && unreadBatchSent) {
                         HistoryLog.add("自动回复：合并处理期间又有新来信，停止旧批重试，接着处理已观察的新来信")
@@ -2008,17 +2011,9 @@ class ChatMonitor {
             val openedListUnreadCount = lastOpenedUnreadCount
             val openedListAt = openedFromListAt
             val openedListContentKey = lastOpenedRowContent
-            // The list marker is authoritative. Bubble evidence is only considered
-            // when the row reported a positive unread count, so an old @ in loaded
-            // chat history cannot unlock a fresh group reply.
-            val mentionEvidence = MentionDetector.hasEvidence(openedListPreview, cfg.myNickname) ||
-                MentionDetector.hasEvidence(lastOpenedMentionEvidenceText, cfg.myNickname) ||
-                MentionDetector.hasRecentIncomingEvidence(
-                    openedListUnreadCount,
-                    r.visibleBubbles,
-                    r.screenWidth,
-                    cfg.myNickname
-                )
+            // Keep the list's @ evidence until the selected message can be matched to its body.
+            // Never lend an old badge to an unrelated newer bubble.
+            val openedListMentionText = lastOpenedMentionEvidenceText
             val preview = MessageDescriptionParser.trustedPrivatePreview(
                 r.chatName, openedListName, openedListPreview, r.isGroup != false,
                 isAssistantSent = { previewText -> svc.isRecentAssistantMessage(previewText, r.chatName) },
@@ -2057,6 +2052,15 @@ class ChatMonitor {
                 notePaused("本会话回复间隔未到，保留当前未读会话等待", now)
                 return
             }
+    // COMMON-BEGIN: monitor.group-attribution
+            val mentionEvidence = MentionDetector.forMessage(incomingText, openedListPreview, openedListMentionText, cfg.myNickname)
+            val sender = GroupSpeakerPolicy.resolve(incomingText, r.isGroup, r.visibleBubbles,
+                r.screenWidth, r.screenHeight, openedListPreview)
+            if (r.isGroup == true && !mentionEvidence &&
+                (MentionDetector.hasEvidence(openedListPreview, cfg.myNickname) || MentionDetector.hasEvidence(openedListMentionText, cfg.myNickname))) {
+                HistoryLog.add("自动回复：列表 @ 对应的正文与当前来信不同，未把旧 @ 套给新消息；不拿旧预览冒充当前正文")
+            }
+    // COMMON-END: monitor.group-attribution
             QqPendingMessages.takeText(r.chatName)
             clearOpenedListContext()
             openedFromList = false
@@ -2145,7 +2149,7 @@ class ChatMonitor {
                     MessageDescriptionParser.mediaPreview(incomingText) == MessageDescriptionParser.MediaPreview.IMAGE
                 AutoReplyEngine.onNewMessage(
                     svc, cfg, incomingText, r.chatName, r.isGroup, occurrenceId = occurrenceId,
-                    forceFallback = forceNonTextPrivateFallback, mentionEvidence = mentionEvidence
+                    forceFallback = forceNonTextPrivateFallback, mentionEvidence = mentionEvidence, sender = sender
                 )
             } else {
                 HistoryLog.add("自动回复·点进去跳过（已经回过或自己发的）：${incomingText.take(20)}")
@@ -2189,7 +2193,8 @@ class ChatMonitor {
         ) { svc.isRecentAssistantMessage(it, r.chatName) || it == svc.lastWrittenText() }
         var newlyQueued = 0
         timelineMessages.filter { !ReplyWatermark.hasReplied(r.chatName, it.text, it.occurrenceId) }.forEach {
-            if (deferredIncoming.offerChat(r.chatName, r.isGroup, it.text, now, activeIncomingText, it.occurrenceId)) newlyQueued++
+            if (deferredIncoming.offerChat(r.chatName, r.isGroup, it.text, now, activeIncomingText, it.occurrenceId,
+                    GroupSpeakerPolicy.resolve(it.text, r.isGroup, r.visibleBubbles, r.screenWidth, r.screenHeight))) newlyQueued++
         }
         if (newlyQueued > 0) {
             HistoryLog.add("自动回复：聊天页检测到 $newlyQueued 条新来信（按气泡位置区分），当前回复结束后继续处理")
@@ -2253,10 +2258,12 @@ class ChatMonitor {
             AutoReplyEngine.onBurst(svc, cfg, deferred, r.chatName, r.isGroup)
         else if (deferred != null)
             AutoReplyEngine.onNewMessage(svc, cfg, incomingText, r.chatName, r.isGroup,
-                sameUnreadBatch = true, occurrenceId = occurrenceId)
+                sameUnreadBatch = true, occurrenceId = occurrenceId,
+                sender = deferred.senders.lastOrNull() ?: GroupSpeakerPolicy.resolve(incomingText, r.isGroup, r.visibleBubbles, r.screenWidth, r.screenHeight))
         else if (observed != null && observed.texts.size > 1 && UnreadMessageSelector.batchReadable(r.isGroup, cfg.autoReplyScope))
             AutoReplyEngine.onBurst(svc, cfg, observed, r.chatName, r.isGroup)
-        else AutoReplyEngine.onNewMessage(svc, cfg, incomingText, r.chatName, r.isGroup)
+        else AutoReplyEngine.onNewMessage(svc, cfg, incomingText, r.chatName, r.isGroup,
+            sender = GroupSpeakerPolicy.resolve(incomingText, r.isGroup, r.visibleBubbles, r.screenWidth, r.screenHeight))
         if (svc.isReplyPending() || AutoReplyEngine.isAiPending()) {
             waitSendBeforeLeaving = true
             replyHandoff.reset()
