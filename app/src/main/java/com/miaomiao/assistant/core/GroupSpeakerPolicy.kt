@@ -65,11 +65,12 @@ object GroupSpeakerPolicy {
         fromDescription(node.description)?.let { return SenderEvidence(it, "description") }
         var parent = node.parentIndex
         val visited = HashSet<Int>()
-        repeat(5) {
+        val bodyTop = ChatPageReader.messageViewport(nodes, width, height)?.top ?: (height / 5)
+        repeat(8) {
             if (parent !in nodes.indices || !visited.add(parent)) return SenderEvidence(null, "无同排头像描述")
             val row = nodes[parent]
             val b = row.bounds
-            if (b.bottom - b.top > maxOf(height / 3, node.bounds.bottom - node.bounds.top + height / 8) || b.top < height / 5 ||
+            if (b.bottom - b.top > maxOf(height / 3, node.bounds.bottom - node.bounds.top + height / 8) || b.top < bodyTop ||
                 node.bounds.top < b.top || node.bounds.bottom > b.bottom) return SenderEvidence(null, "行过高或跨越消息区")
             if (row.visible || allowHidden) fromDescription(row.description)?.let { return SenderEvidence(it, "row-description") }
             val descendants = ArrayDeque<ChatPageReader.Node>()
@@ -78,9 +79,15 @@ object GroupSpeakerPolicy {
             var checked = 0
             while (descendants.isNotEmpty() && checked++ < 80) {
                 val child = descendants.removeFirst()
-                if ((child.visible || allowHidden) && child.bounds.left >= 0 && child.bounds.left < width * .25f &&
-                    child.bounds.top >= b.top && child.bounds.bottom <= b.bottom && child.description.endsWith("的头像")) {
-                    cleanName(child.description.removeSuffix("的头像"))?.let { names.add(it) }
+                if ((child.visible || allowHidden) && child.bounds.left >= 0 &&
+                    child.bounds.top >= b.top && child.bounds.bottom <= b.bottom) {
+                    val description = child.description.trim()
+                    val suffix = listOf("的头像", "的资料卡").firstOrNull { description.endsWith(it) }
+                    if (child.bounds.left < width * .25f && suffix != null)
+                        cleanName(description.removeSuffix(suffix))?.let { names.add(it) }
+                    if (child.resourceId == "com.tencent.mobileqq:id/mjq" && child.bounds.left < width * .45f &&
+                        child.bounds.bottom <= node.bounds.top)
+                        cleanName(child.text)?.let { names.add(it) }
                 }
                 val childIndex = nodes.indexOf(child)
                 if (childIndex >= 0) descendants.addAll(children[childIndex].orEmpty())

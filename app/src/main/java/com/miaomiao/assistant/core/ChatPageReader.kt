@@ -74,6 +74,26 @@ object ChatPageReader {
         }
     }
 
+    /** Use QQ's actual message list, which starts just below the title (250px on the captured 2344px screen). */
+    fun messageViewport(nodes: List<Node>, width: Int, height: Int): Bounds? {
+        val bodyAncestors = HashSet<Int>()
+        nodes.filter { it.resourceId == "com.tencent.mobileqq:id/mjn" }.forEach { body ->
+            var parent = body.parentIndex
+            val visited = HashSet<Int>()
+            repeat(10) {
+                if (parent !in nodes.indices || !visited.add(parent)) return@repeat
+                bodyAncestors.add(parent)
+                parent = nodes[parent].parentIndex
+            }
+        }
+        return bodyAncestors.map { nodes[it] }.filter {
+            val b = it.bounds
+            (it.className.contains("RecyclerView") || it.className.contains("ListView")) &&
+                b.isOnScreen(width, height) && b.right - b.left >= width * .7f &&
+                b.top >= height / 12 && b.top < height / 4 && b.bottom - b.top >= height / 3
+        }.map { it.bounds }.distinct().singleOrNull()
+    }
+
     fun read(nodes: List<Node>, width: Int, height: Int, environment: Environment = Environment()): Result? {
         if (QqProfilePolicy.detect(nodes, width, height, hasChatInput = true, hasBottomNavigation = true,
                 allowOverlayBounds = environment.ownOverlayAttached && environment.qqForeground && environment.qqRoot) != null) return null
@@ -83,11 +103,12 @@ object ChatPageReader {
             it.editable && it.bounds.isOnScreen(width, height) && it.bounds.top >= height / 5
         }
         val inputTop = inputs.minOfOrNull { it.bounds.top } ?: return null
+        val bodyTop = messageViewport(nodes, width, height)?.top ?: (height / 5)
         val content = nodes.filter {
             !it.editable && it.bounds.isOnScreen(width, height) &&
                 (it.text.isNotBlank() || it.description.isNotBlank()) &&
                 (it.bounds.bottom <= height / 10 ||
-                    (it.bounds.top >= height / 5 && it.bounds.bottom <= inputTop))
+                    (it.bounds.top >= bodyTop && it.bounds.bottom <= inputTop))
         }
         val visibleContent = content.count { it.visible }
         // A single hidden label on an otherwise visible page is never rescued.
@@ -135,7 +156,8 @@ object ChatPageReader {
             }
             return false
         }
-        val bodyNodes = readable.filter { it.bounds.top >= height / 5 && it.bounds.bottom <= inputTop && !quoted(it) }
+        val bodyNodes = readable.filter { it.bounds.top >= bodyTop && it.bounds.bottom <= inputTop && !quoted(it) &&
+            it.resourceId != "com.tencent.mobileqq:id/mjq" && it.resourceId != "com.tencent.mobileqq:id/mjs" }
 
         val childrenByParent = nodes.groupBy { it.parentIndex }
         fun bodyText(node: Node) = node.text.trim().ifEmpty { MessageDescriptionParser.messageText(node.description) }

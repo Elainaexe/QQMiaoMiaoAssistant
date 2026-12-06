@@ -105,13 +105,13 @@ pwsh -NoProfile -ExecutionPolicy Bypass -File ./tools/check-common-fixes.ps1
 
 ## 测试包编号
 
-副本 release 当前名称 1.3.78.103、versionCode 137903；debug 使用可传参数：
+副本 release 当前名称 1.3.78.104、versionCode 137904；debug 使用可传参数：
 
 ```powershell
-./gradlew.bat -PtestBuild=1013 assembleDebug
+./gradlew.bat -PtestBuild=1014 assembleDebug
 ```
 
-1013 对应 1.0.13；范围 1001～9999。本轮默认 1013，后续交付必须递增。相同参数用于可复现同一轮构建，不自动生成随时钟变化的编号。原项目 2.0.11 / 12。本轮只运行代码检查，未执行以上 APK 构建命令。
+1014 对应 1.0.14；范围 1001～9999。本轮默认 1014，后续交付必须递增。相同参数用于可复现同一轮构建，不自动生成随时钟变化的编号。原项目 2.0.12 / 13。本轮只运行代码检查，未执行以上 APK 构建命令。
 
 release 元信息验证只做本地编译，不发布；缺少正式签名时产物为 unsigned，不能当作已签名安装包交付。
 

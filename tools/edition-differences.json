@@ -185,6 +185,9 @@
     "app/src/test/java/com/miaomiao/assistant/core/GroupSpeakerPolicyTest.kt",
     "app/src/test/java/com/miaomiao/assistant/core/GroupReplyFollowupTest.kt",
     "app/src/test/java/com/miaomiao/assistant/core/AiPromptBuilderTest.kt",
-    "app/src/test/java/com/miaomiao/assistant/core/GroupConversationReleaseTest.kt"
+    "app/src/test/java/com/miaomiao/assistant/core/GroupConversationReleaseTest.kt",
+    "app/src/test/java/com/miaomiao/assistant/core/QqMentionJumpPolicyTest.kt",
+    "app/src/test/resources/qq/qq-mention-before-20261206.xml",
+    "app/src/test/resources/qq/qq-mention-jumped-20261206.xml"
   ]
 }
