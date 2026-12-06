@@ -2058,9 +2058,12 @@ class QQAccessibilityService : AccessibilityService() {
         if (com.miaomiao.assistant.core.QqProfilePolicy.detect(nodes, width, height, hasInput, hasNavigation,
                 FakeScreenOffService.isAlive() && isQQForeground() && isQQPackage(root.packageName?.toString())) != null)
             return Page.PROFILE
-        if (com.miaomiao.assistant.core.QqAnnouncementPolicy.detect(nodes, width, height,
+    // COMMON-BEGIN: service.announcement-classification
+        // Dialog roots may cover only the panel, while node bounds remain absolute screen coordinates.
+        if (com.miaomiao.assistant.core.QqAnnouncementPolicy.detect(nodes, maxOf(width, resources.displayMetrics.widthPixels), maxOf(height, screenHeightPx()),
                 FakeScreenOffService.isAlive() && isQQForeground() && isQQPackage(root.packageName?.toString())) != null)
             return Page.ANNOUNCEMENT
+    // COMMON-END: service.announcement-classification
         if (QqPageEvidence.isNonMessageHome(nodes, width, height,
                 FakeScreenOffService.isAlive() && isQQForeground() && isQQPackage(root.packageName?.toString())))
             return Page.NON_MESSAGE_TAB
@@ -2097,12 +2100,14 @@ class QQAccessibilityService : AccessibilityService() {
     }
 
     fun announcementEvidence(root: AccessibilityNodeInfo): String? {
+    // COMMON-BEGIN: service.announcement-evidence
         val width = windowWidth(root)
         val captured = com.miaomiao.assistant.core.ChatPageReader.normalizeForWindow(chatMonitor.captureChatNodes(root), width)
         if (com.miaomiao.assistant.core.QqProfilePolicy.detect(captured, width, windowHeight(root), true, true,
                 FakeScreenOffService.isAlive() && isQQForeground() && isQQPackage(root.packageName?.toString())) != null) return null
-        return com.miaomiao.assistant.core.QqAnnouncementPolicy.detect(captured, width, windowHeight(root),
+        return com.miaomiao.assistant.core.QqAnnouncementPolicy.detect(captured, maxOf(width, resources.displayMetrics.widthPixels), maxOf(windowHeight(root), screenHeightPx()),
             FakeScreenOffService.isAlive() && isQQForeground() && isQQPackage(root.packageName?.toString()))?.evidence
+    // COMMON-END: service.announcement-evidence
     }
 
     /** 普通返回首先走无障碍，无需安装 Shizuku；仅请求被拒绝才用 shell。 */

@@ -29,9 +29,10 @@ class QqMentionJumpPolicyTest {
         return out
     }
 
-    @Test fun unlabeledNativeButtonMatchesObservedIdParentAndGeometry() {
+    @Test fun unlabeledNativeButtonNeedsIndependentMentionEvidenceAndObservedStructure() {
         val nodes = fixture("before")
-        val button = QqMentionJumpPolicy.button(nodes, 1080, 2344)!!
+        assertNull(QqMentionJumpPolicy.button(nodes, 1080, 2344))
+        val button = QqMentionJumpPolicy.button(nodes, 1080, 2344, confirmedMention = true)!!
         assertEquals("com.tencent.mobileqq:id/mjs", button.resourceId)
         assertEquals("", button.text)
         assertEquals("", button.description)
@@ -40,13 +41,13 @@ class QqMentionJumpPolicyTest {
 
     @Test fun untrustedIdsHiddenNodesAndHeaderSettingsNeverBecomeTheButton() {
         val nodes = fixture("before")
-        val original = QqMentionJumpPolicy.button(nodes, 1080, 2344)!!
-        assertNull(QqMentionJumpPolicy.button(nodes.map { if (it == original) it.copy(resourceId = "other:id/mjs") else it }, 1080, 2344))
-        assertNull(QqMentionJumpPolicy.button(nodes.map { if (it == original) it.copy(visible = false) else it }, 1080, 2344))
-        assertNotNull(QqMentionJumpPolicy.button(nodes.map { if (it == original) it.copy(visible = false) else it }, 1080, 2344, true))
+        val original = QqMentionJumpPolicy.button(nodes, 1080, 2344, confirmedMention = true)!!
+        assertNull(QqMentionJumpPolicy.button(nodes.map { if (it == original) it.copy(resourceId = "other:id/mjs") else it }, 1080, 2344, confirmedMention = true))
+        assertNull(QqMentionJumpPolicy.button(nodes.map { if (it == original) it.copy(visible = false) else it }, 1080, 2344, confirmedMention = true))
+        assertNotNull(QqMentionJumpPolicy.button(nodes.map { if (it == original) it.copy(visible = false) else it }, 1080, 2344, true, confirmedMention = true))
         val parent = original.parentIndex
-        assertNull(QqMentionJumpPolicy.button(nodes.mapIndexed { i, n -> if (i == parent) n.copy(resourceId = "other") else n }, 1080, 2344))
-        assertNull(QqMentionJumpPolicy.button(nodes.map { if (it == original) it.copy(bounds = ChatPageReader.Bounds(977, 154, 1039, 216)) else it }, 1080, 2344))
+        assertNull(QqMentionJumpPolicy.button(nodes.mapIndexed { i, n -> if (i == parent) n.copy(resourceId = "other") else n }, 1080, 2344, confirmedMention = true))
+        assertNull(QqMentionJumpPolicy.button(nodes.map { if (it == original) it.copy(bounds = ChatPageReader.Bounds(977, 154, 1039, 216)) else it }, 1080, 2344, confirmedMention = true))
     }
 
     @Test fun semanticButtonStillRequiresOneClickableRightSideControl() {
@@ -55,6 +56,26 @@ class QqMentionJumpPolicyTest {
         assertNull(QqMentionJumpPolicy.button(listOf(button.copy(clickable = false)), 1080, 2344))
         assertNull(QqMentionJumpPolicy.button(listOf(button, button.copy(resourceId = "other")), 1080, 2344))
         assertNull(QqMentionJumpPolicy.button(listOf(button.copy(text = "[有人@我]甲: 1")), 1080, 2344))
+    }
+
+    @Test fun samePositionAndIdsCanBeUnreadCountAndNeverBecomeMentionEvidence() {
+        val nodes = fixture("before")
+        val button = QqMentionJumpPolicy.button(nodes, 1080, 2344, confirmedMention = true)!!
+        for (text in listOf("24条新消息", "99条未读消息", "新消息")) {
+            val counted = nodes.map { if (it == button) it.copy(text = text) else it }
+            assertNull(text, QqMentionJumpPolicy.button(counted, 1080, 2344))
+            assertNull(text, QqMentionJumpPolicy.button(counted, 1080, 2344, confirmedMention = true))
+        }
+    }
+
+    @Test fun childLabelsSupplySemanticsButSiblingsAndChatMessagesDoNot() {
+        val nodes = fixture("before")
+        val control = QqMentionJumpPolicy.button(nodes, 1080, 2344, confirmedMention = true)!!
+        val index = nodes.indexOf(control)
+        val label = control.copy(text = "有人@我", resourceId = "", clickable = false, parentIndex = index)
+        assertEquals(control, QqMentionJumpPolicy.button(nodes + label, 1080, 2344))
+        assertNull(QqMentionJumpPolicy.button(nodes + label.copy(text = "24条新消息"), 1080, 2344, confirmedMention = true))
+        assertNull(QqMentionJumpPolicy.button(nodes + label.copy(parentIndex = control.parentIndex), 1080, 2344))
     }
 
     @Test fun actualViewportMakesTheTopMentionReadableAndKeepsNicknamesOutOfMessageText() {

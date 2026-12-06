@@ -36,6 +36,7 @@ class ChatMonitor {
 
     fun reservePageRecoveryExitCorrection(): Boolean = pageRecovery.reserveExitCorrection(android.os.SystemClock.elapsedRealtime())
 
+    // COMMON-BEGIN: monitor.announcement-recovery
     /** 不点“已读/同意”，有界返回后重新采样，保留刚点开的会话上下文。 */
     private fun handleAnnouncement(svc: QQAccessibilityService, root: AccessibilityNodeInfo, now: Long): Boolean {
         val evidence = svc.announcementEvidence(root)
@@ -43,6 +44,12 @@ class ChatMonitor {
         if (evidence == null) {
             if (step.recovered) {
                 if (openedFromList) openedFromListAt = now
+                // Time spent behind a modal must not exhaust the pending chat/@ render budget.
+                if (mentionSearchChat.isNotBlank()) {
+                    mentionSearchStarted = now
+                    mentionSearchScrolledAt = now
+                    mentionJumpAt = 0L
+                }
                 windowOpenedAt = now
                 HistoryLog.add("自动回复：公告已离开，重新读取聊天页")
             }
@@ -55,6 +62,7 @@ class ChatMonitor {
         }
         return true
     }
+    // COMMON-END: monitor.announcement-recovery
 
     private data class ScanResult(
         val latestText: String,
@@ -693,6 +701,10 @@ class ChatMonitor {
     private data class MentionSearch(val waiting: Boolean = false, val failed: Boolean = false,
                                      val bubble: UnreadMessageSelector.Bubble? = null, val nativeJump: Boolean = false)
 
+    private fun confirmedMentionContext(chat: String, nickname: String, now: Long): Boolean =
+        (lastOpenedName == chat && MentionDetector.hasEvidence(lastOpenedPreview + " " + lastOpenedMentionEvidenceText, nickname)) ||
+            pendingGroupMentions.hasPending(chat, now)
+
     private fun nativeMentionButton(svc: QQAccessibilityService, r: ScanResult): ChatPageReader.Node? {
         val root = svc.rootInActiveWindow ?: return null
         try {
@@ -701,7 +713,8 @@ class ChatMonitor {
             val page = ChatPageReader.read(captured, r.screenWidth, r.screenHeight,
                 ChatPageReader.Environment(FakeScreenOffService.isAlive(), QQAccessibilityService.isQQForeground(), true)) ?: return null
             if (!sameReplyTarget(page.title, r.chatName)) return null
-            return QqMentionJumpPolicy.button(captured, r.screenWidth, r.screenHeight, page.usedOverlayBounds)
+            return QqMentionJumpPolicy.button(captured, r.screenWidth, r.screenHeight, page.usedOverlayBounds,
+                confirmedMentionContext(r.chatName, MentionDetector.nicknameForChat(r.chatName, svc.appConfig().myNickname), System.currentTimeMillis()))
         } finally { root.recycle() }
     }
 
@@ -785,7 +798,8 @@ class ChatMonitor {
                     val captured = ChatPageReader.normalizeForWindow(captureChatNodes(root), r.screenWidth)
                     val page = ChatPageReader.read(captured, r.screenWidth, r.screenHeight,
                         ChatPageReader.Environment(FakeScreenOffService.isAlive(), QQAccessibilityService.isQQForeground(), true))
-                    val target = QqMentionJumpPolicy.button(captured, r.screenWidth, r.screenHeight, page?.usedOverlayBounds == true)
+                    val target = QqMentionJumpPolicy.button(captured, r.screenWidth, r.screenHeight, page?.usedOverlayBounds == true,
+                        MentionDetector.hasEvidence(preview + " " + evidence, nickname) || pendingGroupMentions.hasPending(r.chatName, now))
                     if (target != null && page != null && sameReplyTarget(page.title, r.chatName) &&
                         QqMentionJumpPolicy.needsNativeNavigation(true, found, preview, nickname)) {
                         mentionJumpAttempted = true

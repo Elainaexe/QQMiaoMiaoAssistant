@@ -71,4 +71,52 @@ class QqAnnouncementPolicyTest {
         state.reset()
         assertFalse(state.observe(false, 60_003).recovered)
     }
+
+    /** Reconstructed from the screenshot and two visible metadata nodes in the 21:12 log, not a device XML. */
+    private fun drawnPopup(backgroundInput: Boolean = true): List<ChatPageReader.Node> = listOf(
+        node(klass = "android.widget.FrameLayout"),
+        node(left = 100, top = 500, right = 900, bottom = 1500, parent = 0, klass = "android.widget.LinearLayout"),
+        node("管理员", 170, 735, 245, 785, parent = 1).copy(resourceId = "com.tencent.mobileqq:id/dll"),
+        node("12月5日 22:29", 255, 735, 461, 785, parent = 1).copy(resourceId = "com.tencent.mobileqq:id/dlp")
+    ) + if (backgroundInput) listOf(node(top = 1700, bottom = 1800, parent = 0, input = true)) else emptyList()
+
+    @Test fun customDrawnAnnouncementWithOnlyAuthorAndDateBlocksBackgroundChat() {
+        val nodes = drawnPopup()
+        assertNotNull(QqAnnouncementPolicy.detect(nodes, 1000, 2000))
+        assertNull(ChatPageReader.read(nodes, 1000, 2000))
+        assertTrue(QqAnnouncementPolicy.detect(nodes, 1000, 2000)!!.evidence.contains("自绘标题"))
+    }
+
+    @Test fun metadataCannotBeGuessedFromOrdinaryChatNamesDatesOrMessageIds() {
+        val nodes = drawnPopup()
+        for (id in listOf("com.tencent.mobileqq:id/dll", "com.tencent.mobileqq:id/dlp"))
+            assertNull(QqAnnouncementPolicy.detect(nodes.map { if (it.resourceId == id) it.copy(resourceId = "com.tencent.mobileqq:id/mjn") else it }, 1000, 2000))
+        assertNull(QqAnnouncementPolicy.detect(nodes.map { if (it.resourceId.endsWith("/dlp")) it.copy(text = "你好") else it }, 1000, 2000))
+        assertNull(QqAnnouncementPolicy.detect(nodes.map { if (it.resourceId.endsWith("/dlp")) it.copy(bounds = it.bounds.copy(top = 900, bottom = 950)) else it }, 1000, 2000))
+    }
+
+    @Test fun metadataVisibilityAndModalGeometryRemainRequired() {
+        val nodes = drawnPopup()
+        assertNull(QqAnnouncementPolicy.detect(nodes.map { it.copy(visible = false) }, 1000, 2000))
+        assertNotNull(QqAnnouncementPolicy.detect(nodes.map { it.copy(visible = false) }, 1000, 2000, true))
+        assertNull(QqAnnouncementPolicy.detect(nodes.mapIndexed { i, n -> if (i == 1) n.copy(bounds = ChatPageReader.Bounds(0, 0, 1000, 2000)) else n }, 1000, 2000))
+    }
+
+    @Test fun sparseDialogRootWithOnlyVerifiedMetadataCanBeDismissedWithoutReadingItsBody() {
+        val nodes = drawnPopup(false).mapIndexed { i, n -> if (i == 1) n.copy(bounds = ChatPageReader.Bounds(0, 0, 1000, 2000)) else n }
+        assertNotNull(QqAnnouncementPolicy.detect(nodes, 1000, 2000))
+        assertNull(QqAnnouncementPolicy.detect(nodes.map { if (it.resourceId.endsWith("/dlp")) it.copy(parentIndex = -1) else it }, 1000, 2000))
+    }
+
+    @Test fun viewDetailsFooterQualifiesCustomPanelButIsNeverSelectedAsAnAction() {
+        val nodes = popup(true).map {
+            when {
+                it.className == "android.app.Dialog" -> it.copy(className = "android.widget.LinearLayout")
+                it.text == "我知道了" -> it.copy(text = "查看详情")
+                else -> it
+            }
+        }
+        assertNotNull(QqAnnouncementPolicy.detect(nodes, 1000, 2000))
+        assertTrue(QqAnnouncementRecovery().observe(true, 0).requestBack)
+    }
 }

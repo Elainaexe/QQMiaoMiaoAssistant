@@ -718,9 +718,11 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         get() = sp.getBoolean("ai_group_interject_enabled", true)
         set(v) = sp.edit().putBoolean("ai_group_interject_enabled", v).apply()
     // COMMON-END: config.group-participation
+    // COMMON-BEGIN: config.group-mode
     var aiGroupMode: Int
-        get() = sp.getInt(KEY_AI_GROUP_MODE, 0)
-        set(v) = sp.edit().putInt(KEY_AI_GROUP_MODE, v.coerceIn(0, 2)).apply()
+        get() = sp.getInt(KEY_AI_GROUP_MODE, 0).coerceIn(0, 3)
+        set(v) = sp.edit().putInt(KEY_AI_GROUP_MODE, v.coerceIn(0, 3)).apply()
+    // COMMON-END: config.group-mode
     var aiGroupWhitelist: List<String>
         get() = stringList(sp.getString(KEY_AI_GROUP_WHITELIST, null))
         set(v) = sp.edit().putString(KEY_AI_GROUP_WHITELIST, toStringArray(v)).apply()

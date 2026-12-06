@@ -241,7 +241,7 @@ object AutoReplyEngine {
     // COMMON-END: engine.group-decision
         val aiDecision = aiAllowed(cfg, chat, isGroup, text, mentionEvidence, groupTurn = groupTurn)
     // COMMON-BEGIN: engine.group-background
-        if (cfg.aiEnabled && cfg.aiGroupMode == 2 && cfg.replyMode >= 2 && (cfg.replyMode == 3 || rule == null) &&
+        if (cfg.aiEnabled && cfg.aiGroupMode >= 2 && cfg.replyMode >= 2 && (cfg.replyMode == 3 || rule == null) &&
             groupTurn?.action == GroupParticipationPolicy.Action.SKIP) {
             HistoryLog.add("AI 群参与[$chat]：SKIP（${groupTurn.reason}；策略=${cfg.aiGroupParticipation}），不转规则／备用话术")
             onBackgroundSkip()
@@ -304,8 +304,10 @@ object AutoReplyEngine {
             return
         }
         if (plan.source == ReplySource.AI) {
-            val participation = AiGroupParticipation.decide(normText, isGroup,
-                mentionEvidence || MentionDetector.mentionsInChat(normText, chat, cfg.myNickname))
+            val participation = if (isGroup == true && cfg.aiGroupMode == GroupReplyPolicy.UNRESTRICTED)
+                AiGroupParticipation.Decision(groupTurn?.action != GroupParticipationPolicy.Action.SKIP, groupTurn?.reason.orEmpty())
+                else AiGroupParticipation.decide(normText, isGroup,
+                    mentionEvidence || MentionDetector.mentionsInChat(normText, chat, cfg.myNickname))
             if (groupTurn != null) HistoryLog.add("AI 群参与[$chat]：${groupTurn.action}（${groupTurn.reason}；策略=${cfg.aiGroupParticipation}）")
             if (!participation.allowed || groupTurn?.action == GroupParticipationPolicy.Action.SKIP) {
                 HistoryLog.add("AI群聊留白[$chat]：${groupTurn?.reason ?: participation.reason}（未请求 AI，不触发失败兜底）")
@@ -555,7 +557,7 @@ object AutoReplyEngine {
                 return AiDecision(false, "距上次 AI 回复未到插话间隔")
             val rateGate = if (interject) GroupReplyRuntime.interjections else aiGroupGate
             val gate = rateGate.check(
-                chat, cfg.aiGroupBlacklist, cfg.aiGroupWhitelist, cfg.aiGroupWhitelistOnly,
+                chat, cfg.aiGroupBlacklist, cfg.aiGroupWhitelist, GroupReplyPolicy.restrictToWhitelist(cfg.aiGroupMode, cfg.aiGroupWhitelistOnly),
                 System.currentTimeMillis(), if (checkRate) (if (interject) 90 else if (meta) 30 else cfg.aiGroupCooldownSec) else 0,
                 if (checkRate) cfg.aiGroupFloodGuardSec else 0, if (checkRate) (if (interject) 2 else cfg.aiGroupMaxPerHour) else 0, rateKey = identity,
                 mentioned = mentioned

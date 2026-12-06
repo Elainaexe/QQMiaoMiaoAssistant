@@ -57,6 +57,7 @@ import com.miaomiao.assistant.core.AchievementTracker
 import com.miaomiao.assistant.core.FakeScreenOff
 import com.miaomiao.assistant.core.AiEndpoint
 import com.miaomiao.assistant.core.AiReply
+import com.miaomiao.assistant.core.GroupReplyPolicy
 import com.miaomiao.assistant.core.AiPersonaCatalog
 import com.miaomiao.assistant.core.AiPersonaGroup
 import com.miaomiao.assistant.core.AiPersonaScenes
@@ -1001,13 +1002,20 @@ class MainActivity : Activity() {
         p.addView(hint("不管选哪个模式，回复前都会先检查安全项：敏感词、黑名单、回复范围、间隔和次数上限。\n规则优先：先看有没有匹配上的回复规则，没有才问 AI。\nAI 优先：先问 AI，AI 用不了或请求失败时，改用匹配上的回复规则。\n回复规则决定「说什么」，安全项决定「能不能回」，两者各管各的。"))
         groupsPage.addView(checkBox("AI 只用于私聊（默认开；想让它进群，先关掉这一项）").also { cbAiPrivateOnly = it })
         p = groupsPage
+    // COMMON-BEGIN: ui.group-mode
         p.addView(sectionTitle("AI 群聊（默认不参与）"))
         aiGroupModeGroup = RadioGroup(this)
-        listOf("关闭 AI 群聊" to 0, "只回复 @ 我的消息" to 1, "名单群自由陪聊（不要求 @）" to 2).forEach { (label, value) ->
+        listOf("关闭 AI 群聊" to 0, "只回复 @ 我的消息" to 1, "自由陪聊（按下方名单和参与策略）" to 2,
+            "无限制：所有群普通文字都可回复（不要求 @）" to GroupReplyPolicy.UNRESTRICTED).forEach { (label, value) ->
             aiGroupModeGroup.addView(RadioButton(this).apply { text = label; tag = value; id = View.generateViewId() })
         }
         p.addView(aiGroupModeGroup)
-        p.addView(hint("这里决定 AI 在群里怎么回复：关闭＝完全不进群；只回复 @＝必须有人 @ 你；名单群自由陪聊＝允许的群里普通消息也能聊。"))
+        aiGroupModeGroup.setOnCheckedChangeListener { _, _ ->
+            val unrestricted = (aiGroupModeGroup.findViewById<RadioButton>(aiGroupModeGroup.checkedRadioButtonId)?.tag as? Int) == GroupReplyPolicy.UNRESTRICTED
+            if (unrestricted && ::cbAiPrivateOnly.isInitialized) cbAiPrivateOnly.isChecked = false
+        }
+        p.addView(hint("无限制＝所有群的普通文字都可触发 AI，忽略 AI 群白名单和保守/标准参与策略；不会自动修改名单内容。AI 黑名单、总回复范围、规则优先、费用预算和发送限频仍生效，图片/表情不会猜图回复。次数限制请到「限频与失败」设置，小时上限填 0 表示不限次数。只把「群规则」改成不限制，不会放开 AI。"))
+    // COMMON-END: ui.group-mode
     // COMMON-BEGIN: ui.group-participation
         p.addView(sectionTitle("群聊参与策略"))
         aiGroupParticipationGroup = RadioGroup(this)
@@ -1027,7 +1035,7 @@ class MainActivity : Activity() {
     // COMMON-END: ui.group-participation
         p.addView(checkBox("启用群名单限制（只允许下面名单里的群使用 AI）").also { cbAiGroupWhitelistOnly = it })
         p.addView(rowEdit("允许使用 AI 的群名单（每行一个群名）", "打开上面的限制后生效；留空＝AI 不进任何群", 3) { etAiGroupWhitelist = it })
-        p.addView(hint("“群聊方式”决定要不要 @；“群名单限制”决定哪些群有资格使用 AI。两项会同时生效。"))
+        p.addView(hint("除「无限制」外，“群聊方式”和“群名单限制”同时生效。「无限制」只忽略 AI 白名单；黑名单始终生效，规则与备用话术继续遵守各自策略。"))
         p.addView(rowEdit("AI 不进这些群（每行一个群名）", "这里的群 AI 绝对不回，优先级最高", 3) { etAiGroupBlacklist = it })
         p.addView(rowEdit("自己的 QQ 昵称", "用来判断群里有没有人 @ 你", 1) { etMyNickname = it })
         p = ratePage
@@ -2108,15 +2116,17 @@ class MainActivity : Activity() {
         } else if (cfg.autoReplyEnabled && decision.pullQqToFront) {
             HistoryLog.add("一键启动：无障碍服务未连接；助手已记录运行态，连接后会自动接管")
         }
-        if (cfg.aiGroupMode > 0 && cfg.aiGroupWhitelistOnly && cfg.replyRulesInGroupMode == 0) {
+    // COMMON-BEGIN: ui.group-startup
+        if (cfg.aiGroupMode > 0 && GroupReplyPolicy.restrictToWhitelist(cfg.aiGroupMode, cfg.aiGroupWhitelistOnly) && cfg.replyRulesInGroupMode == 0) {
             HistoryLog.add("⚠ 群聊回复规则策略=不限制，规则可能回复非白名单群")
         }
         HistoryLog.add("一键启动：组合＝${startupSummary()}")
         val replyPersona = PersonaProvider.reply(cfg)
         HistoryLog.add("AI 启动状态：自然分条=${if (cfg.aiMultiBubble) "开" else "关"}；可调用=${if (AiReply.ready(cfg)) "是" else "否"}；人格=${replyPersona.name}；" +
             "吐槽档位=${com.miaomiao.assistant.core.BanterPolicy.label(cfg.aiBanterLevel)}(${cfg.aiBanterLevel})；" +
-            "继承改写人格=${if (cfg.aiPersonaInheritMain) "开" else "关"}；群名单限制=${if (cfg.aiGroupWhitelistOnly) "开" else "关"}；" +
+            "继承改写人格=${if (cfg.aiPersonaInheritMain) "开" else "关"}；AI 群聊=${GroupReplyPolicy.modeLabel(cfg.aiGroupMode)}；群名单限制=${if (GroupReplyPolicy.restrictToWhitelist(cfg.aiGroupMode, cfg.aiGroupWhitelistOnly)) "开" else "关（或无限制模式忽略）"}；" +
             "名单=${cfg.aiGroupWhitelist.size} 个；群规则策略=${cfg.replyRulesInGroupMode}")
+    // COMMON-END: ui.group-startup
         val memoryProfiles = ChatMemoryStore.allProfiles(cfg)
         HistoryLog.add("聊天记忆启动状态：总开关=${if (cfg.aiMemoryEnabled) "开" else "关"}；" +
             "已选择 ${memoryProfiles.count { it.enabled }} 个聊天；保存 ${memoryProfiles.sumOf { it.messages.size }} 条往来。" +

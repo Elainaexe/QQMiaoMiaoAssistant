@@ -86,6 +86,7 @@ object GroupReplyRuntime {
                sender: String? = null): GroupParticipationPolicy.Decision {
         load(cfg)
         val now = System.currentTimeMillis()
+        if (cfg.aiGroupMode == GroupReplyPolicy.UNRESTRICTED) return GroupReplyPolicy.unrestrictedTurn(text, mentioned)
         // AI/rule gates recheck membership independently; a participation SKIP must not
         // turn an AI-only blacklist into a veto of explicitly independent local rules.
         val persona = PersonaProvider.reply(cfg)

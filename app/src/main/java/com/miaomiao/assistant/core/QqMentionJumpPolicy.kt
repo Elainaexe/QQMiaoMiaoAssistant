@@ -1,6 +1,6 @@
 package com.miaomiao.assistant.core
 
-/** QQ 9.3.70 USB evidence: the blue “有人@我” is an unlabeled mjs child of mko. */
+/** QQ reuses the same right-side control for mentions AND unread counts. IDs/position alone are ambiguous. */
 object QqMentionJumpPolicy {
     private val labels = setOf("有人@我", "有人＠我", "[有人@我]")
 
@@ -15,15 +15,34 @@ object QqMentionJumpPolicy {
             GroupMentionPolicy.matches(anchor, candidate.text))
     }
 
-    fun button(nodes: List<ChatPageReader.Node>, width: Int, height: Int, allowHidden: Boolean = false): ChatPageReader.Node? {
+    fun button(nodes: List<ChatPageReader.Node>, width: Int, height: Int, allowHidden: Boolean = false,
+               confirmedMention: Boolean = false): ChatPageReader.Node? {
         if (width <= 0 || height <= 0) return null
         val candidates = nodes.filter { node ->
             val b = node.bounds
-            val label = (node.text.ifBlank { node.description }).filterNot(Char::isWhitespace)
-            val semantic = label in labels
+            if (!node.clickable || !(node.visible || allowHidden) || !b.isOnScreen(width, height) ||
+                b.left < width * .60f || b.right < width * .90f ||
+                b.top < height * .10f || b.bottom > height * .30f ||
+                b.right - b.left !in (width / 10)..(width / 2) || b.bottom - b.top !in (height / 50)..(height / 10)) return@filter false
+            val index = nodes.indexOf(node)
+            // Text may belong to a child of the clickable control. Never borrow a sibling/message label.
+            val local = nodes.filter { child ->
+                if (child == node) true else {
+                    var parent = child.parentIndex
+                    var belongs = false
+                    repeat(4) {
+                        if (parent == index) belongs = true
+                        parent = nodes.getOrNull(parent)?.parentIndex ?: -1
+                    }
+                    belongs && (child.visible || allowHidden)
+                }
+            }.flatMap { listOf(it.text, it.description) }.map { it.filterNot(Char::isWhitespace) }.filter { it.isNotEmpty() }
+            val semantic = local.any { it in labels }
+            val unreadCount = local.any { Regex("(?:\\d+|[一二三四五六七八九十百]+)条(?:新|未读)?消息|新消息|未读消息").containsMatchIn(it) }
             val observed = node.resourceId == "com.tencent.mobileqq:id/mjs" &&
                 nodes.getOrNull(node.parentIndex)?.resourceId == "com.tencent.mobileqq:id/mko"
-            (semantic || observed) && node.clickable && (node.visible || allowHidden) && b.isOnScreen(width, height) &&
+            !unreadCount && (semantic || observed && local.isEmpty() && confirmedMention) &&
+                node.clickable && (node.visible || allowHidden) && b.isOnScreen(width, height) &&
                 b.left >= width * .60f && b.right >= width * .90f &&
                 b.top >= height * .10f && b.bottom <= height * .30f &&
                 b.right - b.left in (width / 10)..(width / 2) && b.bottom - b.top in (height / 50)..(height / 10)

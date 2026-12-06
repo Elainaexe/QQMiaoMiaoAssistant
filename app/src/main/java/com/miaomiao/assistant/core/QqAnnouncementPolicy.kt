@@ -4,7 +4,8 @@ package com.miaomiao.assistant.core
 object QqAnnouncementPolicy {
     data class Block(val evidence: String)
     private val titles = setOf("群公告", "群公告详情", "查看群公告")
-    private val dismissLabels = setOf("关闭", "返回", "取消", "知道了", "我知道了", "已阅读", "我已阅读")
+    private val dismissLabels = setOf("关闭", "返回", "取消", "知道了", "我知道了", "已阅读", "我已阅读", "查看详情")
+    private val publishDate = Regex("(?:\\d{4}年)?\\d{1,2}月\\d{1,2}日\\s+\\d{1,2}:\\d{2}")
 
     fun detect(nodes: List<ChatPageReader.Node>, width: Int, height: Int, allowOverlayBounds: Boolean = false): Block? {
         if (width <= 0 || height <= 0) return null
@@ -15,6 +16,32 @@ object QqAnnouncementPolicy {
             n.bounds.left >= box.left && n.bounds.right <= box.right && n.bounds.top >= box.top && n.bounds.bottom <= box.bottom
         val visible = nodes.filter(::shown)
         val hasInput = visible.any { it.editable && it.bounds.top >= height / 5 }
+        // 12-06 screenshot + log: title/body/footer are custom drawn; only author dll
+        // and publish-time dlp are exposed. These exact QQ metadata IDs and geometry
+        // identify the modal even without the literal title. Do not infer from body text.
+        val authors = visible.filter { it.resourceId == "com.tencent.mobileqq:id/dll" &&
+            it.text.isNotBlank() && it.bounds.left >= width / 10 && it.bounds.right < width * .65f &&
+            it.bounds.top in (height / 4)..(height * 3 / 5) && it.bounds.bottom - it.bounds.top < height / 15 }
+        val dates = visible.filter { it.resourceId == "com.tencent.mobileqq:id/dlp" && publishDate.matches(it.text.trim()) }
+        for (author in authors) for (date in dates) {
+            if (kotlin.math.abs(author.bounds.top - date.bounds.top) > height / 100 ||
+                date.bounds.left < author.bounds.right || date.bounds.right > width * .9f) continue
+            var parent = author.parentIndex
+            repeat(10) {
+                val panel = nodes.getOrNull(parent) ?: return@repeat
+                val b = panel.bounds
+                if (b.isOnScreen(width, height) && inside(author, b) && inside(date, b) &&
+                    b.left >= width * .03f && b.right <= width * .97f &&
+                    b.top >= height * .12f && b.bottom <= height * .92f &&
+                    b.right - b.left >= width * .65f && b.bottom - b.top >= height / 4 &&
+                    visible.none { it.editable && inside(it, b) })
+                    return Block("QQ 公告作者/发布时间与居中面板（自绘标题）")
+                parent = panel.parentIndex
+            }
+            // Some QQ windows expose only these two text nodes and a full-window root.
+            if (!hasInput && content.count(::shown) <= 4 && author.parentIndex >= 0 && author.parentIndex == date.parentIndex)
+                return Block("QQ 公告专属作者/发布时间（正文不可读）")
+        }
         for ((index, title) in nodes.withIndex()) {
             if (!shown(title) || (title.text.trim().ifEmpty { title.description.trim() }) !in titles) continue
             var parent = title.parentIndex

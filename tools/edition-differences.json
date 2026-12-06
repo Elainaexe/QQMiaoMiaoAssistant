@@ -104,7 +104,9 @@
       "ui.tsundere-load",
       "ui.group-save",
       "ui.tsundere-save",
-      "ui.tsundere-visibility"
+      "ui.tsundere-visibility",
+      "ui.group-mode",
+      "ui.group-startup"
     ],
     "config/AppConfig.kt": [
       "config.meme",
@@ -115,7 +117,8 @@
       "config.meme-export",
       "config.meme-import",
       "config.group-import",
-      "config.persona-import"
+      "config.persona-import",
+      "config.group-mode"
     ],
     "core/AiReply.kt": [
       "reply.prompt",
@@ -159,7 +162,12 @@
       "monitor.formation-wait",
       "monitor.formation-after-mention",
       "monitor.formation-before-dispatch",
-      "monitor.formation-handoff"
+      "monitor.formation-handoff",
+      "monitor.announcement-recovery"
+    ],
+    "service/QQAccessibilityService.kt": [
+      "service.announcement-classification",
+      "service.announcement-evidence"
     ]
   },
   "extraExactFiles": [

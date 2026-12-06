@@ -1,4 +1,6 @@
-# QQ喵喵助手 Basic 1.3.78.107
+# QQ喵喵助手 Basic 1.3.78.108
+
+最新修复见 [QQ 提示入口、群公告恢复与全群模式](docs/group-unrestricted-announcement-20261206.md)：区分未读数与 @、处理自绘公告弹窗、新增 AI 群聊「无限制」。
 
 本轮外号点名、元对话与队形门禁收尾见 [发布复核说明](docs/group-alias-release-20261206.md)。
 
