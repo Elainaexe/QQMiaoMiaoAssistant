@@ -115,7 +115,7 @@ object AutoReplyEngine {
             onSent = {
                 GroupReplyRuntime.sent(cfg, chat, turn, System.currentTimeMillis())
                 markChatReplyTime(chat)
-                HistoryLog.add("AI 群队形[$chat]：原句复制发送已点击；五分钟内不再跟随、同文十分钟不重复")
+                HistoryLog.add("AI 群队形[$chat]：原句复制发送已点击；三分钟内不再跟随、同文十分钟不重复")
             }, onFinished = { synchronized(pendingReplyKeys) { pendingReplyKeys.remove(key) } })
         return true
     // COMMON-END: engine.local-formation
@@ -236,7 +236,8 @@ object AutoReplyEngine {
         val groupPolicyChat = chat
     // COMMON-BEGIN: engine.group-decision
         val groupTurn = if (isGroup == true && cfg.aiGroupMode > 0 && cfg.aiEnabled && cfg.replyMode >= 2) GroupReplyRuntime.decide(cfg, groupPolicyChat, normText,
-            mentionEvidence || MentionDetector.mentionsInChat(normText, chat, cfg.myNickname), identity = chat) else null
+            mentionEvidence || MentionDetector.mentionsInChat(normText, chat, cfg.myNickname), identity = chat,
+            sender = burst?.senders?.lastOrNull() ?: sender) else null
     // COMMON-END: engine.group-decision
         val aiDecision = aiAllowed(cfg, chat, isGroup, text, mentionEvidence, groupTurn = groupTurn)
     // COMMON-BEGIN: engine.group-background
@@ -546,10 +547,16 @@ object AutoReplyEngine {
             val mentioned = mentionEvidence || MentionDetector.mentionsInChat(text, chat, cfg.myNickname)
             if (cfg.aiGroupMode == 1 && !mentioned) return AiDecision(false, "群聊未 @ 我")
             val interject = groupTurn?.action == GroupParticipationPolicy.Action.INTERJECT
+            val meta = groupTurn?.address == GroupParticipationPolicy.Address.META_COMPLAINT
+            GroupReplyRuntime.metaBlock(identity, groupTurn, System.currentTimeMillis())?.let { return AiDecision(false, it) }
+            // Interjections also respect the gap since ANY confirmed group AI send.
+            if (interject && aiGroupGate.sinceLastSent(identity, System.currentTimeMillis()) <
+                GroupParticipationPolicy.interjectionReplyGapMs(cfg.aiGroupCooldownSec, cfg.aiGroupFloodGuardSec))
+                return AiDecision(false, "距上次 AI 回复未到插话间隔")
             val rateGate = if (interject) GroupReplyRuntime.interjections else aiGroupGate
             val gate = rateGate.check(
                 chat, cfg.aiGroupBlacklist, cfg.aiGroupWhitelist, cfg.aiGroupWhitelistOnly,
-                System.currentTimeMillis(), if (checkRate) (if (interject) 90 else cfg.aiGroupCooldownSec) else 0,
+                System.currentTimeMillis(), if (checkRate) (if (interject) 90 else if (meta) 30 else cfg.aiGroupCooldownSec) else 0,
                 if (checkRate) cfg.aiGroupFloodGuardSec else 0, if (checkRate) (if (interject) 2 else cfg.aiGroupMaxPerHour) else 0, rateKey = identity,
                 mentioned = mentioned
             )

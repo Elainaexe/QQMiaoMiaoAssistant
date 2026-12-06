@@ -703,6 +703,10 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         set(v) = sp.edit().putString("ai_meme_scope", if (v == "all") "all" else "general").apply()
     // COMMON-END: config.meme
     // COMMON-BEGIN: config.group-participation
+    /** Local account aliases; deliberately excluded from configuration/card exports. */
+    var aiGroupAliases: List<String>
+        get() = com.miaomiao.assistant.core.GroupParticipationPolicy.aliases(sp.getString("ai_group_aliases", "").orEmpty())
+        set(v) = sp.edit().putString("ai_group_aliases", com.miaomiao.assistant.core.GroupParticipationPolicy.aliases(v.joinToString("\n")).joinToString("\n")).apply()
     /** 0 conservative / 1 standard / 2 active; explicit @-only/off modes still take precedence. */
     var aiGroupParticipation: Int
         get() = sp.getInt("ai_group_participation", 1).coerceIn(0, 2)

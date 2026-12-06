@@ -22,8 +22,10 @@ object GroupReplyRuntime {
     val interjections = AiGroupGate()
     private val formations = AiGroupGate()
     private val formationTexts = AiGroupGate()
+    private val metaComplaints = AiGroupGate()
     private var prefs: SharedPreferences? = null
-    private val gates get() = listOf(replies, interjections, formations, formationTexts)
+    // Append only: persisted gate indices from earlier versions must retain their meaning.
+    private val gates get() = listOf(replies, interjections, formations, formationTexts, metaComplaints)
 
     @Synchronized fun load(cfg: AppConfig) {
         if (prefs != null) return
@@ -51,12 +53,37 @@ object GroupReplyRuntime {
         if (recoveryBlocked(now) || PersonaProvider.reply(cfg).serious ||
             samples.recent(chat, now).takeLast(10).any { GroupParticipationPolicy.quietScene(it.text) }) return null
         val text = samples.formationCandidate(chat, now) ?: return null
-        if (formations.sinceLastSent(identity, now) < 300_000 ||
-            formationTexts.sinceLastSent(identity + "\u0000" + GroupParticipationPolicy.formationKey(text), now) < 600_000) return null
+        if (formationBlock(identity, text, now) != null) return null
         return GroupParticipationPolicy.Decision(GroupParticipationPolicy.Action.FOLLOW, "至少两位已确认成员、三次同文；直接复制原文", text)
     }
 
-    fun decide(cfg: AppConfig, chat: String, text: String, mentioned: Boolean, identity: String = chat): GroupParticipationPolicy.Decision {
+    private fun formationBlock(identity: String, text: String, now: Long): String? = GroupParticipationPolicy.formationBlock(
+        text, formations.sinceLastSent(identity, now),
+        formationTexts.sinceLastSent(identity + "\u0000" + GroupParticipationPolicy.formationKey(text), now))
+
+    fun formationDiagnostic(cfg: AppConfig, chat: String, now: Long): String {
+        load(cfg)
+        val candidate = samples.formationCandidate(chat, now)
+        val reason = when {
+            !cfg.aiEnabled || cfg.replyMode < 2 || cfg.aiGroupMode != 2 -> "群 AI 自由陪聊未启用"
+            cfg.aiGroupParticipation == 0 || !cfg.aiGroupFollowEnabled -> "跟队形未启用或保守策略"
+            recoveryBlocked(now) -> "额度恢复异常"
+            participationBlock(chat, GroupParticipationPolicy.Action.FOLLOW) != null -> "尚有 @ 原文待处理"
+            PersonaProvider.reply(cfg).serious || samples.recent(chat, now).takeLast(10).any { GroupParticipationPolicy.quietScene(it.text) } -> "认真、求助或叫停场景"
+            candidate == null -> "未达到两位已确认成员、三次同文"
+            else -> formationBlock(chat, candidate, now) ?: "队形可跟，发送前仍检查名单、预算与限频"
+        }
+        return "$reason；${samples.formationSummary(chat, now)}"
+    }
+
+    fun metaBlock(chat: String, turn: GroupParticipationPolicy.Decision?, now: Long): String? {
+        if (turn?.address != GroupParticipationPolicy.Address.META_COMPLAINT) return null
+        return GroupParticipationPolicy.metaBlock(replies.sinceLastSent(chat, now),
+            metaComplaints.sinceLastSent(chat + "\u0000" + turn.metaKey.orEmpty(), now))
+    }
+
+    fun decide(cfg: AppConfig, chat: String, text: String, mentioned: Boolean, identity: String = chat,
+               sender: String? = null): GroupParticipationPolicy.Decision {
         load(cfg)
         val now = System.currentTimeMillis()
         // AI/rule gates recheck membership independently; a participation SKIP must not
@@ -65,18 +92,33 @@ object GroupReplyRuntime {
         val recent = samples.recent(chat, now)
         val quiet = persona.serious || GroupParticipationPolicy.quietScene(text) ||
             recent.takeLast(10).any { GroupParticipationPolicy.quietScene(it.text) }
-        val formation = samples.formation(chat, text, now)?.takeIf {
-            formations.sinceLastSent(identity, now) >= 300_000 &&
-                formationTexts.sinceLastSent(identity + "\u0000" + GroupParticipationPolicy.formationKey(it), now) >= 600_000
+        val formation = samples.formation(chat, text, now)?.takeIf { formationBlock(identity, it, now) == null }
+        val nickname = MentionDetector.nicknameForChat(chat, cfg.myNickname)
+        val address = GroupParticipationPolicy.address(text, nickname, persona, cfg.aiGroupAliases)
+        val confirmedSender = GroupSpeakerPolicy.cleanName(sender) ?: recent.filter { GroupSpeakerPolicy.sameBody(it.text, text) }
+            .map { it.sender }.distinct().singleOrNull()
+        val meta = GroupParticipationPolicy.metaDirected(text, confirmedSender, recent, now, nickname, persona, cfg.aiGroupAliases)
+        if (!mentioned && meta) {
+            val turn = GroupParticipationPolicy.Decision(GroupParticipationPolicy.Action.REPLY, "元对话：承接同一成员刚才的呼叫",
+                address = GroupParticipationPolicy.Address.META_COMPLAINT, metaKey = GroupParticipationPolicy.formationKey(text))
+            val block = metaBlock(identity, turn, now)
+            return if (block == null) turn else turn.copy(action = GroupParticipationPolicy.Action.SKIP, reason = block)
         }
         val hot = recent.count { it.liveAppend && now - it.at in 0..90_000 }
-        val gap = GroupParticipationPolicy.interjectionGapMs(hot, cfg.aiGroupCooldownSec, cfg.aiGroupFloodGuardSec)
+        val gap = GroupParticipationPolicy.interjectionReplyGapMs(cfg.aiGroupCooldownSec, cfg.aiGroupFloodGuardSec)
         val quota = interjections.check(chat, emptyList(), emptyList(), false, now, 90, 0, 2, rateKey = identity)
         val decision = GroupParticipationPolicy.decide(text, cfg.aiGroupParticipation, mentioned,
-            GroupParticipationPolicy.addressed(text, cfg.myNickname, persona), formation,
+            address != null, formation,
             cfg.aiGroupFollowEnabled && cfg.aiGroupMode == 2, cfg.aiGroupInterjectEnabled && cfg.aiGroupMode == 2 &&
                 cfg.aiGroupWhitelistOnly && replies.matchEntry(chat, cfg.aiGroupWhitelist) != null,
-            quiet, hot, replies.sinceLastSent(identity, now), quota.allowed, Random.nextInt(100), gap)
+            quiet, hot, replies.sinceLastSent(identity, now), quota.allowed, Random.nextInt(100), gap,
+            interjections.sinceLastSent(identity, now))
+        if (decision.action == GroupParticipationPolicy.Action.REPLY && !mentioned && address != null)
+            return decision.copy(address = address, reason = when (address) {
+                GroupParticipationPolicy.Address.CALL -> "独立外号呼叫"
+                GroupParticipationPolicy.Address.STATE -> "外号加状态"
+                else -> "正文明确点名助手"
+            })
         return if (decision.action == GroupParticipationPolicy.Action.SKIP) decision.copy(reason = decision.reason +
             (if (cfg.myNickname.isBlank() && MentionDetector.nicknameForChat(chat, "").isBlank()) "；QQ 昵称未设置，未确认对象的内联 @ 不猜" else "") +
             (if (!quota.allowed) "；插话额度=${quota.reason}" else "") +
@@ -86,6 +128,8 @@ object GroupReplyRuntime {
     @Synchronized fun sent(cfg: AppConfig, chat: String, turn: GroupParticipationPolicy.Decision, now: Long) {
         load(cfg)
         replies.markSent(chat, now, countQuota = turn.action != GroupParticipationPolicy.Action.INTERJECT)
+        if (turn.address == GroupParticipationPolicy.Address.META_COMPLAINT)
+            metaComplaints.markSent(chat + "\u0000" + turn.metaKey.orEmpty(), now)
         when (turn.action) {
             GroupParticipationPolicy.Action.INTERJECT -> interjections.markSent(chat, now)
             GroupParticipationPolicy.Action.FOLLOW -> {

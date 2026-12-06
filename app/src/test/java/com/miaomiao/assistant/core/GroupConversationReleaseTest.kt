@@ -94,7 +94,7 @@ class GroupConversationReleaseTest {
 
     @Test fun interjectionHasProbabilityGapAndQuotaAndSceneGates() {
         assertEquals(GroupParticipationPolicy.Action.INTERJECT, decide().action)
-        for (d in listOf(decide(roll = 15), decide(gap = 119_999), decide(hot = 5), decide(quota = false),
+        for (d in listOf(decide(roll = 15), decide(gap = 59_999), decide(hot = 5), decide(quota = false),
             decide(interject = false), decide(quiet = true))) assertEquals(GroupParticipationPolicy.Action.SKIP, d.action)
         assertEquals(GroupParticipationPolicy.Action.SKIP, decide(copy = false, formation = "队形", interject = false).action)
     }

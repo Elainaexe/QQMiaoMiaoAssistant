@@ -2207,7 +2207,7 @@ class ChatMonitor {
             val sampleSignature = r.chatName + QqMentionJumpPolicy.signature(r.visibleBubbles)
             if (cfg.aiGroupFollowEnabled && sampleSignature != formationDiagnosticSignature) {
                 formationDiagnosticSignature = sampleSignature
-                HistoryLog.add("AI 群队形[${r.chatName}]：${GroupReplyRuntime.samples.formationSummary(r.chatName, now)}")
+                HistoryLog.add("AI 群队形[${r.chatName}]：${GroupReplyRuntime.formationDiagnostic(cfg, r.chatName, now)}")
             }
         }
     // COMMON-END: monitor.group-samples
@@ -2412,7 +2412,7 @@ class ChatMonitor {
                 HistoryLog.add("自动回复：来信来源=${if (priority.nativeJump) "QQ 原生定位" else "预览匹配的原气泡"}；正文=${incomingText.take(40)}")
             } else if (openedListPreview.isNotBlank() && selected != null &&
                 selected.text != openedListPreview && selected.source.startsWith("chat_")) {
-                HistoryLog.add("自动回复：以聊天页来信为准「${selected.text.take(30)}」（旧列表预览=${openedListPreview.take(24)}）")
+                HistoryLog.add("自动回复：来信来源=聊天页「${selected.text.take(30)}」（列表预览仅供比对=${openedListPreview.take(24)}）")
             } else if (preview != null) {
                 when {
                     notificationText != null ->

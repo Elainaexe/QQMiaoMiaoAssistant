@@ -11,7 +11,7 @@ class GroupLatestLogRegressionTest {
     @After fun clear() { MentionDetector.clearConfirmedNames() }
     private fun bubble(text: String, sender: String? = "甲", top: Int = 312) =
         UnreadMessageSelector.Bubble(text, top, 80, 780, sender)
-    private fun decision(gap: Long, hot: Int = 6, quota: Boolean = true, roll: Int = 0, required: Long = GroupParticipationPolicy.interjectionGapMs(hot)) =
+    private fun decision(gap: Long, hot: Int = 6, quota: Boolean = true, roll: Int = 0, required: Long = GroupParticipationPolicy.interjectionReplyGapMs()) =
         GroupParticipationPolicy.decide("这游戏好玩", 1, false, false, null, true, true, false, hot, gap, quota, roll, required)
 
     @Test fun visibleFirstBubbleMatchesExplicitMentionWithoutRemovingItsRecipient() {
@@ -76,12 +76,12 @@ class GroupLatestLogRegressionTest {
         assertNull(samples.formation("群", text, 121_001))
     }
 
-    @Test fun interjectionUsesTwoMinutesOrNinetySecondsInHotChatAndKeepsLongerUserInterval() {
-        assertEquals(GroupParticipationPolicy.Action.SKIP, decision(119_999).action)
-        assertEquals(GroupParticipationPolicy.Action.INTERJECT, decision(120_000).action)
-        assertEquals(GroupParticipationPolicy.Action.SKIP, decision(89_999, hot = 10).action)
-        assertEquals(GroupParticipationPolicy.Action.INTERJECT, decision(90_000, hot = 10).action)
-        val required = GroupParticipationPolicy.interjectionGapMs(10, 240, 300)
+    @Test fun interjectionWaitsOneMinuteAfterRepliesAndKeepsLongerUserInterval() {
+        assertEquals(GroupParticipationPolicy.Action.SKIP, decision(59_999).action)
+        assertEquals(GroupParticipationPolicy.Action.INTERJECT, decision(60_000).action)
+        assertEquals(GroupParticipationPolicy.Action.SKIP, decision(59_999, hot = 10).action)
+        assertEquals(GroupParticipationPolicy.Action.INTERJECT, decision(60_000, hot = 10).action)
+        val required = GroupParticipationPolicy.interjectionReplyGapMs(240, 300)
         assertEquals(300_000L, required)
         assertEquals(GroupParticipationPolicy.Action.SKIP, decision(120_000, hot = 10, required = required).action)
         assertEquals(GroupParticipationPolicy.Action.SKIP, decision(300_000, quota = false).action)
@@ -89,7 +89,7 @@ class GroupLatestLogRegressionTest {
     }
 
     @Test fun skipLogDistinguishesWaitQuotaAndRandomRoll() {
-        assertTrue(decision(37_000).reason.contains("83s"))
+        assertTrue(decision(37_000).reason.contains("23s"))
         assertTrue(decision(300_000, quota = false).reason.contains("2/2"))
         assertTrue(decision(300_000, roll = 63).reason.contains("roll=63"))
         assertTrue(decision(300_000, hot = 5).reason.contains("热聊不足"))

@@ -1,6 +1,8 @@
-# QQ喵喵助手 Basic 1.3.78.106
+# QQ喵喵助手 Basic 1.3.78.107
 
-本轮屏外 @ 找回及队形复制见 [修复说明](docs/group-offscreen-formation-20261206.md)。
+本轮外号点名、元对话与队形门禁收尾见 [发布复核说明](docs/group-alias-release-20261206.md)。
+
+上一轮屏外 @ 找回及队形复制见 [修复说明](docs/group-offscreen-formation-20261206.md)。
 
 上一轮修复见 [群聊日志复核](docs/group-latest-log-fixes-20261206.md)：屏内 @ 先匹配、同群昵称证据、人格点名、小群队形及名单过滤。
 
