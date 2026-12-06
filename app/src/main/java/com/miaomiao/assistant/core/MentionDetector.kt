@@ -1,6 +1,29 @@
 package com.miaomiao.assistant.core
 
 object MentionDetector {
+    private val confirmedNames = LinkedHashMap<String, String>()
+    private val inlineName = Regex("[@＠]([^\\s\\u2005\\u00a0@＠]+)(?=[\\s\\u2005\\u00a0]|$)")
+
+    /** Only call after QQ's badge/native navigation has identified this actual bubble. */
+    @Synchronized fun confirmForChat(chat: String, incoming: String): String? {
+        val names = inlineName.findAll(unquoted(incoming)).map { it.groupValues[1] }.distinct().toList()
+        val name = names.singleOrNull()?.takeIf { it != "全体成员" }?.let(GroupSpeakerPolicy::cleanName) ?: return null
+        confirmedNames[chat] = name
+        while (confirmedNames.size > 50) confirmedNames.remove(confirmedNames.keys.first())
+        return name
+    }
+
+    @Synchronized fun nicknameForChat(chat: String, configured: String): String =
+        configured.trim().ifEmpty { confirmedNames[chat].orEmpty() }
+
+    fun mentionsInChat(text: String, chat: String, configured: String): Boolean =
+        mentionsMe(text, nicknameForChat(chat, configured))
+
+    @Synchronized fun clearConfirmedNames() { confirmedNames.clear() }
+
+    private fun unquoted(text: String): String = text.replace(Regex("[「『“\"][^」』”\"]*[」』”\"]"), "")
+        .lineSequence().filterNot { it.trimStart().startsWith('>') }.joinToString("\n")
+
     /** A list badge belongs to the previewed message, not whichever newer bubble we happen to read. */
     fun forMessage(incoming: String, listPreview: String, listEvidence: String, nickname: String): Boolean {
         if (mentionsMe(incoming, nickname)) return true
@@ -12,9 +35,8 @@ object MentionDetector {
     fun mentionsMe(text: String, nickname: String): Boolean {
         val name = nickname.trim()
         if (name.isEmpty() || name == "全体成员") return false
-        return Regex("[@＠][^\\S\\r\\n]*${Regex.escape(name)}(?:[^\\S\\r\\n]|$|[，。！？、])", RegexOption.IGNORE_CASE)
-            .containsMatchIn(text.replace(Regex("[「『“\"][^」』”\"]*[」』”\"]"), "")
-                .lineSequence().filterNot { it.trimStart().startsWith('>') }.joinToString("\n"))
+        return Regex("[@＠][^\\S\\r\\n]*${Regex.escape(name)}(?:[^\\S\\r\\n]|[\\u2005\\u00a0]|$|[，。！？、])", RegexOption.IGNORE_CASE)
+            .containsMatchIn(unquoted(text))
     }
 
     /** QQ's conversation list uses this marker when the current account was mentioned. */

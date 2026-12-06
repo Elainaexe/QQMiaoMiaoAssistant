@@ -682,13 +682,15 @@ class ChatMonitor {
     private var mentionJumpBefore = ""
     private var mentionJumpViewportTop = 0
     private var mentionJumpResolved: UnreadMessageSelector.Bubble? = null
+    private var mentionResolvedNative = false
 
     private data class MentionSearch(val waiting: Boolean = false, val failed: Boolean = false,
                                      val bubble: UnreadMessageSelector.Bubble? = null, val nativeJump: Boolean = false)
 
     private fun locatePriorityMention(svc: QQAccessibilityService, r: ScanResult, cfg: AppConfig,
                                       preview: String, evidence: String, now: Long): MentionSearch {
-        if (r.isGroup != true || !MentionDetector.hasEvidence(preview + " " + evidence, cfg.myNickname)) return MentionSearch()
+        val nickname = MentionDetector.nicknameForChat(r.chatName, cfg.myNickname)
+        if (r.isGroup != true || !MentionDetector.hasEvidence(preview + " " + evidence, nickname)) return MentionSearch()
         if (mentionSearchChat != r.chatName || mentionSearchPreview != preview) {
             mentionSearchChat = r.chatName
             mentionSearchPreview = preview
@@ -697,15 +699,17 @@ class ChatMonitor {
             mentionSearchScrolledAt = 0
             mentionJumpAttempted = false
             mentionJumpResolved = null
+            mentionResolvedNative = false
             pendingGroupMentions.offer(r.chatName, preview, evidence, now)
         }
-        mentionJumpResolved?.let { return MentionSearch(bubble = it, nativeJump = true) }
+        mentionJumpResolved?.let { return MentionSearch(bubble = it, nativeJump = mentionResolvedNative) }
         if (mentionJumpAttempted && mentionJumpAt > 0L) {
             if (now - mentionJumpAt < 650) return MentionSearch(waiting = true)
             val landed = QqMentionJumpPolicy.landed(r.visibleBubbles, r.screenWidth, r.screenHeight,
-                mentionJumpViewportTop, mentionJumpBefore, cfg.myNickname)
+                mentionJumpViewportTop, mentionJumpBefore, nickname)
             if (landed != null) {
                 mentionJumpResolved = landed
+                mentionResolvedNative = true
                 HistoryLog.add("AI 群 @ 定位[${r.chatName}]：QQ 原生定位命中；发言人=${landed.sender ?: "未知"}；正文=${landed.text.take(40)}；不依赖列表最新预览")
                 return MentionSearch(bubble = landed, nativeJump = true)
             }
@@ -713,6 +717,27 @@ class ChatMonitor {
             mentionJumpAt = 0L
             mentionSearchStarted = now // Native navigation has its own bounded rendering budget.
             HistoryLog.add("AI 群 @ 定位[${r.chatName}]：原生跳转后未确认顶部 @ 气泡，改用有界上翻查找")
+        }
+        // Inspect the current viewport BEFORE any click or scroll can move the target away.
+        val found = GroupMentionPolicy.locate(preview, r.visibleBubbles, r.screenWidth, r.screenHeight)
+        if (found != null) {
+            mentionJumpResolved = found
+            mentionResolvedNative = false
+            HistoryLog.add("AI 群 @ 定位[${r.chatName}]：${if (mentionSearchPages == 0) "屏内匹配命中（第 0 屏）" else "上翻 $mentionSearchPages 屏命中"}；发言人=${found.sender ?: "未知"}；正文=${found.text.take(40)}")
+            return MentionSearch(bubble = found)
+        }
+        val latest = UnreadMessageSelector.latestIncoming(r.visibleBubbles, r.screenWidth, r.screenHeight)
+        val anchor = GroupSpeakerPolicy.preview(preview)
+        val directSender = latest?.let { GroupSpeakerPolicy.resolveIncoming(it, true, r.visibleBubbles, r.screenWidth, r.screenHeight, preview) }
+        if (mentionSearchPages == 0 && latest != null && anchor != null && directSender != null &&
+            directSender == anchor.sender && GroupMentionPolicy.matches(anchor.body, latest)) {
+            val matched = r.visibleBubbles.filter { it.left >= 0 && it.left < r.screenWidth * .45f && it.right > it.left && it.text == latest }
+                .maxByOrNull { it.top }?.copy(sender = directSender, senderEvidence = "list-exact")
+            if (matched != null) {
+                mentionJumpResolved = matched
+                HistoryLog.add("AI 群 @ 定位[${r.chatName}]：屏内最新气泡与预览匹配（第 0 屏）；发言人=$directSender；正文=${matched.text.take(40)}")
+                return MentionSearch(bubble = matched)
+            }
         }
         if (!mentionJumpAttempted && !svc.isUserTakeoverActive()) {
             mentionJumpAttempted = true
@@ -756,18 +781,6 @@ class ChatMonitor {
                 HistoryLog.add("AI 群 @ 定位[${r.chatName}]：已点击 QQ 的有人 @ 我入口，等待跳转并确认原气泡")
                 return MentionSearch(waiting = true)
             }
-        }
-        val found = GroupMentionPolicy.locate(preview, r.visibleBubbles, r.screenWidth, r.screenHeight)
-        if (found != null) {
-            HistoryLog.add("AI 群 @ 定位[${r.chatName}]：上翻 $mentionSearchPages 屏命中；发言人=${found.sender ?: "列表确认"}；正文=${found.text.take(40)}")
-            return MentionSearch(bubble = found)
-        }
-        val latest = UnreadMessageSelector.latestIncoming(r.visibleBubbles, r.screenWidth, r.screenHeight)
-        val anchor = GroupSpeakerPolicy.preview(preview)
-        val directSender = latest?.let { GroupSpeakerPolicy.resolveIncoming(it, true, r.visibleBubbles, r.screenWidth, r.screenHeight, preview) }
-        if (mentionSearchPages == 0 && latest != null && anchor != null && directSender != null &&
-            directSender == anchor.sender && GroupMentionPolicy.matches(anchor.body, latest)) {
-            return MentionSearch(bubble = r.visibleBubbles.lastOrNull { it.text == latest }?.copy(sender = directSender, senderEvidence = "list-exact"))
         }
         if (now - mentionSearchScrolledAt < 650 && mentionSearchPages > 0) return MentionSearch(waiting = true)
         if (mentionSearchPages < 3 && now - mentionSearchStarted < 2500 && !svc.isUserTakeoverActive()) {
@@ -939,6 +952,7 @@ class ChatMonitor {
     // COMMON-BEGIN: monitor.mention-reset
         pendingGroupMentions.clear()
         GroupReplyRuntime.samples.clear()
+        MentionDetector.clearConfirmedNames()
         mentionSearchChat = ""
         mentionSearchPages = 0
     // COMMON-END: monitor.mention-reset
@@ -2221,8 +2235,12 @@ class ChatMonitor {
                 return
             }
             priority.bubble?.let { incomingText = it.text }
+            if (priority.bubble != null) MentionDetector.confirmForChat(r.chatName, incomingText)?.let {
+                HistoryLog.add("AI 群 @ 证据[${r.chatName}]：${if (priority.nativeJump) "QQ 原生定位" else "列表证据与原气泡匹配"}；本次挂机可识别昵称=${StructuredJson.encode(it)}；不跨群复用")
+            }
             val mentionEvidence = priority.bubble != null ||
-                MentionDetector.forMessage(incomingText, openedListPreview, openedListMentionText, cfg.myNickname)
+                MentionDetector.forMessage(incomingText, openedListPreview, openedListMentionText,
+                    MentionDetector.nicknameForChat(r.chatName, cfg.myNickname))
             val sender = priority.bubble?.sender ?: if (priority.nativeJump) null else if (priority.bubble != null)
                 GroupSpeakerPolicy.preview(openedListPreview)?.sender else
                 GroupSpeakerPolicy.resolveIncoming(incomingText, r.isGroup, r.visibleBubbles, r.screenWidth, r.screenHeight, openedListPreview)
@@ -2251,7 +2269,10 @@ class ChatMonitor {
             QqPendingMessages.takeText(r.chatName)
             clearOpenedListContext()
             openedFromList = false
-            if (openedListPreview.isNotBlank() && selected != null &&
+    // COMMON-BEGIN: monitor.incoming-source-log
+            if (priority.bubble != null) {
+                HistoryLog.add("自动回复：来信来源=${if (priority.nativeJump) "QQ 原生定位" else "预览匹配的原气泡"}；正文=${incomingText.take(40)}")
+            } else if (openedListPreview.isNotBlank() && selected != null &&
                 selected.text != openedListPreview && selected.source.startsWith("chat_")) {
                 HistoryLog.add("自动回复：以聊天页来信为准「${selected.text.take(30)}」（旧列表预览=${openedListPreview.take(24)}）")
             } else if (preview != null) {
@@ -2268,6 +2289,7 @@ class ChatMonitor {
                         HistoryLog.add("自动回复：用同名未读会话的列表预览当正文「${preview.take(30)}」（聊天页读取=${r.latestText.take(20)}）")
                 }
             }
+    // COMMON-END: monitor.incoming-source-log
             val isSelf = svc.isRecentAssistantMessage(incomingText, r.chatName) ||
                 incomingText == svc.lastWrittenText()
             val occurrenceId = if (openedListUnreadCount > 0) "unread:$openedListAt:latest" else null
@@ -2327,6 +2349,9 @@ class ChatMonitor {
                     return
                 }
             }
+    // COMMON-BEGIN: monitor.background-result
+            var backgroundSkipped = false
+    // COMMON-END: monitor.background-result
             if (!isSelf && !already) {
                 lastReplyAt = now
                 activeIncomingText = incomingText
@@ -2336,7 +2361,10 @@ class ChatMonitor {
                     MessageDescriptionParser.mediaPreview(incomingText) == MessageDescriptionParser.MediaPreview.IMAGE
                 AutoReplyEngine.onNewMessage(
                     svc, cfg, incomingText, r.chatName, r.isGroup, occurrenceId = occurrenceId,
-                    forceFallback = forceNonTextPrivateFallback, mentionEvidence = mentionEvidence, sender = sender
+                    forceFallback = forceNonTextPrivateFallback, mentionEvidence = mentionEvidence, sender = sender,
+    // COMMON-BEGIN: monitor.background-callback
+                    onBackgroundSkip = { backgroundSkipped = true }
+    // COMMON-END: monitor.background-callback
                 )
             } else {
                 HistoryLog.add("自动回复·点进去跳过（已经回过或自己发的）：${incomingText.take(20)}")
@@ -2358,7 +2386,10 @@ class ChatMonitor {
             // 群聊多的时候，这 12 秒 × 每个群 = 大量消息被拖到看不见。
             waitSendBeforeLeaving = svc.isReplyPending() || AutoReplyEngine.isAiPending()
             if (waitSendBeforeLeaving) replyHandoff.reset()
-            if (!waitSendBeforeLeaving) markNoReplyRowCooldown(r.chatName, now, openedListContentKey)
+    // COMMON-BEGIN: monitor.background-cooldown
+            if (!waitSendBeforeLeaving && !backgroundSkipped) markNoReplyRowCooldown(r.chatName, now, openedListContentKey)
+            if (backgroundSkipped) HistoryLog.debug("自动回复：群背景消息留白，不记无回复冷却；新 @ 或点名可继续处理")
+    // COMMON-END: monitor.background-cooldown
             if (!waitSendBeforeLeaving) {
                 chatIdleSince = 0L
                 backToList(svc)
@@ -2789,28 +2820,15 @@ class ChatMonitor {
      * 列表阶段跳过确定不会回复的群，避免“点进群页→判定白名单不命中→再返回”占满一轮。
      * 只使用手动名单或有可靠证据的类型记忆；未知类型必须进页确认，避免误跳过私聊。
      */
+    // COMMON-BEGIN: monitor.group-list-filter
     private fun groupPolicySkipReason(row: ListRow): String? {
         val name = row.name
-        if (name.isBlank() || ReplyScopePolicy.isNeverSkipped(name, whiteListCache)) return null
-        if ((manualVerdict(name) ?: rememberedVerdict(name)) != true) return null
-
-        // 列表已经明确标出 @ 我，或群名命中白名单时，保留点入机会；正文阶段会再次校验。
-        val mention = MentionDetector.hasEvidence(row.mentionEvidenceText, myNicknameCache)
-        val whitelistMatch = AiGroupGate().matchEntry(name, aiGroupWhitelistCache) != null
-        if (mention || whitelistMatch) return null
-
-        val blacklisted = !AiGroupGate().blacklistDecision(name, aiGroupBlacklistCache).allowed
-        // 走到这里 whitelistMatch 必为 false（上一行已把命中白名单的行放行），所以只需看开关。
-        val aiWhitelistAllowed = !aiGroupWhitelistOnlyCache
-        val aiAllowed = replyModeCache >= 2 && aiReadyCache && when (aiGroupModeCache) {
-            0 -> false
-            1 -> false // 没有列表 @ 证据；上面的例外已放行可能命中的行
-            else -> !blacklisted && aiWhitelistAllowed
-        }
-        val rulesAllowed = GroupReplyPolicy.check(name, true, replyRulesInGroupModeCache,
-            aiGroupWhitelistOnlyCache, aiGroupWhitelistCache, aiGroupBlacklistCache, mention).allowed
-        return if (!aiAllowed && !rulesAllowed) "AI 与规则都不会回复" else null
+        if (name.isBlank() || (manualVerdict(name) ?: rememberedVerdict(name)) != true) return null
+        return GroupReplyPolicy.listSkipReason(name, replyModeCache >= 2 && aiReadyCache, aiGroupModeCache,
+            replyRulesInGroupModeCache, aiGroupWhitelistOnlyCache, aiGroupWhitelistCache, aiGroupBlacklistCache,
+            MentionDetector.hasEvidence(row.mentionEvidenceText, MentionDetector.nicknameForChat(name, myNicknameCache)))
     }
+    // COMMON-END: monitor.group-list-filter
 
     /** 跳过时就记一次（每个会话只记一次，免得刷屏） */
     private fun noteScopeSkip(name: String, verdict: Verdict) {
@@ -2833,7 +2851,7 @@ class ChatMonitor {
         val key = "group-policy:${row.name}"
         noteSkip(row.name, reason)
         if (loggedJunkKeys.add(key)) {
-            HistoryLog.add("自动回复：跳过不在你名单里的群「${row.name.take(24)}」（$reason）")
+            HistoryLog.add("自动回复：群策略跳过「${row.name.take(24)}」（$reason；未进入会话）")
         }
     }
 

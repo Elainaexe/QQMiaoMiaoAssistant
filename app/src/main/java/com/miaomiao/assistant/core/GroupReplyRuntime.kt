@@ -39,6 +39,8 @@ object GroupReplyRuntime {
     fun decide(cfg: AppConfig, chat: String, text: String, mentioned: Boolean, identity: String = chat): GroupParticipationPolicy.Decision {
         load(cfg)
         val now = System.currentTimeMillis()
+        // AI/rule gates recheck membership independently; a participation SKIP must not
+        // turn an AI-only blacklist into a veto of explicitly independent local rules.
         val persona = PersonaProvider.reply(cfg)
         val recent = samples.recent(chat, now)
         val quiet = persona.serious || GroupParticipationPolicy.quietScene(text) ||
@@ -47,13 +49,18 @@ object GroupReplyRuntime {
             formations.sinceLastSent(identity, now) >= 300_000 &&
                 formationTexts.sinceLastSent(identity + "\u0000" + GroupParticipationPolicy.formationKey(it), now) >= 600_000
         }
-        val quota = interjections.check(chat, emptyList(), emptyList(), false, now, 300, 0, 2, rateKey = identity).allowed
-        return GroupParticipationPolicy.decide(text, cfg.aiGroupParticipation, mentioned,
-            GroupParticipationPolicy.addressed(text, cfg.myNickname), formation,
+        val hot = recent.count { it.liveAppend && now - it.at in 0..90_000 }
+        val gap = GroupParticipationPolicy.interjectionGapMs(hot, cfg.aiGroupCooldownSec, cfg.aiGroupFloodGuardSec)
+        val quota = interjections.check(chat, emptyList(), emptyList(), false, now, 90, 0, 2, rateKey = identity)
+        val decision = GroupParticipationPolicy.decide(text, cfg.aiGroupParticipation, mentioned,
+            GroupParticipationPolicy.addressed(text, cfg.myNickname, persona), formation,
             cfg.aiGroupFollowEnabled && cfg.aiGroupMode == 2, cfg.aiGroupInterjectEnabled && cfg.aiGroupMode == 2 &&
-                cfg.aiGroupWhitelistOnly && replies.matchEntry(chat, cfg.aiGroupWhitelist) != null &&
-                replies.sinceLastSent(identity, now) >= maxOf(300_000L, cfg.aiGroupCooldownSec * 1000L, cfg.aiGroupFloodGuardSec * 1000L),
-            quiet, recent.count { it.liveAppend && now - it.at in 0..90_000 }, replies.sinceLastSent(identity, now), quota, Random.nextInt(100))
+                cfg.aiGroupWhitelistOnly && replies.matchEntry(chat, cfg.aiGroupWhitelist) != null,
+            quiet, hot, replies.sinceLastSent(identity, now), quota.allowed, Random.nextInt(100), gap)
+        return if (decision.action == GroupParticipationPolicy.Action.SKIP) decision.copy(reason = decision.reason +
+            (if (cfg.myNickname.isBlank() && MentionDetector.nicknameForChat(chat, "").isBlank()) "；QQ 昵称未设置，未确认对象的内联 @ 不猜" else "") +
+            (if (!quota.allowed) "；插话额度=${quota.reason}" else "") +
+            "；样本=重叠追加${recent.count { it.liveAppend }} / 未读后缀${recent.count { !it.liveAppend }}（后缀不计热聊速率）") else decision
     }
 
     @Synchronized fun sent(cfg: AppConfig, chat: String, turn: GroupParticipationPolicy.Decision, now: Long) {

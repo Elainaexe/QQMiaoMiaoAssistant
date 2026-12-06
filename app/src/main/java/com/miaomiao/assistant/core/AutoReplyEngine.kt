@@ -82,13 +82,16 @@ object AutoReplyEngine {
         svc: QQAccessibilityService, cfg: AppConfig, text: String, chatName: String,
         isGroup: Boolean?, sameUnreadBatch: Boolean = false, occurrenceId: String? = null,
         forceFallback: Boolean = false, mentionEvidence: Boolean = false, burst: IncomingBurst? = null,
-        sender: String? = null
+    // COMMON-BEGIN: engine.background-callback-signature
+        sender: String? = null, onBackgroundSkip: () -> Unit = {}
+    // COMMON-END: engine.background-callback-signature
     ) {
     // COMMON-BEGIN: engine.group-speaker
         val speaker = sender.takeIf { isGroup == true }?.let(GroupSpeakerPolicy::cleanName)
         if (speaker != null && burst == null && text.isNotBlank()) {
             onNewMessage(svc, cfg, text, chatName, isGroup, sameUnreadBatch, occurrenceId, forceFallback, mentionEvidence,
-                IncomingBurst(listOf(text), listOf(occurrenceId.orEmpty()), "group_speaker", true, 0, listOf(speaker)))
+                IncomingBurst(listOf(text), listOf(occurrenceId.orEmpty()), "group_speaker", true, 0, listOf(speaker)),
+                onBackgroundSkip = onBackgroundSkip)
             return
         }
     // COMMON-END: engine.group-speaker
@@ -190,13 +193,14 @@ object AutoReplyEngine {
         val groupPolicyChat = chat
     // COMMON-BEGIN: engine.group-decision
         val groupTurn = if (isGroup == true && cfg.aiGroupMode > 0 && cfg.aiEnabled && cfg.replyMode >= 2) GroupReplyRuntime.decide(cfg, groupPolicyChat, normText,
-            mentionEvidence || MentionDetector.mentionsMe(normText, cfg.myNickname), identity = chat) else null
+            mentionEvidence || MentionDetector.mentionsInChat(normText, chat, cfg.myNickname), identity = chat) else null
     // COMMON-END: engine.group-decision
         val aiDecision = aiAllowed(cfg, chat, isGroup, text, mentionEvidence, groupTurn = groupTurn)
     // COMMON-BEGIN: engine.group-background
         if (cfg.aiEnabled && cfg.aiGroupMode == 2 && cfg.replyMode >= 2 && (cfg.replyMode == 3 || rule == null) &&
             groupTurn?.action == GroupParticipationPolicy.Action.SKIP) {
             HistoryLog.add("AI 群参与[$chat]：SKIP（${groupTurn.reason}；策略=${cfg.aiGroupParticipation}），不转规则／备用话术")
+            onBackgroundSkip()
             markHandled(pendingKey); markHandled(textKey)
             synchronized(pendingReplyKeys) { pendingReplyKeys.remove(pendingKey) }
             return
@@ -207,7 +211,7 @@ object AutoReplyEngine {
         val politeRuleReply = isGroup == true && cfg.replyRulesInGroupMode == 2 &&
             cfg.aiGroupWhitelistOnly && cfg.aiGroupWhitelist.isNotEmpty() &&
             cfg.aiGroupWhitelist.any { chat.contains(it.trim()) } &&
-            (mentionEvidence || MentionDetector.hasEvidence(normText, cfg.myNickname))
+            (mentionEvidence || MentionDetector.hasEvidence(normText, MentionDetector.nicknameForChat(chat, cfg.myNickname)))
         val aiBudgetOk = aiBudgetAvailable(cfg)
         val aiCircuitOpen = aiCircuitOpen(cfg)
         val plan = ReplyPipeline.decide(ReplyInput(
@@ -257,7 +261,7 @@ object AutoReplyEngine {
         }
         if (plan.source == ReplySource.AI) {
             val participation = AiGroupParticipation.decide(normText, isGroup,
-                mentionEvidence || MentionDetector.mentionsMe(normText, cfg.myNickname))
+                mentionEvidence || MentionDetector.mentionsInChat(normText, chat, cfg.myNickname))
             if (groupTurn != null) HistoryLog.add("AI 群参与[$chat]：${groupTurn.action}（${groupTurn.reason}；策略=${cfg.aiGroupParticipation}）")
             if (!participation.allowed || groupTurn?.action == GroupParticipationPolicy.Action.SKIP) {
                 HistoryLog.add("AI群聊留白[$chat]：${groupTurn?.reason ?: participation.reason}（未请求 AI，不触发失败兜底）")
@@ -495,20 +499,20 @@ object AutoReplyEngine {
             if (cfg.aiGroupMode == 0) return AiDecision(false, "你的设置是不回复群聊")
             GroupReplyRuntime.load(cfg)
             if (GroupReplyRuntime.recoveryBlocked(System.currentTimeMillis())) return AiDecision(false, "群额度记录异常，暂缓一小时")
-            val mentioned = mentionEvidence || MentionDetector.mentionsMe(text, cfg.myNickname)
+            val mentioned = mentionEvidence || MentionDetector.mentionsInChat(text, chat, cfg.myNickname)
             if (cfg.aiGroupMode == 1 && !mentioned) return AiDecision(false, "群聊未 @ 我")
             val interject = groupTurn?.action == GroupParticipationPolicy.Action.INTERJECT
             val rateGate = if (interject) GroupReplyRuntime.interjections else aiGroupGate
             val gate = rateGate.check(
                 chat, cfg.aiGroupBlacklist, cfg.aiGroupWhitelist, cfg.aiGroupWhitelistOnly,
-                System.currentTimeMillis(), if (checkRate) (if (interject) 300 else cfg.aiGroupCooldownSec) else 0,
+                System.currentTimeMillis(), if (checkRate) (if (interject) 90 else cfg.aiGroupCooldownSec) else 0,
                 if (checkRate) cfg.aiGroupFloodGuardSec else 0, if (checkRate) (if (interject) 2 else cfg.aiGroupMaxPerHour) else 0, rateKey = identity,
                 mentioned = mentioned
             )
             if (!gate.allowed) return AiDecision(false, gate.reason)
             if (cfg.aiGroupMode == 1) {
                 val mentionedByContext = mentionEvidence
-                val mentionedByText = MentionDetector.mentionsMe(text, cfg.myNickname)
+                val mentionedByText = MentionDetector.mentionsInChat(text, chat, cfg.myNickname)
                 return if (mentionedByContext || mentionedByText) {
                     AiDecision(true, "检测到本条来信 @ 我；${gate.reason}")
                 } else {
@@ -528,14 +532,17 @@ object AutoReplyEngine {
     // COMMON-END: engine.ai-allowed
 
     /** 规则和备用话术共用群名单/@ 判断。 */
+    // COMMON-BEGIN: engine.group-rules
     private fun groupRulesAllowed(
         cfg: AppConfig, chat: String, isGroup: Boolean?, text: String, mentionEvidence: Boolean
     ): AiDecision {
         val decision = GroupReplyPolicy.check(chat, isGroup, cfg.replyRulesInGroupMode,
             cfg.aiGroupWhitelistOnly, cfg.aiGroupWhitelist, cfg.aiGroupBlacklist,
-            mentionEvidence || MentionDetector.hasEvidence(text, cfg.myNickname))
+            mentionEvidence || MentionDetector.hasEvidence(text, MentionDetector.nicknameForChat(chat, cfg.myNickname)))
         return AiDecision(decision.allowed, decision.reason)
     }
+
+    // COMMON-END: engine.group-rules
 
     private fun localReplyBlockReason(svc: QQAccessibilityService, cfg: AppConfig, chat: String,
                                       isGroup: Boolean?, text: String, mentionEvidence: Boolean): String? {

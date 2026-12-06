@@ -2,12 +2,15 @@ package com.miaomiao.assistant.core
 
 /** List text is a locator, never a replacement for the actual message body. */
 object GroupMentionPolicy {
-    private val ws = Regex("\\s+")
+    private val ws = Regex("[\\s\\u2005\\u00a0]+")
     private fun body(text: String) = text.trim().replace(ws, " ")
 
     fun matches(preview: String, incoming: String): Boolean {
         val expected = body(preview).removeSuffix("...").removeSuffix("…").trimEnd()
-        val actual = body(AiGroupParticipation.body(incoming))
+        // Compare the same representation on both sides. Stripping only the bubble's
+        // @ token made even an exact list preview fail. Keep explicit recipients distinct.
+        val actual = body(if (expected.contains('@') || expected.contains('＠')) incoming
+            else AiGroupParticipation.body(incoming))
         return expected.isNotEmpty() && (actual == expected || expected.length >= 6 && actual.startsWith(expected))
     }
 

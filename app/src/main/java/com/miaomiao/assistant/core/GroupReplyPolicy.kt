@@ -2,6 +2,18 @@ package com.miaomiao.assistant.core
 
 /** 群聊规则和固定备用话术共用的名单／@ 闸门。 */
 object GroupReplyPolicy {
+    /** Known groups only; rules can remain independent when their mode is zero. */
+    fun listSkipReason(chat: String, aiReady: Boolean, aiMode: Int, rulesMode: Int,
+                       whitelistOnly: Boolean, whitelist: List<String>, blacklist: List<String>,
+                       mentioned: Boolean): String? {
+        val gate = AiGroupGate()
+        val access = gate.blacklistDecision(chat, blacklist).takeUnless { it.allowed }
+            ?: gate.whitelistDecision(chat, whitelist, whitelistOnly).takeUnless { it.allowed }
+        val aiAllowed = aiReady && aiMode > 0 && access == null && (aiMode != 1 || mentioned)
+        val rules = check(chat, true, rulesMode, whitelistOnly, whitelist, blacklist, mentioned)
+        return if (aiAllowed || rules.allowed) null else access?.reason ?: "AI 与规则都不会回复"
+    }
+
     fun check(chat: String, isGroup: Boolean?, mode: Int, whitelistOnly: Boolean,
               whitelist: List<String>, blacklist: List<String>, mentioned: Boolean): AiGroupGate.Decision {
         if (isGroup == false || mode == 0) return AiGroupGate.Decision(true, "规则与备用话术独立运行")
