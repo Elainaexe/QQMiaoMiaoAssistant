@@ -78,6 +78,49 @@ object AutoReplyEngine {
         }
     }
 
+    /** A local formation is its own action; replying to the same text must not suppress it. */
+    fun tryGroupFormation(svc: QQAccessibilityService, cfg: AppConfig, chatName: String, priorityCheck: () -> String?): Boolean {
+        val policyChat = chatName
+    // COMMON-BEGIN: engine.local-formation
+        val chat = normalizeChat(chatName)
+        val now = System.currentTimeMillis()
+        val turn = GroupReplyRuntime.formationTurn(cfg, policyChat, now, chat) ?: return false
+        val text = turn.copyText ?: return false
+        if (!AssistantRuntime.running || !cfg.autoReplyEnabled || cfg.silentMode || svc.isUserTakeoverActive() ||
+            !SafetyGuard.canSend(cfg) || !SafetyGuard.isWhitelisted(cfg, policyChat) ||
+            SafetyGuard.isBlacklisted(cfg, text, policyChat) || SafetyGuard.isSensitive(text) ||
+            ReplyScopePolicy.scopeVerdict(cfg.autoReplyScope, true, policyChat, cfg.neverSkip) != null ||
+            replyCooldownRemainingMs(cfg, chat, now) > 0 || priorityCheck() != null ||
+            (cfg.replyMode == 2 && matchingRule(cfg, text) != null)) return false
+        val gate = aiAllowed(cfg, policyChat, true, text, identity = chat, groupTurn = turn)
+        if (!gate.allowed) {
+            HistoryLog.add("AI 群队形[$chat]：待发送；${gate.reason}")
+            return false
+        }
+        val identity = ledgerIdentity(cfg, chat, "【群队形复制】\n$text", null)
+        val key = "formation:$identity"
+        synchronized(pendingReplyKeys) { if (!pendingReplyKeys.add(key)) return false }
+        val persona = PersonaProvider.reply(cfg)
+        fun blockReason(): String? = when {
+            !cfg.aiGroupFollowEnabled || cfg.aiGroupMode != 2 || cfg.aiGroupParticipation == 0 -> "跟队形设置已改变"
+            !SafetyGuard.canSend(cfg) || !SafetyGuard.isWhitelisted(cfg, policyChat) ||
+                SafetyGuard.isBlacklisted(cfg, text, policyChat) -> "群队形守护条件已改变"
+            priorityCheck() != null -> "优先处理 @，本次队形稍后再评估"
+            GroupReplyRuntime.formationTurn(cfg, policyChat, System.currentTimeMillis(), chat)?.copyText != text -> "队形已过期或已发送"
+            else -> aiAllowed(cfg, policyChat, true, text, identity = chat, groupTurn = turn).takeUnless { it.allowed }?.reason
+        }
+        HistoryLog.add("AI 群队形[$chat]：FOLLOW；直接复制 ${text.length} 字原文，不请求模型；${GroupReplyRuntime.samples.formationSummary(policyChat, now)}")
+        sendDelayed(svc, cfg, text, chat, actionIdentity = identity, expectedPersona = persona,
+            achievementSource = ReplySource.AI, policyCheck = ::blockReason,
+            onSent = {
+                GroupReplyRuntime.sent(cfg, chat, turn, System.currentTimeMillis())
+                markChatReplyTime(chat)
+                HistoryLog.add("AI 群队形[$chat]：原句复制发送已点击；五分钟内不再跟随、同文十分钟不重复")
+            }, onFinished = { synchronized(pendingReplyKeys) { pendingReplyKeys.remove(key) } })
+        return true
+    // COMMON-END: engine.local-formation
+    }
+
     fun onNewMessage(
         svc: QQAccessibilityService, cfg: AppConfig, text: String, chatName: String,
         isGroup: Boolean?, sameUnreadBatch: Boolean = false, occurrenceId: String? = null,
@@ -497,6 +540,7 @@ object AutoReplyEngine {
         if (!AiReply.ready(cfg)) return AiDecision(false, "AI 未配置或网络未允许")
         if (isGroup == true) {
             if (cfg.aiGroupMode == 0) return AiDecision(false, "你的设置是不回复群聊")
+            GroupReplyRuntime.participationBlock(chat, groupTurn?.action)?.let { return AiDecision(false, it) }
             GroupReplyRuntime.load(cfg)
             if (GroupReplyRuntime.recoveryBlocked(System.currentTimeMillis())) return AiDecision(false, "群额度记录异常，暂缓一小时")
             val mentioned = mentionEvidence || MentionDetector.mentionsInChat(text, chat, cfg.myNickname)

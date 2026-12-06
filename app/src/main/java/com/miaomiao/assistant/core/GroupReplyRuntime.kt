@@ -8,6 +8,15 @@ import kotlin.random.Random
 
 /** Send-confirmed quotas survive service/process restarts; samples remain transient. */
 object GroupReplyRuntime {
+    private val mentionPriority = LinkedHashSet<String>()
+    @Synchronized fun noteMentionPriority(chat: String, pending: Boolean) {
+        if (pending) mentionPriority.add(chat) else mentionPriority.remove(chat)
+        while (mentionPriority.size > 50) mentionPriority.remove(mentionPriority.first())
+    }
+    @Synchronized fun participationBlock(chat: String, action: GroupParticipationPolicy.Action?): String? =
+        if (chat in mentionPriority && action in setOf(GroupParticipationPolicy.Action.FOLLOW, GroupParticipationPolicy.Action.INTERJECT))
+            "尚有 @ 原文待处理，暂停插话和队形" else null
+    @Synchronized fun clearMentionPriority() { mentionPriority.clear() }
     val samples = GroupConversationSamples()
     val replies = AiGroupGate()
     val interjections = AiGroupGate()
@@ -35,6 +44,17 @@ object GroupReplyRuntime {
 
     @Volatile private var blockedUntil = 0L
     fun recoveryBlocked(now: Long): Boolean = now < blockedUntil
+
+    fun formationTurn(cfg: AppConfig, chat: String, now: Long, identity: String = chat): GroupParticipationPolicy.Decision? {
+        if (!cfg.aiEnabled || cfg.replyMode < 2 || cfg.aiGroupMode != 2 || cfg.aiGroupParticipation == 0 || !cfg.aiGroupFollowEnabled) return null
+        load(cfg)
+        if (recoveryBlocked(now) || PersonaProvider.reply(cfg).serious ||
+            samples.recent(chat, now).takeLast(10).any { GroupParticipationPolicy.quietScene(it.text) }) return null
+        val text = samples.formationCandidate(chat, now) ?: return null
+        if (formations.sinceLastSent(identity, now) < 300_000 ||
+            formationTexts.sinceLastSent(identity + "\u0000" + GroupParticipationPolicy.formationKey(text), now) < 600_000) return null
+        return GroupParticipationPolicy.Decision(GroupParticipationPolicy.Action.FOLLOW, "至少两位已确认成员、三次同文；直接复制原文", text)
+    }
 
     fun decide(cfg: AppConfig, chat: String, text: String, mentioned: Boolean, identity: String = chat): GroupParticipationPolicy.Decision {
         load(cfg)

@@ -1,6 +1,8 @@
-# QQ喵喵助手 Basic 1.3.78.105
+# QQ喵喵助手 Basic 1.3.78.106
 
-最新修复见 [群聊日志复核](docs/group-latest-log-fixes-20261206.md)：屏内 @ 先匹配、同群昵称证据、人格点名、小群队形及名单过滤。
+本轮屏外 @ 找回及队形复制见 [修复说明](docs/group-offscreen-formation-20261206.md)。
+
+上一轮修复见 [群聊日志复核](docs/group-latest-log-fixes-20261206.md)：屏内 @ 先匹配、同群昵称证据、人格点名、小群队形及名单过滤。
 
 QQ 原生“有人 @ 我”定位与真实群布局适配见 [USB 真机适配说明](docs/qq-mention-jump-20261206.md)。
 

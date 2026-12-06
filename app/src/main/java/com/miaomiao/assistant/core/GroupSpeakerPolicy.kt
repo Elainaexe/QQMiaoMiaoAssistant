@@ -70,15 +70,20 @@ object GroupSpeakerPolicy {
             if (parent !in nodes.indices || !visited.add(parent)) return SenderEvidence(null, "无同排头像描述")
             val row = nodes[parent]
             val b = row.bounds
-            if (b.bottom - b.top > maxOf(height / 3, node.bounds.bottom - node.bounds.top + height / 8) || b.top < bodyTop ||
+            if (row.className.contains("RecyclerView") || row.className.contains("ListView") ||
+                b.bottom - b.top > maxOf(height / 3, node.bounds.bottom - node.bounds.top + height / 8) ||
+                (b.top < bodyTop && (node.resourceId != "com.tencent.mobileqq:id/mjn" || b.bottom <= bodyTop)) ||
                 node.bounds.top < b.top || node.bounds.bottom > b.bottom) return SenderEvidence(null, "行过高或跨越消息区")
             if (row.visible || allowHidden) fromDescription(row.description)?.let { return SenderEvidence(it, "row-description") }
             val descendants = ArrayDeque<ChatPageReader.Node>()
             descendants.addAll(children[parent].orEmpty())
             val names = linkedSetOf<String>()
+            var messageBodies = 0
             var checked = 0
             while (descendants.isNotEmpty() && checked++ < 80) {
                 val child = descendants.removeFirst()
+                if (child.resourceId == "com.tencent.mobileqq:id/mjn" && child.text.isNotBlank()) messageBodies++
+                if (messageBodies > 1) return SenderEvidence(null, "祖先跨越多个消息行")
                 if ((child.visible || allowHidden) && child.bounds.left >= 0 &&
                     child.bounds.top >= b.top && child.bounds.bottom <= b.bottom) {
                     val description = child.description.trim()

@@ -4,6 +4,17 @@ package com.miaomiao.assistant.core
 object QqMentionJumpPolicy {
     private val labels = setOf("有人@我", "有人＠我", "[有人@我]")
 
+    /** A matching copy without an actual @ cannot consume QQ's outstanding mention button. */
+    fun needsNativeNavigation(buttonPresent: Boolean, candidate: UnreadMessageSelector.Bubble?,
+                              preview: String, nickname: String): Boolean {
+        if (!buttonPresent) return false
+        if (candidate == null) return true
+        if (MentionDetector.mentionsMe(candidate.text, nickname)) return false
+        val anchor = GroupSpeakerPolicy.preview(preview)?.body.orEmpty()
+        return !(Regex("[@＠][^\\s\\u2005\\u00a0@＠]+").containsMatchIn(anchor) &&
+            GroupMentionPolicy.matches(anchor, candidate.text))
+    }
+
     fun button(nodes: List<ChatPageReader.Node>, width: Int, height: Int, allowHidden: Boolean = false): ChatPageReader.Node? {
         if (width <= 0 || height <= 0) return null
         val candidates = nodes.filter { node ->
@@ -27,10 +38,10 @@ object QqMentionJumpPolicy {
             .sortedBy { it.top }.distinctBy { it.top / 24 to it.text }
         if (signature(bubbles) == before) return null
         val first = incoming.firstOrNull() ?: return null
-        if (first.top - viewportTop !in 0..(height / 12)) return null
+        if (first.top - viewportTop !in 0..(height / 6)) return null
         // Native QQ navigation identifies the current account even when the nickname setting is blank/outdated.
         // Still require an actual inline @ token, never the list badge or a generic numeric bubble.
-        val inlineMention = Regex("[@＠][^\\s@＠]+(?:\\s|$)").containsMatchIn(first.text) &&
+        val inlineMention = Regex("[@＠][^\\s\\u2005\\u00a0@＠]+(?:[\\s\\u2005\\u00a0]|$)").containsMatchIn(first.text) &&
             !Regex("[@＠]\\s*全体成员").containsMatchIn(first.text)
         return first.takeIf { MentionDetector.mentionsMe(it.text, nickname) || inlineMention }
     }

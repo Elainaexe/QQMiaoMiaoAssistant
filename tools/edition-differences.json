@@ -137,7 +137,8 @@
       "engine.sent-quota",
       "engine.ai-allowed",
       "engine.background-callback-signature",
-      "engine.group-rules"
+      "engine.group-rules",
+      "engine.local-formation"
     ],
     "core/ChatMonitor.kt": [
       "monitor.mention-open",
@@ -154,7 +155,11 @@
       "monitor.incoming-source-log",
       "monitor.background-cooldown",
       "monitor.background-result",
-      "monitor.background-callback"
+      "monitor.background-callback",
+      "monitor.formation-wait",
+      "monitor.formation-after-mention",
+      "monitor.formation-before-dispatch",
+      "monitor.formation-handoff"
     ]
   },
   "extraExactFiles": [
@@ -196,6 +201,7 @@
     "app/src/test/java/com/miaomiao/assistant/core/QqMentionJumpPolicyTest.kt",
     "app/src/test/resources/qq/qq-mention-before-20261206.xml",
     "app/src/test/resources/qq/qq-mention-jumped-20261206.xml",
-    "app/src/test/java/com/miaomiao/assistant/core/GroupLatestLogRegressionTest.kt"
+    "app/src/test/java/com/miaomiao/assistant/core/GroupLatestLogRegressionTest.kt",
+    "app/src/test/java/com/miaomiao/assistant/core/GroupOffscreenMentionRegressionTest.kt"
   ]
 }

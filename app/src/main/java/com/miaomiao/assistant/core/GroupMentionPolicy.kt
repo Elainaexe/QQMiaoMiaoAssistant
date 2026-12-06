@@ -26,12 +26,19 @@ object GroupMentionPolicy {
             it.sender == anchor.sender || anchor.body.trim().length >= 6
         }
     }
+
+    /** Once the account nickname is known, an actual @ body outranks a stale list preview. */
+    fun locateInline(bubbles: List<UnreadMessageSelector.Bubble>, width: Int, height: Int,
+                     nickname: String, alreadyReplied: (String) -> Boolean): UnreadMessageSelector.Bubble? =
+        bubbles.filter { it.top in 0 until height && it.left >= 0 && it.left < width * .45f && it.right > it.left &&
+            MentionDetector.mentionsMe(it.text, nickname) && !alreadyReplied(it.text) }
+            .distinctBy { it.top / 24 to it.text }.minByOrNull { it.top }
 }
 
 /** One retry within a minute, including when entering the page has cleared QQ's unread badge. */
 class PendingGroupMentions {
     data class Item(val preview: String, val evidence: String, val createdAt: Long, var attempts: Int = 0,
-                    var retryAt: Long = 0)
+                    var retryAt: Long = 0, var nativeRequired: Boolean = false)
     private val items = LinkedHashMap<String, Item>()
     @Synchronized fun offer(chat: String, preview: String, evidence: String, now: Long): Item {
         prune(now)
@@ -57,6 +64,15 @@ class PendingGroupMentions {
         return items[chat]?.let { it.preview == preview && (it.attempts >= 2 || now < it.retryAt) } ?: false
     }
     @Synchronized fun remove(chat: String) { items.remove(chat) }
+    @Synchronized fun requireNative(chat: String) { items[chat]?.nativeRequired = true }
+    @Synchronized fun requiresNative(chat: String, now: Long): Boolean {
+        prune(now)
+        return items[chat]?.nativeRequired == true
+    }
+    @Synchronized fun hasPending(chat: String, now: Long): Boolean {
+        prune(now)
+        return items[chat]?.let { it.attempts < 2 } == true
+    }
     @Synchronized fun clear() { items.clear() }
     private fun prune(now: Long) { items.entries.removeAll { now - it.value.createdAt !in 0..60_000 } }
 }

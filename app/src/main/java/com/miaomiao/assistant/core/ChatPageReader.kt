@@ -103,12 +103,28 @@ object ChatPageReader {
             it.editable && it.bounds.isOnScreen(width, height) && it.bounds.top >= height / 5
         }
         val inputTop = inputs.minOfOrNull { it.bounds.top } ?: return null
-        val bodyTop = messageViewport(nodes, width, height)?.top ?: (height / 5)
+        val viewport = messageViewport(nodes, width, height)
+        val bodyTop = viewport?.top ?: (height / 5)
+        // QQ keeps the full text of a partially clipped mjn bubble. Only that known
+        // message node, inside the confirmed list, may use intersection bounds.
+        fun clippedBody(node: Node): Boolean {
+            val b = node.bounds
+            if (viewport == null || node.resourceId != "com.tencent.mobileqq:id/mjn" ||
+                b.left < 0 || b.right > width || b.right <= b.left || b.bottom <= bodyTop || b.top >= inputTop) return false
+            var parent = node.parentIndex
+            repeat(12) {
+                if (parent !in nodes.indices) return false
+                val ancestor = nodes[parent]
+                if (ancestor.bounds == viewport && (ancestor.className.contains("RecyclerView") || ancestor.className.contains("ListView"))) return true
+                parent = ancestor.parentIndex
+            }
+            return false
+        }
         val content = nodes.filter {
-            !it.editable && it.bounds.isOnScreen(width, height) &&
+            !it.editable && (it.bounds.isOnScreen(width, height) || clippedBody(it)) &&
                 (it.text.isNotBlank() || it.description.isNotBlank()) &&
                 (it.bounds.bottom <= height / 10 ||
-                    (it.bounds.top >= bodyTop && it.bounds.bottom <= inputTop))
+                    (it.bounds.top >= bodyTop && it.bounds.bottom <= inputTop) || clippedBody(it))
         }
         val visibleContent = content.count { it.visible }
         // A single hidden label on an otherwise visible page is never rescued.
@@ -156,7 +172,16 @@ object ChatPageReader {
             }
             return false
         }
-        val bodyNodes = readable.filter { it.bounds.top >= bodyTop && it.bounds.bottom <= inputTop && !quoted(it) &&
+        fun insideMessage(node: Node): Boolean {
+            var parent = node.parentIndex
+            repeat(12) {
+                if (parent !in nodes.indices) return false
+                if (nodes[parent].resourceId == "com.tencent.mobileqq:id/mjn" && nodes[parent].text.isNotBlank()) return true
+                parent = nodes[parent].parentIndex
+            }
+            return false
+        }
+        val bodyNodes = readable.filter { ((it.bounds.top >= bodyTop && it.bounds.bottom <= inputTop) || clippedBody(it)) && !quoted(it) && !insideMessage(it) &&
             it.resourceId != "com.tencent.mobileqq:id/mjq" && it.resourceId != "com.tencent.mobileqq:id/mjs" }
 
         val childrenByParent = nodes.groupBy { it.parentIndex }
@@ -179,9 +204,9 @@ object ChatPageReader {
             }
             if (receiptText) continue
             if (text !in allTexts) allTexts.add(text)
-            if (node.leaf) {
+            if (node.leaf || node.resourceId == "com.tencent.mobileqq:id/mjn") {
                 val sender = GroupSpeakerPolicy.pageSenderEvidence(node, text, nodes, width, height, overlayBounds, childrenByParent)
-                bubbles.add(UnreadMessageSelector.Bubble(text, node.bounds.top, node.bounds.left, node.bounds.right,
+                bubbles.add(UnreadMessageSelector.Bubble(text, maxOf(bodyTop, node.bounds.top), node.bounds.left, node.bounds.right,
                     sender.name, sender.source))
             }
         }
