@@ -697,6 +697,7 @@ class ChatMonitor {
     private var mentionScrollViewport: ChatPageReader.Bounds? = null
     private var mentionScrollGesture = false
     private var formationDiagnosticSignature = ""
+    private val formationDiagnosticThrottle = GroupDiagnosticThrottle()
 
     private data class MentionSearch(val waiting: Boolean = false, val failed: Boolean = false,
                                      val bubble: UnreadMessageSelector.Bubble? = null, val nativeJump: Boolean = false)
@@ -729,7 +730,7 @@ class ChatMonitor {
         if (inline == null && pendingGroupMentions.searchSuppressed(r.chatName, preview, now)) return MentionSearch(failed = true)
         if (!MentionDetector.hasEvidence(preview + " " + evidence, nickname) && !nativePresent &&
             !pendingGroupMentions.hasPending(r.chatName, now) && inline == null) return MentionSearch()
-        if (mentionSearchChat != r.chatName || mentionSearchPreview != preview) {
+        if (mentionSearchChat != r.chatName || !GroupMentionPolicy.sameSearchPreview(mentionSearchPreview, preview)) {
             mentionSearchChat = r.chatName
             mentionSearchPreview = preview
             mentionSearchStarted = now
@@ -846,6 +847,12 @@ class ChatMonitor {
             HistoryLog.add("AI 群 @ 定位[${r.chatName}]：${if (mentionSearchPages == 0) "屏内匹配命中（第 0 屏）" else "上翻 $mentionSearchPages 屏命中"}；发言人=${found.sender ?: "未知"}；正文=${found.text.take(40)}")
             return MentionSearch(bubble = found)
         }
+        GroupMentionPolicy.unsearchableReason(preview, nickname)?.let { reason ->
+            val retry = pendingGroupMentions.failed(r.chatName, now)
+            HistoryLog.add("AI 群 @ 未定位[${r.chatName}]：屏内未命中原因=$reason；缺少可匹配原文，不上翻、不猜屏底消息；" +
+                if (retry) "保留待办，等待 QQ 原生入口或更完整正文" else "两次未定位，同一预览及截断变体十分钟内不再搜索；新 @ 信号可重试")
+            return MentionSearch(failed = true)
+        }
         if (now - mentionSearchScrolledAt < 650 && mentionSearchPages > 0) return MentionSearch(waiting = true)
         val signature = QqMentionJumpPolicy.signature(r.visibleBubbles)
         if (mentionSearchPages > 0 && signature == mentionScrollBefore && !mentionScrollGesture &&
@@ -904,7 +911,7 @@ class ChatMonitor {
             }
         }
         val retry = pendingGroupMentions.failed(r.chatName, now)
-        HistoryLog.add("AI 群 @ 未定位[${r.chatName}]：已上翻 $mentionSearchPages 屏；${if (retry) "保留 60 秒待办，再试一次" else "两次失败，同一预览十分钟内不再翻屏；新 @ 信号可重试"}；不回复屏底其他人的消息")
+        HistoryLog.add("AI 群 @ 未定位[${r.chatName}]：已上翻 $mentionSearchPages 屏；${if (retry) "保留 60 秒待办，再试一次" else "两次失败，同一预览及截断变体十分钟内不再翻屏；新 @ 信号可重试"}；不回复屏底其他人的消息")
         return MentionSearch(failed = true)
     }
     private fun groupPriorityBlock(svc: QQAccessibilityService, r: ScanResult): String? {
@@ -1073,6 +1080,8 @@ class ChatMonitor {
     fun resetListBaseline() {
     // COMMON-BEGIN: monitor.mention-reset
         pendingGroupMentions.clear()
+        formationDiagnosticThrottle.clear()
+        formationDiagnosticSignature = ""
         GroupReplyRuntime.samples.clear()
         GroupReplyRuntime.clearMentionPriority()
         MentionDetector.clearConfirmedNames()
@@ -2226,7 +2235,9 @@ class ChatMonitor {
             val sampleSignature = r.chatName + QqMentionJumpPolicy.signature(r.visibleBubbles)
             if (cfg.aiGroupFollowEnabled && sampleSignature != formationDiagnosticSignature) {
                 formationDiagnosticSignature = sampleSignature
-                HistoryLog.add("AI 群队形[${r.chatName}]：${GroupReplyRuntime.formationDiagnostic(cfg, r.chatName, now)}")
+                val diagnostic = GroupReplyRuntime.formationDiagnostic(cfg, r.chatName, now)
+                if (formationDiagnosticThrottle.shouldLog(r.chatName, diagnostic.substringBefore('；'), now))
+                    HistoryLog.add("AI 群队形[${r.chatName}]：$diagnostic")
             }
         }
     // COMMON-END: monitor.group-samples

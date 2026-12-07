@@ -48,3 +48,19 @@ object GroupReplyPolicy {
         return allowed
     }
 }
+
+/** Suppress repeated diagnostics per chat/reason; changing a decision is still reported immediately. */
+class GroupDiagnosticThrottle {
+    private data class Entry(val reason: String, val at: Long)
+    private val entries = LinkedHashMap<String, Entry>()
+
+    @Synchronized fun shouldLog(chat: String, reason: String, now: Long): Boolean {
+        val old = entries[chat]
+        if (old != null && old.reason == reason && now - old.at in 0 until 30_000L) return false
+        entries[chat] = Entry(reason, now)
+        while (entries.size > 50) entries.remove(entries.keys.first())
+        return true
+    }
+
+    @Synchronized fun clear() { entries.clear() }
+}

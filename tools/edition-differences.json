@@ -219,6 +219,7 @@
     "app/src/test/resources/qq/qq-mention-jumped-20261206.xml",
     "app/src/test/java/com/miaomiao/assistant/core/GroupLatestLogRegressionTest.kt",
     "app/src/test/java/com/miaomiao/assistant/core/GroupOffscreenMentionRegressionTest.kt",
-    "app/src/test/java/com/miaomiao/assistant/core/GroupReleaseLogRegressionTest.kt"
+    "app/src/test/java/com/miaomiao/assistant/core/GroupReleaseLogRegressionTest.kt",
+    "app/src/test/java/com/miaomiao/assistant/core/RepeatedCorrectionTest.kt"
   ]
 }

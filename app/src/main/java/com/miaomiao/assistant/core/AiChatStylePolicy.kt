@@ -206,6 +206,13 @@ object AiChatStylePolicy {
         if (banter && opening.isNotEmpty() && recent.takeLast(2).any { BanterPolicy.openingKey(it) == opening }) {
             result += Issue("fixed_opening", "开场别和上一轮一样；换反问、拆漏洞、冷嘲或动作句起手，不要每轮都从同一个脏话开头。", weight = 5)
         }
+        // 被叫「鱼／肥鱼」时，模型容易每次都用「是鲸」纠正；连续两轮同一纠正算复读。
+        if (banter && persona.id == "bigfish" && !persona.customized && !persona.serious && !seriousRequest(incoming) &&
+            corrected(answer) && recent.lastOrNull()?.let(::corrected) == true) {
+            result += Issue("repeated_correction",
+                "上一轮已经纠正过「是鲸／不是鱼」，这轮别再重复同一句身份纠正；换成反问（哪只眼看出来的）、顶着骂回去、或干脆只接后半句。",
+                weight = 6)
+        }
         if (banter && !persona.serious && !persona.customized && !seriousRequest(incoming) && banterLevel >= BanterPolicy.NORMAL) {
             val recentWords = BanterPolicy.recentProfanity(recent)
             if (recentWords.isNotEmpty()) {
@@ -348,6 +355,10 @@ object AiChatStylePolicy {
         return (content + role).takeIf { it.isNotBlank() }
             ?.plus("待修稿已经合适就保留；否则改好后只交付最终正文，不写评语、分析、评分或改动说明。")
     }
+
+    /** 被叫鱼时常见的固定身份纠正；只用于判断复读，不封禁这句话本身。 */
+    private val correctionOpening = Regex("^(?:(?:哼|啊什么|喂)[，,、。！!：: ]*)?(?:(?:本鱼|我)(?:才)?)?(?:是鲸|不是鱼|鲸(?:才)?不是鱼|你才是鱼)")
+    private fun corrected(answer: String): Boolean = correctionOpening.containsMatchIn(answer.trimStart())
 
     /** 仅兜住少量明确的直接攻击；完整语义仍依赖提示与审稿，不按孤立敏感词封禁。 */
     fun directAttack(answer: String): Boolean {

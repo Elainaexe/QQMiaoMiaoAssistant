@@ -449,6 +449,7 @@ object AutoReplyEngine {
                 val aiPersona = PersonaProvider.reply(cfg)
     // COMMON-BEGIN: engine.group-generation
                 val bubblePlan = AiBubblePolicy.plan(cfg.aiMultiBubble && isGroup != true, burst?.texts?.size ?: 1, maxBubbles = cfg.aiMaxBubbles)
+                if (isGroup == true) HistoryLog.add("AI 群回复[$chatName]：本轮正文 ${burst?.texts?.size ?: 1} 条；一次完整回复 1 条；优先已定位的 @，其余普通消息取最新来信")
     // COMMON-END: engine.group-generation
                 var aiFailure: AiFailurePolicy.Failure? = null
                 val generateReply = { AiReply.generate(cfg, text, chatName, isGroup, personaSnapshot = aiPersona, burst = burst,

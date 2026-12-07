@@ -4,6 +4,63 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class GroupOffscreenMentionRegressionTest {
+    @Test fun clippedPreviewVariantsSharePendingAttemptsAndFailedSearchBudget() {
+        val pending = PendingGroupMentions()
+        val short = "[有人@我]甲：低"
+        val long = "甲: 低温蜡烛的破碎: [动画…"
+        val item = pending.offer("群", short, "[有人@我]", 1000)
+        assertTrue(pending.failed("群", 2000))
+        assertTrue(pending.waiting("群", long, 3000))
+        assertSame(item, pending.offer("群", long, "[有人@我]", 7000))
+        assertFalse(pending.failed("群", 8000))
+        assertTrue(pending.searchSuppressed("群", long, 61_001))
+        assertTrue(pending.searchSuppressed("群", short, 61_001))
+        assertFalse(pending.searchSuppressed("群", "甲: 全新问题", 61_001))
+        assertFalse(pending.searchSuppressed("群", "乙: 低温蜡烛的破碎", 61_001))
+        assertFalse(pending.searchSuppressed("另一个群", long, 61_001))
+    }
+
+    @Test fun similarCompletePreviewsAndDifferentRecipientsRemainIndependent() {
+        assertTrue(GroupMentionPolicy.sameSearchPreview("甲: 你好这是原…", "甲：你好这是原来的内容"))
+        assertFalse(GroupMentionPolicy.sameSearchPreview("甲: 今天吃饭", "甲: 今天吃饭了吗"))
+        assertFalse(GroupMentionPolicy.sameSearchPreview("甲: @乙 在吗…", "甲: @丙 在吗"))
+        assertFalse(GroupMentionPolicy.sameSearchPreview("未知", "未知的人"))
+    }
+
+    @Test fun nativeAndKnownNicknameSearchesRemainAvailableWithClippedOrMediaPreviews() {
+        for (preview in listOf("甲: 低", "甲: ", "甲: [动画表情]", "甲: [图片]", "只有标题")) {
+            assertNotNull(preview, GroupMentionPolicy.unsearchableReason(preview, ""))
+            assertNull(GroupMentionPolicy.unsearchableReason(preview, "助手"))
+        }
+        assertNull(GroupMentionPolicy.unsearchableReason("甲: @助手 在吗", ""))
+        assertNull(GroupMentionPolicy.unsearchableReason("甲: 完整可比对的正文", ""))
+        // A short exact body remains usable when visible and attributed to the same sender.
+        assertEquals("低", GroupMentionPolicy.locate("甲: 低", listOf(bubble("低")), 1080, 2344)?.text)
+        assertNull(GroupMentionPolicy.locate("甲: 低", listOf(bubble("低", "乙")), 1080, 2344))
+    }
+
+    @Test fun freshMentionSignalResetsEvenTheFirstAttemptAndKeepsOtherChatsIsolated() {
+        val pending = PendingGroupMentions()
+        pending.observeListSignal("群", "[有人@我]", 1, 1000)
+        pending.offer("群", "甲: 低", "[有人@我]", 1000)
+        pending.failed("群", 2000)
+        pending.observeListSignal("群", "[有人@我]", 2, 3000)
+        assertFalse(pending.waiting("群", "甲: 低", 3000))
+        assertEquals(0, pending.offer("群", "甲: 低", "[有人@我]", 3000).attempts)
+    }
+
+    @Test fun formationDiagnosticThrottleIsPerChatAndReasonAndResetsOnStop() {
+        val throttle = GroupDiagnosticThrottle()
+        assertTrue(throttle.shouldLog("甲群", "未启用", 1000))
+        assertFalse(throttle.shouldLog("甲群", "未启用", 2000))
+        assertTrue(throttle.shouldLog("乙群", "未启用", 2000))
+        assertFalse(throttle.shouldLog("甲群", "未启用", 30_999))
+        assertTrue(throttle.shouldLog("甲群", "未启用", 31_000))
+        assertTrue(throttle.shouldLog("甲群", "队形可跟", 31_001))
+        throttle.clear()
+        assertTrue(throttle.shouldLog("甲群", "队形可跟", 31_002))
+    }
+
     @Test fun failedSearchOutlivesPendingButExpiresAndDoesNotBlockOtherPreviews() {
         val pending = PendingGroupMentions()
         pending.offer("群", "甲: 原文", "[有人@我]", 1000)

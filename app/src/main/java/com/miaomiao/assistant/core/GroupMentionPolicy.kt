@@ -5,6 +5,35 @@ object GroupMentionPolicy {
     private val ws = Regex("[\\s\\u2005\\u00a0]+")
     private fun body(text: String) = text.trim().replace(ws, " ")
 
+    /** A clipped list row can expose a different length on the next visit. Keep its retry budget. */
+    fun sameSearchPreview(first: String, second: String): Boolean {
+        if (body(first) == body(second)) return true
+        val a = GroupSpeakerPolicy.preview(first) ?: return false
+        val b = GroupSpeakerPolicy.preview(second) ?: return false
+        if (a.sender != b.sender) return false
+        val aRecipient = MentionDetector.singleRecipient(a.body)
+        val bRecipient = MentionDetector.singleRecipient(b.body)
+        if (aRecipient != null && bRecipient != null && aRecipient != bRecipient) return false
+        fun prefix(value: String) = body(value).removeSuffix("...").removeSuffix("…").trimEnd()
+        val left = prefix(a.body)
+        val right = prefix(b.body)
+        fun clipped(value: String, prefix: String) = prefix.length <= 1 || value.trimEnd().endsWith("...") || value.trimEnd().endsWith("…")
+        return (left.startsWith(right) && clipped(b.body, right)) ||
+            (right.startsWith(left) && clipped(a.body, left))
+    }
+
+    /** Used only after visible matching and QQ native navigation have had their chance.
+     * A known account name still allows searching actual inline @ bubbles, even with a short preview. */
+    fun unsearchableReason(preview: String, nickname: String): String? {
+        if (nickname.isNotBlank()) return null
+        val anchor = GroupSpeakerPolicy.preview(preview) ?: return "预览无可识别发言人且本群昵称未确认"
+        if (MentionDetector.singleRecipient(anchor.body) != null) return null
+        if (MessageDescriptionParser.mediaPreview(anchor.body) != null) return "预览只有媒体标签且本群昵称未确认"
+        if (body(anchor.body).removeSuffix("...").removeSuffix("…").trimEnd().length < 2)
+            return "预览正文过短且本群昵称未确认"
+        return null
+    }
+
     fun matches(preview: String, incoming: String): Boolean {
         val expected = body(preview).removeSuffix("...").removeSuffix("…").trimEnd()
         // Compare the same representation on both sides. Stripping only the bubble's
@@ -68,18 +97,18 @@ class PendingGroupMentions {
         val previous = signals.put(chat, signal)
         if (previous != null && signal.mentioned && (!previous.mentioned || signal.unread > previous.unread)) {
             failures.remove(chat)
-            if (items[chat]?.attempts == 2) items.remove(chat)
+            if ((items[chat]?.attempts ?: 0) > 0) items.remove(chat)
         }
         while (signals.size > 50) signals.remove(signals.keys.first())
     }
     @Synchronized fun searchSuppressed(chat: String, preview: String, now: Long): Boolean {
         prune(now)
-        return failures[chat]?.preview == preview
+        return failures[chat]?.let { GroupMentionPolicy.sameSearchPreview(it.preview, preview) } == true
     }
     @Synchronized fun offer(chat: String, preview: String, evidence: String, now: Long): Item {
         prune(now)
         val old = items[chat]
-        if (old != null && old.preview == preview) return old
+        if (old != null && GroupMentionPolicy.sameSearchPreview(old.preview, preview)) return old
         return Item(preview, evidence, now).also {
             items[chat] = it
             while (items.size > 50) items.remove(items.keys.first())
@@ -101,8 +130,8 @@ class PendingGroupMentions {
     }
     @Synchronized fun waiting(chat: String, preview: String, now: Long): Boolean {
         prune(now)
-        return failures[chat]?.preview == preview ||
-            (items[chat]?.let { it.preview == preview && (it.attempts >= 2 || now < it.retryAt) } ?: false)
+        return failures[chat]?.let { GroupMentionPolicy.sameSearchPreview(it.preview, preview) } == true ||
+            (items[chat]?.let { GroupMentionPolicy.sameSearchPreview(it.preview, preview) && (it.attempts >= 2 || now < it.retryAt) } ?: false)
     }
     @Synchronized fun remove(chat: String) { items.remove(chat) }
     @Synchronized fun requireNative(chat: String) { items[chat]?.nativeRequired = true }
