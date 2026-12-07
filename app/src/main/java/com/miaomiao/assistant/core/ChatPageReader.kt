@@ -190,7 +190,11 @@ object ChatPageReader {
         for (node in bodyNodes) {
             // Avatar accessibility names identify the speaker; they are never incoming message text.
             if (node.text.isBlank() && node.description.trim().endsWith("的头像")) continue
-            val text = bodyText(node)
+            val rawText = bodyText(node)
+            // Keep a rejection at the newest position so selection cannot fall back
+            // to an older human message when a card exposes its buttons or grid cells.
+            val text = if (rawText.isNotEmpty() && GroupAutomationPolicy.isCardNode(node, nodes, height))
+                GroupAutomationPolicy.CARD_PREFIX + rawText else rawText
             val receiptText = MessageDescriptionParser.isAutomaticReceipt(text)
             // 卡片内部可能另有 icon/查看详情节点，不能让这些子节点成为最新来信。
             if (!receiptText && receipts.any { receipt ->

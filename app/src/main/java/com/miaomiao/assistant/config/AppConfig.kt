@@ -703,6 +703,10 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         set(v) = sp.edit().putString("ai_meme_scope", if (v == "all") "all" else "general").apply()
     // COMMON-END: config.meme
     // COMMON-BEGIN: config.group-participation
+    /** Local QQ group display names; excluded from exports like local aliases. */
+    var groupIgnoredSenders: List<String>
+        get() = com.miaomiao.assistant.core.GroupAutomationPolicy.names(sp.getString("group_ignored_senders", "").orEmpty())
+        set(v) = sp.edit().putString("group_ignored_senders", com.miaomiao.assistant.core.GroupAutomationPolicy.names(v.joinToString("\n")).joinToString("\n")).apply()
     /** Local account aliases; deliberately excluded from configuration/card exports. */
     var aiGroupAliases: List<String>
         get() = com.miaomiao.assistant.core.GroupParticipationPolicy.aliases(sp.getString("ai_group_aliases", "").orEmpty())

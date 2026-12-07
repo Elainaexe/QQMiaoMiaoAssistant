@@ -780,6 +780,8 @@ class ChatMonitor {
         // Find candidates first, but a plain copied body must not consume QQ's
         // native outstanding-mention signal. The button may point to a different message.
         val candidate = inline ?: GroupMentionPolicy.locate(preview, r.visibleBubbles, r.screenWidth, r.screenHeight)
+            ?: GroupMentionPolicy.locateBadgeTail(preview, evidence, r.visibleBubbles, r.screenWidth, r.screenHeight,
+                lastOpenedUnreadCount, nickname)
         val latest = UnreadMessageSelector.latestIncoming(r.visibleBubbles, r.screenWidth, r.screenHeight)
         val anchor = GroupSpeakerPolicy.preview(preview)
         val directSender = latest?.let { GroupSpeakerPolicy.resolveIncoming(it, true, r.visibleBubbles, r.screenWidth, r.screenHeight, preview) }
@@ -2216,7 +2218,8 @@ class ChatMonitor {
         if (r.isGroup == true) GroupReplyRuntime.noteMentionPriority(r.chatName, groupPriorityBlock(svc, r) != null)
         if (r.isGroup == true && mentionSearchPages == 0 && mentionJumpAt == 0L) {
             GroupReplyRuntime.samples.observe(r.chatName,
-                r.visibleBubbles.filterNot { svc.isRecentAssistantMessage(it.text, r.chatName) || it.text == svc.lastWrittenText() },
+                r.visibleBubbles.filterNot { svc.isRecentAssistantMessage(it.text, r.chatName) || it.text == svc.lastWrittenText() ||
+                    GroupAutomationPolicy.reason(it.text, it.sender, cfg.groupIgnoredSenders) != null },
                 r.screenWidth, r.screenHeight, now, if (openedFromList) lastOpenedUnreadCount else 0)
             val sampleSignature = r.chatName + QqMentionJumpPolicy.signature(r.visibleBubbles)
             if (cfg.aiGroupFollowEnabled && sampleSignature != formationDiagnosticSignature) {
@@ -2407,6 +2410,18 @@ class ChatMonitor {
                 return
             }
     // COMMON-BEGIN: monitor.formation-before-dispatch
+            val automated = if (r.isGroup == true) GroupAutomationPolicy.reason(incomingText, sender, cfg.groupIgnoredSenders) else null
+            if (automated != null) {
+                if (priority.bubble != null) pendingGroupMentions.remove(r.chatName)
+                QqPendingMessages.takeText(r.chatName)
+                markNoReplyRowCooldown(r.chatName, now, openedListContentKey)
+                clearOpenedListContext()
+                openedFromList = false
+                rebaselineAfterReply()
+                HistoryLog.add("自动回复：群消息跳过（$automated）；不请求 AI、不走规则或备用话术")
+                backToList(svc)
+                return
+            }
             if (priority.bubble == null && !mentionEvidence && tryVisibleGroupFormation(svc, cfg, r, now)) return
     // COMMON-END: monitor.formation-before-dispatch
             if (AutoReplyEngine.replyCooldownRemainingMs(cfg, r.chatName, now) > 0L) {
@@ -2879,11 +2894,13 @@ class ChatMonitor {
             return null
         }
         val nonTextReason = MessageDescriptionParser.nonTextPreviewReason(preview)
+    // COMMON-BEGIN: monitor.group-preview-filter
         val previewSkipReason = nonTextReason
-            ?: MessageDescriptionParser.robotCommandReason(preview)
+            ?: MessageDescriptionParser.robotCommandReason(preview, manualVerdict(name) ?: rememberedVerdict(name))
             ?: descs.asSequence().mapNotNull { desc ->
-                MessageDescriptionParser.robotCommandReasonFromDescription(desc)
+                MessageDescriptionParser.robotCommandReasonFromDescription(desc, manualVerdict(name) ?: rememberedVerdict(name))
             }.firstOrNull()
+    // COMMON-END: monitor.group-preview-filter
         val allowNonTextPrivate = MessageDescriptionParser.mediaPreview(preview) == MessageDescriptionParser.MediaPreview.IMAGE &&
             replyToNonTextPrivateCache &&
             scopeCache != AppConfig.SCOPE_GROUP &&

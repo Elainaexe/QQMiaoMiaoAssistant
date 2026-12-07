@@ -41,7 +41,7 @@ object MessageDescriptionParser {
     }
 
     fun isAutomaticReceipt(text: String): Boolean =
-        isFileTransferStatus(text) || isSystemCard(text) || isSystemNotice(text)
+        text.startsWith(GroupAutomationPolicy.CARD_PREFIX) || isFileTransferStatus(text) || isSystemCard(text) || isSystemNotice(text)
 
     fun isChatUiText(text: String): Boolean {
         val value = text.trim()
@@ -176,7 +176,9 @@ object MessageDescriptionParser {
     }
 
     /** Common group-bot commands have no useful conversational response. */
-    fun robotCommandReason(preview: String): String? {
+    fun robotCommandReason(preview: String, isGroup: Boolean? = null): String? {
+        val body = GroupSpeakerPolicy.preview(preview)?.body ?: preview
+        if (isGroup == true) GroupAutomationPolicy.reason(body)?.let { return it }
         val text = preview.trim().replace(" ", "")
         val commands = setOf("今日老婆", "更多功能", "签到", "抽签")
         val command = commands.firstOrNull {
@@ -187,13 +189,13 @@ object MessageDescriptionParser {
     }
 
     /** Same check when the command is also classified as QQ chrome (for example `签到`). */
-    fun robotCommandReasonFromDescription(description: String): String? {
+    fun robotCommandReasonFromDescription(description: String, isGroup: Boolean? = null): String? {
         val parts = description.split(',', '，').map { it.trim() }
         val unreadIndex = parts.indexOfFirst { it.matches(UNREAD) }
         val candidates = if (unreadIndex >= 0) parts.drop(unreadIndex + 1) else parts.drop(1)
         return candidates
             .firstOrNull { it.isNotBlank() && !it.matches(TIME) && it != "消息" }
-            ?.let(::robotCommandReason)
+            ?.let { robotCommandReason(it, isGroup) }
     }
 
     /** QQ 生成的互动记录可以触发既有互动回复，但不能成为个人档案。 */

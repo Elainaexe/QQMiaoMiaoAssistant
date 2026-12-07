@@ -163,7 +163,8 @@
       "monitor.formation-after-mention",
       "monitor.formation-before-dispatch",
       "monitor.formation-handoff",
-      "monitor.announcement-recovery"
+      "monitor.announcement-recovery",
+      "monitor.group-preview-filter"
     ],
     "service/QQAccessibilityService.kt": [
       "service.announcement-classification",
@@ -210,6 +211,7 @@
     "app/src/test/resources/qq/qq-mention-before-20261206.xml",
     "app/src/test/resources/qq/qq-mention-jumped-20261206.xml",
     "app/src/test/java/com/miaomiao/assistant/core/GroupLatestLogRegressionTest.kt",
-    "app/src/test/java/com/miaomiao/assistant/core/GroupOffscreenMentionRegressionTest.kt"
+    "app/src/test/java/com/miaomiao/assistant/core/GroupOffscreenMentionRegressionTest.kt",
+    "app/src/test/java/com/miaomiao/assistant/core/GroupReleaseLogRegressionTest.kt"
   ]
 }

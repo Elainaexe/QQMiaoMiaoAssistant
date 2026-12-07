@@ -143,3 +143,7 @@ D:/.gradle 等既有缓存只做读取核对；未覆盖、移动或删除其它
 ## 群公告与全群模式（2026-12-06）
 
 群模式 3 表示“无限制”：两版共享 GroupReplyPolicy 的 AI 名单判定与普通文字参与，规则名单另算。保存原白名单设置，切回旧模式恢复作用。新共用区域覆盖配置/UI/启动状态、ChatMonitor 公告恢复及 QQAccessibilityService 公告检测。右上角未读数和无标签按钮不独立提供 @ 证据；公告只执行有界 BACK。完整依据、边界与复测见 [修复说明](../docs/group-unrestricted-announcement-20261206.md)。
+
+## 屏内 @ 与群机器人过滤（2026-12-07）
+
+两版共用 GroupAutomationPolicy、空正文预览的 @ 定位、底部原生入口、卡片读取边界，以及本机忽略成员配置/UI。新增群聊预过滤区域防止列表入口漂移，扩展过滤仅对已确认群聊生效，私聊沿用原判定。回归测试纳入 extraExactFiles。详细依据及手机复测见 [发布复核说明](../docs/group-mention-bot-release-20261207.md)。

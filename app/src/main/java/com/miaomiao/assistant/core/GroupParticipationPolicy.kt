@@ -145,7 +145,7 @@ class GroupConversationSamples {
                               height: Int, now: Long, unread: Int = 0) {
         val visible = bubbles.filter { it.top in 0 until height && it.left >= 0 && it.left < width * .45f &&
             it.right > it.left && !MessageDescriptionParser.isChatUiText(it.text) &&
-            !MessageDescriptionParser.isAutomaticReceipt(it.text) }
+            !MessageDescriptionParser.isAutomaticReceipt(it.text) && GroupAutomationPolicy.reason(it.text, it.sender) == null }
             .sortedBy { it.top }.distinctBy { it.top / 24 to it.text.trim() }.takeLast(12)
             .map { GroupSpeakerPolicy.cleanName(it.sender) to it.text.trim() }
         if (visible.isEmpty()) return

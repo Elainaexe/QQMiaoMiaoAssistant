@@ -131,6 +131,17 @@ object AutoReplyEngine {
     ) {
     // COMMON-BEGIN: engine.group-speaker
         val speaker = sender.takeIf { isGroup == true }?.let(GroupSpeakerPolicy::cleanName)
+        if (isGroup == true) {
+            val blocked = GroupAutomationPolicy.reason(text, speaker ?: burst?.senders?.lastOrNull(), cfg.groupIgnoredSenders)
+                ?: burst?.texts?.mapIndexedNotNull { index, item ->
+                    GroupAutomationPolicy.reason(item, burst.senders.getOrNull(index), cfg.groupIgnoredSenders)
+                }?.firstOrNull()
+            if (blocked != null) {
+                HistoryLog.add("自动回复跳过：$blocked；群机器人过滤在所有群聊方式下生效")
+                onBackgroundSkip()
+                return
+            }
+        }
         if (speaker != null && burst == null && text.isNotBlank()) {
             onNewMessage(svc, cfg, text, chatName, isGroup, sameUnreadBatch, occurrenceId, forceFallback, mentionEvidence,
                 IncomingBurst(listOf(text), listOf(occurrenceId.orEmpty()), "group_speaker", true, 0, listOf(speaker)),

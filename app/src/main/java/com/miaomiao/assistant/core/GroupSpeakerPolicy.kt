@@ -3,6 +3,7 @@ package com.miaomiao.assistant.core
 /** Attribution requires matching message evidence, never just a colon somewhere in a group chat. */
 object GroupSpeakerPolicy {
     data class Preview(val sender: String, val body: String)
+    private val emptySenderPrefix = Regex("^([^:：\\r\\n]{1,40})[:：]\\s*$")
 
     fun cleanName(value: String?): String? = value?.trim()?.takeIf {
         it.length in 1..40 && it.none(Char::isISOControl) && ChatMemoryPolicy.safeText(it) &&
@@ -11,7 +12,9 @@ object GroupSpeakerPolicy {
 
     fun preview(value: String): Preview? {
         val raw = value.trim().removePrefix("[有人@我]").trimStart()
-        val name = ChatTypeClassifier.senderName(raw)?.let(::cleanName) ?: return null
+        val emptyBodySender = emptySenderPrefix.matchEntire(raw)?.groupValues?.get(1)
+            ?.takeUnless { it.all(Char::isDigit) }
+        val name = (ChatTypeClassifier.senderName(raw) ?: emptyBodySender)?.let(::cleanName) ?: return null
         val separator = raw.indexOfFirst { it == ':' || it == '：' }
         return Preview(name, raw.substring(separator + 1).trim())
     }

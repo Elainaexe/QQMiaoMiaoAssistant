@@ -157,6 +157,7 @@ class MainActivity : Activity() {
     private lateinit var cbGroupFollow: CheckBox
     private lateinit var cbGroupInterject: CheckBox
     private lateinit var etGroupAliases: EditText
+    private lateinit var etGroupIgnoredSenders: EditText
     // COMMON-END: ui.group-fields
     private lateinit var aiGroupModeGroup: RadioGroup
     private lateinit var cbAiPrivateOnly: CheckBox
@@ -1028,6 +1029,10 @@ class MainActivity : Activity() {
         etGroupAliases = EditText(this).apply { hint = "例：肥鱼鱼\n小鲸鱼"; minLines = 2; maxLines = 3 }
         p.addView(etGroupAliases)
         p.addView(hint("至少两个字；也会识别当前人格自带称呼。只保存在本机，不随配置或人格卡导出。只回复 @ 模式仍必须有真实 @。"))
+        p.addView(sectionTitle("忽略这些群机器人／成员（每行一个完整昵称）"))
+        etGroupIgnoredSenders = EditText(this).apply { hint = "填写机器人实际显示的昵称"; minLines = 2; maxLines = 4 }
+        p.addView(etGroupIgnoredSenders)
+        p.addView(hint("完整昵称匹配，最多 50 个；同名成员也会被忽略。所有群聊方式、规则和备用话术均生效，含 @。只保存在本机；无法识别发言人时仍按正文过滤签到回执、训练指令和互动卡片。普通机器人聊天请填昵称，不能仅凭说话口吻可靠识别。"))
         p.addView(checkBox("允许跟队形：至少两人、三次复制同一句话").also { cbGroupFollow = it })
         p.addView(checkBox("允许偶尔插话：名单群热聊时参与一句").also { cbGroupInterject = it })
         p.addView(hint("先定位 @ 原消息，需要时先用 QQ 原生入口定位屏外 @，再最多上翻六屏／十秒；找不到会短暂保留再试一次，不拿旧预览冒充正文。只回 @ 模式仍严格只回 @。标准策略不再见未读就答；队形只复制不超过 80 字的原文，支持换行，不跟纯数字、+1、单表情，三分钟最多一次，同文十分钟不重复。同一已确认成员两分钟内呼叫后的‘怎么不理人’可承接：距上次回复至少 30 秒，同句五分钟只回一次，仍受防刷屏和小时上限限制。插话只在启用群名单限制时生效，热聊概率 15%，距上次插话至少 90 秒、距上次 AI 至少 60 秒，同时遵守更长的自设间隔，独立每小时两次。群聊 AI 一次发完整；规则和固定备用话术不占群 AI 次数，仍受全局发送限制。"))
@@ -1464,6 +1469,7 @@ class MainActivity : Activity() {
             cbGroupFollow.isChecked = cfg.aiGroupFollowEnabled
             cbGroupInterject.isChecked = cfg.aiGroupInterjectEnabled
             etGroupAliases.setText(cfg.aiGroupAliases.joinToString("\n"))
+            etGroupIgnoredSenders.setText(cfg.groupIgnoredSenders.joinToString("\n"))
         }
     // COMMON-END: ui.group-load
         if (::etAiGroupCooldown.isInitialized) etAiGroupCooldown.setText(cfg.aiGroupCooldownSec.toString())
@@ -1629,6 +1635,7 @@ class MainActivity : Activity() {
             cfg.aiGroupFollowEnabled = cbGroupFollow.isChecked
             cfg.aiGroupInterjectEnabled = cbGroupInterject.isChecked
             cfg.aiGroupAliases = com.miaomiao.assistant.core.GroupParticipationPolicy.aliases(etGroupAliases.text.toString())
+            cfg.groupIgnoredSenders = com.miaomiao.assistant.core.GroupAutomationPolicy.names(etGroupIgnoredSenders.text.toString())
         }
     // COMMON-END: ui.group-save
         if (::etAiGroupCooldown.isInitialized) cfg.aiGroupCooldownSec = etAiGroupCooldown.text.toString().toIntOrNull() ?: cfg.aiGroupCooldownSec

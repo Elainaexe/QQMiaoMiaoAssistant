@@ -6,12 +6,15 @@ object MentionDetector {
 
     /** Only call after QQ's badge/native navigation has identified this actual bubble. */
     @Synchronized fun confirmForChat(chat: String, incoming: String): String? {
-        val names = inlineName.findAll(unquoted(incoming)).map { it.groupValues[1] }.distinct().toList()
-        val name = names.singleOrNull()?.takeIf { it != "全体成员" }?.let(GroupSpeakerPolicy::cleanName) ?: return null
+        val name = singleRecipient(incoming) ?: return null
         confirmedNames[chat] = name
         while (confirmedNames.size > 50) confirmedNames.remove(confirmedNames.keys.first())
         return name
     }
+
+    fun singleRecipient(incoming: String): String? = inlineName.findAll(unquoted(incoming))
+        .map { it.groupValues[1] }.distinct().toList().singleOrNull()
+        ?.takeIf { it != "全体成员" }?.let(GroupSpeakerPolicy::cleanName)
 
     @Synchronized fun nicknameForChat(chat: String, configured: String): String =
         configured.trim().ifEmpty { confirmedNames[chat].orEmpty() }

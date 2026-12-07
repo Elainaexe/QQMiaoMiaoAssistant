@@ -27,6 +27,23 @@ object GroupMentionPolicy {
         }
     }
 
+    /** QQ may truncate the preview immediately after “sender:”. A single unread
+     * message plus that sender and one actual @ token identifies the visible tail.
+     * Multiple unread messages, unknown senders and configured other recipients fail closed. */
+    fun locateBadgeTail(preview: String, evidence: String, bubbles: List<UnreadMessageSelector.Bubble>,
+                        width: Int, height: Int, unread: Int, nickname: String): UnreadMessageSelector.Bubble? {
+        if (unread != 1 || !MentionDetector.hasEvidence(preview + " " + evidence, nickname)) return null
+        val anchor = GroupSpeakerPolicy.preview(preview) ?: return null
+        if (anchor.body.isNotBlank()) return null
+        val incoming = bubbles.filter { it.top in 0 until height && it.left >= 0 && it.left < width * .45f && it.right > it.left }
+            .distinctBy { Triple(it.top / 24, it.text, it.sender) }
+        val lastTop = incoming.maxOfOrNull { it.top } ?: return null
+        val tail = incoming.filter { it.top == lastTop }.singleOrNull() ?: return null
+        if (tail.sender != anchor.sender || MentionDetector.singleRecipient(tail.text) == null) return null
+        if (nickname.isNotBlank() && !MentionDetector.mentionsMe(tail.text, nickname)) return null
+        return tail
+    }
+
     /** Once the account nickname is known, an actual @ body outranks a stale list preview. */
     fun locateInline(bubbles: List<UnreadMessageSelector.Bubble>, width: Int, height: Int,
                      nickname: String, alreadyReplied: (String) -> Boolean): UnreadMessageSelector.Bubble? =

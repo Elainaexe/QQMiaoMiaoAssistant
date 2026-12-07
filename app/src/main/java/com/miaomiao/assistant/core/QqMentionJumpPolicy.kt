@@ -10,7 +10,11 @@ object QqMentionJumpPolicy {
         if (!buttonPresent) return false
         if (candidate == null) return true
         if (MentionDetector.mentionsMe(candidate.text, nickname)) return false
+        // A known account nickname must never be relearned from another recipient.
+        if (nickname.isNotBlank()) return true
         val anchor = GroupSpeakerPolicy.preview(preview)?.body.orEmpty()
+        if (anchor.isBlank() && GroupSpeakerPolicy.preview(preview)?.sender == candidate.sender &&
+            MentionDetector.singleRecipient(candidate.text) != null) return false
         return !(Regex("[@＠][^\\s\\u2005\\u00a0@＠]+").containsMatchIn(anchor) &&
             GroupMentionPolicy.matches(anchor, candidate.text))
     }
@@ -18,11 +22,13 @@ object QqMentionJumpPolicy {
     fun button(nodes: List<ChatPageReader.Node>, width: Int, height: Int, allowHidden: Boolean = false,
                confirmedMention: Boolean = false): ChatPageReader.Node? {
         if (width <= 0 || height <= 0) return null
+        val inputTop = nodes.filter { it.editable && it.bounds.isOnScreen(width, height) }
+            .minOfOrNull { it.bounds.top } ?: (height * .90f).toInt()
         val candidates = nodes.filter { node ->
             val b = node.bounds
             if (!node.clickable || !(node.visible || allowHidden) || !b.isOnScreen(width, height) ||
                 b.left < width * .60f || b.right < width * .90f ||
-                b.top < height * .10f || b.bottom > height * .30f ||
+                b.top < height * .10f || b.bottom > inputTop ||
                 b.right - b.left !in (width / 10)..(width / 2) || b.bottom - b.top !in (height / 50)..(height / 10)) return@filter false
             val index = nodes.indexOf(node)
             // Text may belong to a child of the clickable control. Never borrow a sibling/message label.
@@ -38,13 +44,16 @@ object QqMentionJumpPolicy {
                 }
             }.flatMap { listOf(it.text, it.description) }.map { it.filterNot(Char::isWhitespace) }.filter { it.isNotEmpty() }
             val semantic = local.any { it in labels }
+            val topControl = b.bottom <= height * .30f
+            val bottomControl = b.top >= height * .55f && b.bottom <= inputTop
             val unreadCount = local.any { Regex("(?:\\d+|[一二三四五六七八九十百]+)条(?:新|未读)?消息|新消息|未读消息").containsMatchIn(it) }
             val observed = node.resourceId == "com.tencent.mobileqq:id/mjs" &&
                 nodes.getOrNull(node.parentIndex)?.resourceId == "com.tencent.mobileqq:id/mko"
-            !unreadCount && (semantic || observed && local.isEmpty() && confirmedMention) &&
+            !unreadCount && (semantic && (topControl || bottomControl) ||
+                topControl && observed && local.isEmpty() && confirmedMention) &&
                 node.clickable && (node.visible || allowHidden) && b.isOnScreen(width, height) &&
                 b.left >= width * .60f && b.right >= width * .90f &&
-                b.top >= height * .10f && b.bottom <= height * .30f &&
+                b.top >= height * .10f && b.bottom <= inputTop &&
                 b.right - b.left in (width / 10)..(width / 2) && b.bottom - b.top in (height / 50)..(height / 10)
         }
         return candidates.singleOrNull()
