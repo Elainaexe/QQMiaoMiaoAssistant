@@ -57,6 +57,25 @@ class PendingGroupMentions {
     data class Item(val preview: String, val evidence: String, val createdAt: Long, var attempts: Int = 0,
                     var retryAt: Long = 0, var nativeRequired: Boolean = false)
     private val items = LinkedHashMap<String, Item>()
+    private data class Failure(val preview: String, val at: Long)
+    private data class Signal(val mentioned: Boolean, val unread: Int)
+    private val failures = LinkedHashMap<String, Failure>()
+    private val signals = LinkedHashMap<String, Signal>()
+    /** A persistent badge is not a fresh mention. Only an observed edge/count increase resets a failed search. */
+    @Synchronized fun observeListSignal(chat: String, evidence: String, unread: Int, now: Long) {
+        prune(now)
+        val signal = Signal(evidence.contains("[有人@我]"), unread)
+        val previous = signals.put(chat, signal)
+        if (previous != null && signal.mentioned && (!previous.mentioned || signal.unread > previous.unread)) {
+            failures.remove(chat)
+            if (items[chat]?.attempts == 2) items.remove(chat)
+        }
+        while (signals.size > 50) signals.remove(signals.keys.first())
+    }
+    @Synchronized fun searchSuppressed(chat: String, preview: String, now: Long): Boolean {
+        prune(now)
+        return failures[chat]?.preview == preview
+    }
     @Synchronized fun offer(chat: String, preview: String, evidence: String, now: Long): Item {
         prune(now)
         val old = items[chat]
@@ -74,11 +93,16 @@ class PendingGroupMentions {
         val item = items[chat] ?: return false
         item.attempts++
         item.retryAt = now + 5000
+        if (item.attempts >= 2) {
+            failures[chat] = Failure(item.preview, now)
+            while (failures.size > 50) failures.remove(failures.keys.first())
+        }
         return item.attempts < 2
     }
     @Synchronized fun waiting(chat: String, preview: String, now: Long): Boolean {
         prune(now)
-        return items[chat]?.let { it.preview == preview && (it.attempts >= 2 || now < it.retryAt) } ?: false
+        return failures[chat]?.preview == preview ||
+            (items[chat]?.let { it.preview == preview && (it.attempts >= 2 || now < it.retryAt) } ?: false)
     }
     @Synchronized fun remove(chat: String) { items.remove(chat) }
     @Synchronized fun requireNative(chat: String) { items[chat]?.nativeRequired = true }
@@ -90,6 +114,9 @@ class PendingGroupMentions {
         prune(now)
         return items[chat]?.let { it.attempts < 2 } == true
     }
-    @Synchronized fun clear() { items.clear() }
-    private fun prune(now: Long) { items.entries.removeAll { now - it.value.createdAt !in 0..60_000 } }
+    @Synchronized fun clear() { items.clear(); failures.clear(); signals.clear() }
+    private fun prune(now: Long) {
+        items.entries.removeAll { now - it.value.createdAt !in 0..60_000 }
+        failures.entries.removeAll { now - it.value.at !in 0..600_000 }
+    }
 }

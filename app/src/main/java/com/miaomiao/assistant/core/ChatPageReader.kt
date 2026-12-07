@@ -86,12 +86,16 @@ object ChatPageReader {
                 parent = nodes[parent].parentIndex
             }
         }
-        return bodyAncestors.map { nodes[it] }.filter {
+        fun candidates(source: List<Node>) = source.filter {
             val b = it.bounds
             (it.className.contains("RecyclerView") || it.className.contains("ListView")) &&
                 b.isOnScreen(width, height) && b.right - b.left >= width * .7f &&
                 b.top >= height / 12 && b.top < height / 4 && b.bottom - b.top >= height / 3
-        }.map { it.bounds }.distinct().singleOrNull()
+        }.map { it.bounds }.distinct()
+        val anchored = candidates(bodyAncestors.map { nodes[it] })
+        // A page containing only media has no mjn text body; a unique full-width
+        // message list can still separate its rows from the surrounding toolbar.
+        return (if (anchored.isNotEmpty()) anchored else candidates(nodes)).singleOrNull()
     }
 
     fun read(nodes: List<Node>, width: Int, height: Int, environment: Environment = Environment()): Result? {
@@ -181,20 +185,55 @@ object ChatPageReader {
             }
             return false
         }
+        fun inMessageList(node: Node): Boolean {
+            if (viewport == null) return true
+            var parent = node.parentIndex
+            val seen = HashSet<Int>()
+            repeat(16) {
+                if (parent !in nodes.indices || !seen.add(parent)) return false
+                val ancestor = nodes[parent]
+                if (ancestor.bounds == viewport && (ancestor.className.contains("RecyclerView") ||
+                        ancestor.className.contains("ListView"))) return true
+                parent = ancestor.parentIndex
+            }
+            return false
+        }
         val bodyNodes = readable.filter { ((it.bounds.top >= bodyTop && it.bounds.bottom <= inputTop) || clippedBody(it)) && !quoted(it) && !insideMessage(it) &&
+            inMessageList(it) &&
             it.resourceId != "com.tencent.mobileqq:id/mjq" && it.resourceId != "com.tencent.mobileqq:id/mjs" }
 
         val childrenByParent = nodes.groupBy { it.parentIndex }
-        fun bodyText(node: Node) = node.text.trim().ifEmpty { MessageDescriptionParser.messageText(node.description) }
+        fun bodyText(node: Node): String {
+            val raw = node.text.trim().ifEmpty { MessageDescriptionParser.messageText(node.description) }
+            // A description-only media label cannot supply authored text. Retain
+            // its position as a placeholder, including when its sender is unknown.
+            val media = node.description.trim().takeIf { it in setOf("图片", "动画表情", "表情", "语音", "视频", "文件") }
+            return if (node.text.isBlank() && media != null && (raw.isEmpty() || raw == media))
+                "[$media]" else raw
+        }
         val receipts = bodyNodes.filter { MessageDescriptionParser.isAutomaticReceipt(bodyText(it)) }
         for (node in bodyNodes) {
             // Avatar accessibility names identify the speaker; they are never incoming message text.
             if (node.text.isBlank() && node.description.trim().endsWith("的头像")) continue
             val rawText = bodyText(node)
+            val sender = GroupSpeakerPolicy.pageSenderEvidence(node, rawText, nodes, width, height, overlayBounds, childrenByParent)
+            val knownBody = node.resourceId == "com.tencent.mobileqq:id/mjn"
+            // Unknown leaves under a page-sized row are chrome/card fragments, not
+            // evidence of a message. Keep their position to prevent stale fallback.
+            val invalidRow = !knownBody && sender.name == null && sender.source in setOf(
+                "行过高或跨越消息区", "祖先跨越多个消息行", "同排多个头像冲突")
+            val chrome = !knownBody && sender.name == null && rawText in setOf(
+                "相册", "拍摄", "拍照", "语音", "视频", "文件", "一起听歌", "哔哩哔哩")
             // Keep a rejection at the newest position so selection cannot fall back
             // to an older human message when a card exposes its buttons or grid cells.
-            val text = if (rawText.isNotEmpty() && GroupAutomationPolicy.isCardNode(node, nodes, height))
-                GroupAutomationPolicy.CARD_PREFIX + rawText else rawText
+            val text = when {
+                rawText.isEmpty() -> rawText
+                GroupAutomationPolicy.isCardNode(node, nodes, height) -> GroupAutomationPolicy.CARD_PREFIX + rawText
+                AiGroupParticipation.isMediaOnly(rawText) && node.bounds.left > width * .55f ->
+                    MessageDescriptionParser.NON_MESSAGE_PREFIX + rawText
+                invalidRow || chrome -> MessageDescriptionParser.NON_MESSAGE_PREFIX + rawText
+                else -> rawText
+            }
             val receiptText = MessageDescriptionParser.isAutomaticReceipt(text)
             // 卡片内部可能另有 icon/查看详情节点，不能让这些子节点成为最新来信。
             if (!receiptText && receipts.any { receipt ->
@@ -209,7 +248,6 @@ object ChatPageReader {
             if (receiptText) continue
             if (text !in allTexts) allTexts.add(text)
             if (node.leaf || node.resourceId == "com.tencent.mobileqq:id/mjn") {
-                val sender = GroupSpeakerPolicy.pageSenderEvidence(node, text, nodes, width, height, overlayBounds, childrenByParent)
                 bubbles.add(UnreadMessageSelector.Bubble(text, maxOf(bodyTop, node.bounds.top), node.bounds.left, node.bounds.right,
                     sender.name, sender.source))
             }

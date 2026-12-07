@@ -59,7 +59,7 @@ class GroupConversationReleaseTest {
         assertFalse(pending.failed("群", 8000))
         assertNull(pending.ready("群", 15_000))
         assertNull(pending.ready("群", 61_001))
-        assertFalse(pending.waiting("群", "甲: 原文", 61_001))
+        assertTrue(pending.waiting("群", "甲: 原文", 61_001)) // Pending expires; failed-search cache remains.
     }
 
     @Test fun newMentionReplacesAnExhaustedPendingAnchor() {

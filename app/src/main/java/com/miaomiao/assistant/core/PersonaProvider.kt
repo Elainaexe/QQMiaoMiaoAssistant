@@ -32,14 +32,19 @@ object PersonaProvider {
                 return card.copy(extra = listOf(card.extra, cfg.aiPromptExtra.trim()).filter { extra -> extra.isNotBlank() }.joinToString("\n"))
             }
         }
-        val preset = PersonaCatalog.selectedAi(cfg.personaName, cfg.aiPersonaPreset, cfg.aiPersonaInheritMain).ai
+        val preset = AiPersonaCatalog.bigfishVoice(
+            PersonaCatalog.selectedAi(cfg.personaName, cfg.aiPersonaPreset, cfg.aiPersonaInheritMain).ai,
+            cfg.aiBigfishVoice)
         return preset.copy(
             extra = listOf(preset.extra, cfg.aiPromptExtra.trim()).filter { it.isNotBlank() }.joinToString("\n")
         )
     }
 
-    fun proactive(cfg: AppConfig): AiPersona = cfg.customCards().firstOrNull { it.key == cfg.proactivePersona }?.persona()
-        ?: AiPersonaCatalog.find(cfg.proactivePersona) ?: AiPersonaCatalog.resolve("bigfish")
+    fun proactive(cfg: AppConfig): AiPersona {
+        cfg.customCards().firstOrNull { it.key == cfg.proactivePersona }?.persona()?.let { return it }
+        return AiPersonaCatalog.bigfishVoice(
+            AiPersonaCatalog.find(cfg.proactivePersona) ?: AiPersonaCatalog.resolve("bigfish"), cfg.aiBigfishVoice)
+    }
 
     fun reply(cfg: AppConfig): AiPersona = if (cfg.proactiveEnabled) proactive(cfg) else ai(cfg)
 }

@@ -122,6 +122,8 @@ class MainActivity : Activity() {
     private lateinit var aiBanterGroup: RadioGroup
     private lateinit var cbAiTsundere: CheckBox
     private lateinit var tsundereHint: TextView
+    private lateinit var aiBigfishVoiceGroup: RadioGroup
+    private lateinit var bigfishVoiceBox: LinearLayout
     // COMMON-END: ui.tsundere-field
     // COMMON-BEGIN: ui.budget-warning-field
     private var refreshAiBudgetWarning: () -> Unit = {}
@@ -1014,6 +1016,12 @@ class MainActivity : Activity() {
         aiGroupModeGroup.setOnCheckedChangeListener { _, _ ->
             val unrestricted = (aiGroupModeGroup.findViewById<RadioButton>(aiGroupModeGroup.checkedRadioButtonId)?.tag as? Int) == GroupReplyPolicy.UNRESTRICTED
             if (unrestricted && ::cbAiPrivateOnly.isInitialized) cbAiPrivateOnly.isChecked = false
+            if (::cbAiGroupWhitelistOnly.isInitialized) cbAiGroupWhitelistOnly.isEnabled = !unrestricted
+            if (::etAiGroupWhitelist.isInitialized) {
+                etAiGroupWhitelist.isEnabled = !unrestricted
+                etAiGroupWhitelist.hint = if (unrestricted) "无限制模式不使用此名单；黑名单仍生效（已填名单保留）"
+                    else "打开上面的限制后生效；留空＝AI 不进任何群"
+            }
         }
         p.addView(hint("无限制＝所有群的普通文字都可触发 AI，忽略 AI 群白名单和保守/标准参与策略；不会自动修改名单内容。AI 黑名单、总回复范围、规则优先、费用预算和发送限频仍生效，图片/表情不会猜图回复。次数限制请到「限频与失败」设置，小时上限填 0 表示不限次数。只把「群规则」改成不限制，不会放开 AI。"))
     // COMMON-END: ui.group-mode
@@ -1032,7 +1040,7 @@ class MainActivity : Activity() {
         p.addView(sectionTitle("忽略这些群机器人／成员（每行一个完整昵称）"))
         etGroupIgnoredSenders = EditText(this).apply { hint = "填写机器人实际显示的昵称"; minLines = 2; maxLines = 4 }
         p.addView(etGroupIgnoredSenders)
-        p.addView(hint("完整昵称匹配，最多 50 个；同名成员也会被忽略。所有群聊方式、规则和备用话术均生效，含 @。只保存在本机；无法识别发言人时仍按正文过滤签到回执、训练指令和互动卡片。普通机器人聊天请填昵称，不能仅凭说话口吻可靠识别。"))
+        p.addView(hint("完整昵称匹配，最多 50 个；同名成员也会被忽略。所有群聊方式、规则和备用话术均生效，含 @。只保存在本机；无法识别发言人时仍按正文过滤签到回执、训练指令和互动卡片。会发普通文本或数字的机器人，请填写实际完整昵称，避免回复其非固定消息；不能仅凭说话口吻可靠识别。"))
         p.addView(checkBox("允许跟队形：至少两人、三次复制同一句话").also { cbGroupFollow = it })
         p.addView(checkBox("允许偶尔插话：名单群热聊时参与一句").also { cbGroupInterject = it })
         p.addView(hint("先定位 @ 原消息，需要时先用 QQ 原生入口定位屏外 @，再最多上翻六屏／十秒；找不到会短暂保留再试一次，不拿旧预览冒充正文。只回 @ 模式仍严格只回 @。标准策略不再见未读就答；队形只复制不超过 80 字的原文，支持换行，不跟纯数字、+1、单表情，三分钟最多一次，同文十分钟不重复。同一已确认成员两分钟内呼叫后的‘怎么不理人’可承接：距上次回复至少 30 秒，同句五分钟只回一次，仍受防刷屏和小时上限限制。插话只在启用群名单限制时生效，热聊概率 15%，距上次插话至少 90 秒、距上次 AI 至少 60 秒，同时遵守更长的自设间隔，独立每小时两次。群聊 AI 一次发完整；规则和固定备用话术不占群 AI 次数，仍受全局发送限制。"))
@@ -1201,6 +1209,23 @@ class MainActivity : Activity() {
         p.addView(cbAiTsundere)
         p.addView(tsundereHint)
     // COMMON-END: ui.tsundere
+    // COMMON-BEGIN: ui.bigfish-voice
+        bigfishVoiceBox = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        bigfishVoiceBox.addView(sectionTitle("蓝色大肥鱼的说话方式（仅该人格）"))
+        aiBigfishVoiceGroup = RadioGroup(this)
+        listOf(
+            "更有人味 · 像群里随口说话，短句直给" to com.miaomiao.assistant.core.AiPersonaCatalog.VOICE_HUMAN,
+            "更有鱼味（默认）· 保留原版的本鱼、Token 口吻" to com.miaomiao.assistant.core.AiPersonaCatalog.VOICE_FISH
+        ).forEach { (label, value) ->
+            aiBigfishVoiceGroup.addView(RadioButton(this).apply { text = label; tag = value; id = View.generateViewId() })
+        }
+        bigfishVoiceBox.addView(aiBigfishVoiceGroup)
+        bigfishVoiceBox.addView(hint("只影响内置蓝色大肥鱼：人味更口语、少金句；鱼味保留本鱼、Token 和傲娇。其他内置人格与自定义人格不受影响。"))
+        p.addView(bigfishVoiceBox)
+        aiBigfishVoiceGroup.setOnCheckedChangeListener { _, checkedId ->
+            (aiBigfishVoiceGroup.findViewById<RadioButton>(checkedId)?.tag as? String)?.let { cfg.aiBigfishVoice = it }
+        }
+    // COMMON-END: ui.bigfish-voice
         p.addView(Button(this).apply { text = "我的人格 · 新建 / 编辑喵"; setOnClickListener {
             saveFields(); startActivity(Intent(this@MainActivity, PersonaLibraryActivity::class.java))
         } })
@@ -1502,6 +1527,14 @@ class MainActivity : Activity() {
     // COMMON-BEGIN: ui.tsundere-load
         if (::cbAiTsundere.isInitialized) cbAiTsundere.isChecked = cfg.aiTsundere
     // COMMON-END: ui.tsundere-load
+    // COMMON-BEGIN: ui.bigfish-voice-load
+        if (::aiBigfishVoiceGroup.isInitialized) {
+            for (i in 0 until aiBigfishVoiceGroup.childCount) {
+                val rb = aiBigfishVoiceGroup.getChildAt(i) as RadioButton
+                if ((rb.tag as? String) == cfg.aiBigfishVoice) { aiBigfishVoiceGroup.check(rb.id); break }
+            }
+        }
+    // COMMON-END: ui.bigfish-voice-load
         if (::aiPersonaStatus.isInitialized) updateAiPersonaStatus()
         updatePersonaButtons()
         refreshTsundereVisibility()
@@ -2132,7 +2165,7 @@ class MainActivity : Activity() {
         HistoryLog.add("AI 启动状态：自然分条=${if (cfg.aiMultiBubble) "开" else "关"}；可调用=${if (AiReply.ready(cfg)) "是" else "否"}；人格=${replyPersona.name}；" +
             "吐槽档位=${com.miaomiao.assistant.core.BanterPolicy.label(cfg.aiBanterLevel)}(${cfg.aiBanterLevel})；" +
             "继承改写人格=${if (cfg.aiPersonaInheritMain) "开" else "关"}；AI 群聊=${GroupReplyPolicy.modeLabel(cfg.aiGroupMode)}；群名单限制=${if (GroupReplyPolicy.restrictToWhitelist(cfg.aiGroupMode, cfg.aiGroupWhitelistOnly)) "开" else "关（或无限制模式忽略）"}；" +
-            "名单=${cfg.aiGroupWhitelist.size} 个；群规则策略=${cfg.replyRulesInGroupMode}")
+            "AI 白名单=${if (cfg.aiGroupMode == GroupReplyPolicy.UNRESTRICTED) "不使用（无限制模式，保存 ${cfg.aiGroupWhitelist.size} 个）" else "${cfg.aiGroupWhitelist.size} 个"}；群规则策略=${cfg.replyRulesInGroupMode}")
     // COMMON-END: ui.group-startup
         val memoryProfiles = ChatMemoryStore.allProfiles(cfg)
         HistoryLog.add("聊天记忆启动状态：总开关=${if (cfg.aiMemoryEnabled) "开" else "关"}；" +
@@ -2234,6 +2267,7 @@ class MainActivity : Activity() {
         val flag = if (visible) View.VISIBLE else View.GONE
         cbAiTsundere.visibility = flag
         if (::tsundereHint.isInitialized) tsundereHint.visibility = flag
+        if (::bigfishVoiceBox.isInitialized) bigfishVoiceBox.visibility = flag
     }
 
     // COMMON-END: ui.tsundere-visibility

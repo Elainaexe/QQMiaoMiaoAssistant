@@ -11,6 +11,12 @@ object IncomingTextSelector {
         usable(notification)?.let { return IncomingTextSelection(it, "notification") }
         // 页面最新位置是系统回执时，不能越过它重答旧气泡/旧预览；真实的新通知仍优先。
         if (latestText?.let { MessageDescriptionParser.isAutomaticReceipt(it) } == true) return null
+        // Keep the latest media position instead of resurrecting an older bubble.
+        // The engine retains the user's sticker/private-image settings; group AI
+        // independently rejects media-only content without guessing its meaning.
+        usable(latestText)?.takeIf { AiGroupParticipation.isMediaOnly(it) }?.let {
+            return IncomingTextSelection(it, "chat_media")
+        }
         val page = usable(pageIncoming)
         val latest = usable(latestText)
         val oldPreview = usable(preview)

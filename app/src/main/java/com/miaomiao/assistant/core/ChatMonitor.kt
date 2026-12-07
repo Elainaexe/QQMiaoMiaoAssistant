@@ -726,6 +726,7 @@ class ChatMonitor {
         val inline = GroupMentionPolicy.locateInline(r.visibleBubbles, r.screenWidth, r.screenHeight, nickname) {
             ReplyWatermark.hasReplied(r.chatName, it)
         }
+        if (inline == null && pendingGroupMentions.searchSuppressed(r.chatName, preview, now)) return MentionSearch(failed = true)
         if (!MentionDetector.hasEvidence(preview + " " + evidence, nickname) && !nativePresent &&
             !pendingGroupMentions.hasPending(r.chatName, now) && inline == null) return MentionSearch()
         if (mentionSearchChat != r.chatName || mentionSearchPreview != preview) {
@@ -903,7 +904,7 @@ class ChatMonitor {
             }
         }
         val retry = pendingGroupMentions.failed(r.chatName, now)
-        HistoryLog.add("AI 群 @ 未定位[${r.chatName}]：已上翻 $mentionSearchPages 屏；${if (retry) "保留 60 秒待办，再试一次" else "两次失败，放弃本条"}；不回复屏底其他人的消息")
+        HistoryLog.add("AI 群 @ 未定位[${r.chatName}]：已上翻 $mentionSearchPages 屏；${if (retry) "保留 60 秒待办，再试一次" else "两次失败，同一预览十分钟内不再翻屏；新 @ 信号可重试"}；不回复屏底其他人的消息")
         return MentionSearch(failed = true)
     }
     private fun groupPriorityBlock(svc: QQAccessibilityService, r: ScanResult): String? {
@@ -2081,6 +2082,7 @@ class ChatMonitor {
             }
         }
     // COMMON-BEGIN: monitor.mention-retry-filter
+        rows.forEach { pendingGroupMentions.observeListSignal(it.name, it.mentionEvidenceText, it.unreadCount, now) }
         fun usable(i: Int): Boolean = rejectReason(rows[i], now) == null && !pendingGroupMentions.waiting(rows[i].name, rows[i].preview, now)
     // COMMON-END: monitor.mention-retry-filter
 
@@ -2363,7 +2365,9 @@ class ChatMonitor {
                 UnreadMessageSelector.latestIncoming(r.visibleBubbles, r.screenWidth, r.screenHeight)
             } else null
     // COMMON-END: monitor.page-incoming
+    // COMMON-BEGIN: monitor.source-selection
             val selected = IncomingTextSelector.select(notificationText, pageIncoming, r.latestText, preview)
+    // COMMON-END: monitor.source-selection
             // QQ 某些版本只暴露标题栏文字，页面扫描会把聊天名误当成最新消息。
             // 这种值没有任何来信证据，不能交给 AI，否则会出现“回复聊天名称”的假消息。
             val titleOnly = selected != null &&

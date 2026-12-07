@@ -2,6 +2,7 @@ package com.miaomiao.assistant.core
 
 /** 解析 QQ 无障碍气泡的 contentDescription。纯 Kotlin，便于在没有真机的情况下回归。 */
 object MessageDescriptionParser {
+    const val NON_MESSAGE_PREFIX = "【QQ非正文节点，不作为来信】"
     private val TIME = Regex("^\\d{1,2}[:：]\\d{2}(:\\d{2})?$")
     private val UNREAD = Regex("^\\d+条(?:未读|新消息)$")
     private val MEMBER_COUNT = Regex("^\\d{1,5}人$")
@@ -41,7 +42,7 @@ object MessageDescriptionParser {
     }
 
     fun isAutomaticReceipt(text: String): Boolean =
-        text.startsWith(GroupAutomationPolicy.CARD_PREFIX) || isFileTransferStatus(text) || isSystemCard(text) || isSystemNotice(text)
+        text.startsWith(NON_MESSAGE_PREFIX) || text.startsWith(GroupAutomationPolicy.CARD_PREFIX) || isFileTransferStatus(text) || isSystemCard(text) || isSystemNotice(text)
 
     fun isChatUiText(text: String): Boolean {
         val value = text.trim()
@@ -71,6 +72,13 @@ object MessageDescriptionParser {
         }
         if (start < 0) return ""
         val body = candidates.drop(start).toMutableList()
+        // QQ appends mute/message labels AFTER the timestamp. Strip labels only
+        // when a timestamp/date anchors that metadata suffix, preserving real prose.
+        val metadata = setOf("消息", "消息免打扰", "铭牌", "已读", "未读", "")
+        val lastTime = body.indexOfLast { it.matches(TIME) || it.matches(DATE) }
+        if (lastTime > 0 && body.drop(lastTime + 1).all { it in metadata }) {
+            while (body.size > lastTime) body.removeAt(body.lastIndex)
+        }
         while (body.size > 1 && (body.last().matches(TIME) || body.last().matches(DATE) ||
                 body.last() in setOf("已读", "未读"))) body.removeAt(body.lastIndex)
         return normalizeDraftPreview(body.joinToString(separator.toString()))

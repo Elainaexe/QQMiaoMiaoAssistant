@@ -90,6 +90,8 @@
   "sharedBlocks": {
     "MainActivity.kt": [
       "ui.tsundere-field",
+      "ui.bigfish-voice",
+      "ui.bigfish-voice-load",
       "ui.budget-warning-field",
       "ui.group-fields",
       "ui.budget-warning-host",
@@ -118,7 +120,11 @@
       "config.meme-import",
       "config.group-import",
       "config.persona-import",
-      "config.group-mode"
+      "config.group-mode",
+      "config.bigfish-voice-key",
+      "config.bigfish-voice",
+      "config.bigfish-voice-export",
+      "config.bigfish-voice-import"
     ],
     "core/AiReply.kt": [
       "reply.prompt",
@@ -164,7 +170,8 @@
       "monitor.formation-before-dispatch",
       "monitor.formation-handoff",
       "monitor.announcement-recovery",
-      "monitor.group-preview-filter"
+      "monitor.group-preview-filter",
+      "monitor.source-selection"
     ],
     "service/QQAccessibilityService.kt": [
       "service.announcement-classification",

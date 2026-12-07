@@ -4,6 +4,16 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class IncomingTextSelectorTest {
+    @Test fun latestMediaCannotResurrectOlderTextAndFreshTextStillWins() {
+        for (media in listOf("[动画表情]", "表情[动画表情]", "[图片]", "@助手 [图片]")) {
+            assertEquals(media, IncomingTextSelector.select(null, "旧消息", media, "旧预览")?.text)
+            assertEquals(media, IncomingTextSelector.select(media, "旧消息", "旧消息", "旧预览")?.text)
+            assertEquals("新来信", IncomingTextSelector.select("新来信", "旧消息", media, null)?.text)
+            assertEquals("新的正文", IncomingTextSelector.select(null, "新的正文", "新的正文", media)?.text)
+            assertEquals(false, AiGroupParticipation.decide(media, true, true).allowed)
+            assertEquals(media, IncomingTextSelector.select(media, "旧消息", media, null)?.text)
+        }
+    }
     @Test fun systemCardAtTheLatestPositionCannotResurrectOldBubblesOrPreviews() {
         val card = "你们连续聊天7天，获得畅聊之火icon"
         assertEquals(null, IncomingTextSelector.select(null, "旧气泡", card, "旧预览"))

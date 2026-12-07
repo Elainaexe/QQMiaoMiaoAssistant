@@ -9,6 +9,8 @@ object AiGroupParticipation {
     internal fun body(value: String): String = value.trim().removePrefix("[有人@我]").trimStart()
         .replace(Regex("^(?:[@＠][^@＠\\s]+[\\s\\u2005]+)+"), "").trim()
 
+    fun isMediaOnly(value: String): Boolean = mediaOnly.matches(body(value))
+
     fun decide(incoming: String, isGroup: Boolean?, mentioned: Boolean): Decision {
         if (isGroup != true) return Decision(true)
         val text = body(incoming)

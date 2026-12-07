@@ -8,6 +8,55 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChatPageReaderTest {
+    @Test fun ownRightSideMediaCannotBecomeIncomingOrReviveEarlierText() {
+        val own = ChatPageReader.Node(ChatPageReader.Bounds(650, 1400, 1000, 1700), description = "图片",
+            resourceId = "com.tencent.mobileqq:id/mjn")
+        val page = read(listOf(header("好友", visible = true), input(visible = true),
+            body("旧来信", visible = true), own))
+        assertTrue(MessageDescriptionParser.isAutomaticReceipt(page.latestText))
+        assertNull(IncomingTextSelector.select(null, "旧来信", page.latestText, null))
+        assertFalse(page.bubbles.any { it.text == "[图片]" })
+    }
+    @Test fun confirmedMessageListExcludesChromeEvenWhenAboveInput() {
+        val nodes = listOf(header("群", visible = true), input(visible = true),
+            ChatPageReader.Node(ChatPageReader.Bounds(0, 250, 1080, 1990), className = "android.widget.ListView", leaf = false),
+            body("真的正文", visible = true).copy(resourceId = "com.tencent.mobileqq:id/mjn", parentIndex = 2),
+            body("一起听歌", visible = true).copy(bounds = ChatPageReader.Bounds(20, 1800, 700, 1900)),
+            body("超时空辉夜姬频...", visible = true).copy(bounds = ChatPageReader.Bounds(20, 1900, 700, 1980)))
+        val page = read(nodes)
+        assertEquals(listOf("真的正文"), page.allTexts)
+        assertEquals("真的正文", page.latestText)
+    }
+
+    @Test fun untrustedChromeRetainsRejectionPositionWithoutSilencingRealSameNamedText() {
+        for (label in listOf("相册", "一起听歌", "哔哩哔哩", "超时空辉夜姬频...")) {
+            val nodes = listOf(header("群", visible = true), input(visible = true),
+                ChatPageReader.Node(ChatPageReader.Bounds(0, 250, 1080, 1980), leaf = false),
+                body("旧正文", visible = true).copy(parentIndex = 2, resourceId = "com.tencent.mobileqq:id/mjn"),
+                body(label, visible = true).copy(parentIndex = 2, bounds = ChatPageReader.Bounds(20, 1800, 700, 1900)))
+            val rejected = read(nodes)
+            assertTrue(label, rejected.latestText.startsWith(MessageDescriptionParser.NON_MESSAGE_PREFIX))
+            assertNull(IncomingTextSelector.select(null, "旧正文", rejected.latestText, "旧预览"))
+            val real = read(nodes.dropLast(1) + nodes.last().copy(resourceId = "com.tencent.mobileqq:id/mjn"))
+            assertEquals(label, real.latestText)
+            assertEquals(label, real.bubbles.last().text)
+        }
+    }
+
+    @Test fun mediaOnlyListStillHasViewportAndKeepsLatestMediaPosition() {
+        val nodes = listOf(header("群", visible = true), input(visible = true),
+            ChatPageReader.Node(ChatPageReader.Bounds(0, 250, 1080, 1990), className = "android.widget.ListView", leaf = false),
+            ChatPageReader.Node(ChatPageReader.Bounds(0, 1000, 1000, 1500), parentIndex = 2, leaf = false),
+            ChatPageReader.Node(ChatPageReader.Bounds(20, 1050, 100, 1150), description = "甲的头像", parentIndex = 3),
+            ChatPageReader.Node(ChatPageReader.Bounds(135, 1200, 700, 1450), description = "动画表情", parentIndex = 3),
+            body("一起听歌", visible = true).copy(bounds = ChatPageReader.Bounds(20, 1800, 700, 1900)))
+        val page = read(nodes)
+        assertNotNull(ChatPageReader.messageViewport(nodes, 1080, 2344))
+        assertEquals("[动画表情]", page.latestText)
+        assertEquals("甲", page.bubbles.single().sender)
+        assertEquals("[动画表情]", IncomingTextSelector.select(null, "旧消息", page.latestText, "旧预览")?.text)
+        assertFalse(AiGroupParticipation.decide(page.latestText, true, true).allowed)
+    }
     @Test fun commaNicknameWinsOverOnlineNetworkStatusFromLatestLog() {
         val title = "昵称，后半句"
         val status = header("在线 - 5G").copy(bounds = ChatPageReader.Bounds(168, 214, 500, 233), resourceId = "com.tencent.mobileqq:id/title_status")

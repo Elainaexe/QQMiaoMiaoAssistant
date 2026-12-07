@@ -6,6 +6,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AiPersonaSettingsTest {
+    @Test fun missingAndInvalidVoiceKeepShippedDefaultAndExplicitHumanVoiceSurvives() {
+        assertEquals("fish", AiPersonaSettings.bigfishVoice(BufferedPreferences(emptyMap<String, Any>())))
+        for (voice in listOf("fish", "unknown", ""))
+            assertEquals("fish", AiPersonaSettings.bigfishVoice(BufferedPreferences(mapOf(AppConfig.KEY_AI_BIGFISH_VOICE to voice))))
+        assertEquals("human", AiPersonaSettings.bigfishVoice(BufferedPreferences(mapOf(AppConfig.KEY_AI_BIGFISH_VOICE to "human"))))
+    }
     @Test fun newSettingsUseBigfishIndependentlyOfCatRewritePersona() {
         val preferences = BufferedPreferences(mapOf(AppConfig.KEY_PERSONA to "猫娘"))
         assertEquals("bigfish", AiPersonaSettings.preset(preferences))

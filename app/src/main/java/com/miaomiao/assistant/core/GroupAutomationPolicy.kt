@@ -17,6 +17,7 @@ object GroupAutomationPolicy {
     fun reason(text: String, sender: String? = null, ignored: List<String> = emptyList()): String? {
         if (ignoredSender(sender, ignored)) return "已忽略的群成员（按完整昵称匹配）"
         if (text.startsWith(CARD_PREFIX)) return "QQ 互动卡片"
+        if (text.startsWith(MessageDescriptionParser.NON_MESSAGE_PREFIX)) return "QQ 界面文字／无有效消息行"
         val body = text.trim().replace(mentionPrefix, "").trim()
         val command = body.replace(decoration, "").trim()
         if (command in commands) return "群机器人指令／互动按钮"

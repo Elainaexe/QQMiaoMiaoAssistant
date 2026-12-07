@@ -4,6 +4,36 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class GroupOffscreenMentionRegressionTest {
+    @Test fun failedSearchOutlivesPendingButExpiresAndDoesNotBlockOtherPreviews() {
+        val pending = PendingGroupMentions()
+        pending.offer("群", "甲: 原文", "[有人@我]", 1000)
+        pending.failed("群", 2000)
+        pending.failed("群", 8000)
+        assertTrue(pending.searchSuppressed("群", "甲: 原文", 61_001))
+        assertTrue(pending.waiting("群", "甲: 原文", 61_001))
+        assertFalse(pending.searchSuppressed("别的群", "甲: 原文", 61_001))
+        assertFalse(pending.searchSuppressed("群", "乙: 新文", 61_001))
+        assertFalse(pending.searchSuppressed("群", "甲: 原文", 608_001))
+    }
+
+    @Test fun staleBadgeDoesNotResetFailureButNewBadgeEdgeOrUnreadIncreaseDoes() {
+        fun failed(): PendingGroupMentions = PendingGroupMentions().apply {
+            observeListSignal("群", "[有人@我]", 1, 1000)
+            offer("群", "甲: 原文", "[有人@我]", 1000)
+            failed("群", 2000); failed("群", 8000)
+        }
+        val pending = failed()
+        pending.observeListSignal("群", "[有人@我]", 1, 10_000)
+        assertTrue(pending.searchSuppressed("群", "甲: 原文", 10_000))
+        pending.observeListSignal("群", "", 0, 11_000)
+        pending.observeListSignal("群", "[有人@我]", 1, 12_000)
+        assertFalse(pending.searchSuppressed("群", "甲: 原文", 12_000))
+        val increased = failed()
+        increased.observeListSignal("群", "[有人@我]", 2, 10_000)
+        assertFalse(increased.searchSuppressed("群", "甲: 原文", 10_000))
+        increased.clear()
+        assertFalse(increased.waiting("群", "甲: 原文", 10_000))
+    }
     private fun bubble(text: String, sender: String? = "甲", top: Int = 312) =
         UnreadMessageSelector.Bubble(text, top, 135, 800, sender)
 

@@ -7,6 +7,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MessageDescriptionParserTest {
+    @Test fun muteMetadataAfterTimestampCannotPolluteMentionMatchingOrFailureKeys() {
+        val first = MessageDescriptionParser.unreadPreview("群, ,1条未读,甲: @助手 在干嘛,15:24,消息免打扰")
+        val later = MessageDescriptionParser.unreadPreview("群, ,1条未读,甲: @助手 在干嘛,16:30,消息")
+        assertEquals("甲: @助手 在干嘛", first)
+        assertEquals(first, later)
+        assertTrue(GroupMentionPolicy.matches(GroupSpeakerPolicy.preview(first)!!.body, "@助手 在干嘛"))
+        assertEquals("甲: 这是,消息免打扰", MessageDescriptionParser.unreadPreview("群, ,1条未读,甲: 这是,消息免打扰,16:30,消息免打扰"))
+        assertEquals("甲: 时间是,15:24,不是16点", MessageDescriptionParser.unreadPreview("群, ,1条未读,甲: 时间是,15:24,不是16点"))
+    }
     @Test fun latestLogAchievementCardIsFilteredWithoutHidingOrdinaryDiscussions() {
         for (card in listOf("你们连续聊天7天，获得畅聊之火", "你们连续聊天7天，获得畅聊之火icon",
             " 你们连续聊天 7 天，获得畅聊之火 icon ", "你与彳亍已完成“摸摸头”，获得摸摸头icon，查看详情")) {

@@ -159,6 +159,9 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         const val KEY_AI_PERSONA_TASTES = "ai_persona_tastes"
         const val KEY_AI_PERSONA_SUFFIX = "ai_persona_suffix"
         const val KEY_AI_PROMPT_EXTRA = "ai_prompt_extra"
+    // COMMON-BEGIN: config.bigfish-voice-key
+        const val KEY_AI_BIGFISH_VOICE = "ai_bigfish_voice"
+    // COMMON-END: config.bigfish-voice-key
         /** AI 人格是否继承改写／规则人格；默认关闭。 */
         const val KEY_AI_PERSONA_INHERIT_MAIN = "ai_persona_inherit_main"
         /** 普通 AI 的独立人格名称／ID；关闭继承时使用，兼容人格卡。 */
@@ -853,6 +856,15 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
     var aiPromptExtra: String
         get() = sp.getString(KEY_AI_PROMPT_EXTRA, "") ?: ""
         set(v) = sp.edit().putString(KEY_AI_PROMPT_EXTRA, v).apply()
+    /**
+     * 蓝色大肥鱼专属的说话方式：human=更有人味，fish=更有鱼味（沿用原默认）。
+     * 只影响内置 bigfish，其他内置人格与自定义人格不读这个值。
+     */
+    // COMMON-BEGIN: config.bigfish-voice
+    var aiBigfishVoice: String
+        get() = AiPersonaSettings.bigfishVoice(sp)
+        set(v) = sp.edit().putString(KEY_AI_BIGFISH_VOICE, if (v == "human") "human" else "fish").apply()
+    // COMMON-END: config.bigfish-voice
     var aiPersonaInheritMain: Boolean
         get() = AiPersonaSettings.inheritMain(sp)
         set(v) = sp.edit().putBoolean(KEY_AI_PERSONA_INHERIT_MAIN, v).apply()
@@ -1269,6 +1281,9 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         put(KEY_AI_PERSONA_TASTES, aiPersonaTastes)
         put(KEY_AI_PERSONA_SUFFIX, aiPersonaSuffix)
         put(KEY_AI_PROMPT_EXTRA, aiPromptExtra)
+    // COMMON-BEGIN: config.bigfish-voice-export
+        put(KEY_AI_BIGFISH_VOICE, aiBigfishVoice)
+    // COMMON-END: config.bigfish-voice-export
         put(KEY_AI_PERSONA_INHERIT_MAIN, aiPersonaInheritMain)
         put(KEY_AI_PERSONA_PRESET, aiPersonaPreset)
     // COMMON-BEGIN: config.persona-export
@@ -1461,6 +1476,9 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         aiPersonaTastes = o.optString(KEY_AI_PERSONA_TASTES, aiPersonaTastes)
         aiPersonaSuffix = o.optString(KEY_AI_PERSONA_SUFFIX, aiPersonaSuffix)
         aiPromptExtra = o.optString(KEY_AI_PROMPT_EXTRA, aiPromptExtra)
+    // COMMON-BEGIN: config.bigfish-voice-import
+        aiBigfishVoice = o.optString(KEY_AI_BIGFISH_VOICE, aiBigfishVoice)
+    // COMMON-END: config.bigfish-voice-import
         aiPersonaInheritMain = o.optBoolean(KEY_AI_PERSONA_INHERIT_MAIN, aiPersonaInheritMain)
         aiPersonaPreset = o.optString(KEY_AI_PERSONA_PRESET, aiPersonaPreset)
     // COMMON-BEGIN: config.persona-import
