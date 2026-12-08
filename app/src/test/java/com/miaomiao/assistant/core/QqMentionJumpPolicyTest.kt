@@ -61,11 +61,64 @@ class QqMentionJumpPolicyTest {
     @Test fun samePositionAndIdsCanBeUnreadCountAndNeverBecomeMentionEvidence() {
         val nodes = fixture("before")
         val button = QqMentionJumpPolicy.button(nodes, 1080, 2344, confirmedMention = true)!!
-        for (text in listOf("24条新消息", "99条未读消息", "新消息")) {
+        for (text in listOf("24条新消息", "99条未读消息", "新消息", "回到最新", "回到底部", "返回最新消息", "跳到底部")) {
             val counted = nodes.map { if (it == button) it.copy(text = text) else it }
             assertNull(text, QqMentionJumpPolicy.button(counted, 1080, 2344))
             assertNull(text, QqMentionJumpPolicy.button(counted, 1080, 2344, confirmedMention = true))
         }
+    }
+
+    @Test fun reusedMentionControlCannotDispatchTwiceDuringOneVisit() {
+        val before = ChatPageReader.read(fixture("before"), 1080, 2344)!!
+        val after = ChatPageReader.read(fixture("jumped"), 1080, 2344)!!
+        val attempt = QqMentionJumpPolicy.Attempt()
+        assertTrue(attempt.start(1000L, QqMentionJumpPolicy.signature(before.bubbles), 250))
+        assertTrue(attempt.observe(before.bubbles, 1080, 2344, "助手", 1400L).waiting)
+        assertFalse(attempt.start(1500L, "must not replace original snapshot", 0))
+        val landed = attempt.observe(after.bubbles, 1080, 2344, "助手", 4000L)
+        assertFalse(landed.waiting)
+        assertEquals("311@助手", landed.bubble!!.text.trim())
+        assertFalse(attempt.start(4001L, "QQ now displays new-message count", 250))
+    }
+
+    @Test fun rejectedOrUnconfirmedClickExpiresWithoutReclickAndRetainsPendingRetry() {
+        val before = ChatPageReader.read(fixture("before"), 1080, 2344)!!
+        val pending = PendingGroupMentions()
+        pending.offer("测试群", "甲: [图片]", "[有人@我]", 1000L)
+        pending.requireNative("测试群")
+        val attempt = QqMentionJumpPolicy.Attempt()
+        // ACTION_CLICK's return value is deliberately irrelevant to reserving this attempt.
+        assertTrue(attempt.start(1000L, QqMentionJumpPolicy.signature(before.bubbles), 250))
+        assertTrue(attempt.observe(before.bubbles, 1080, 2344, "助手", 4499L).waiting)
+        val expired = attempt.observe(before.bubbles, 1080, 2344, "助手", 4500L)
+        assertFalse(expired.waiting)
+        assertNull(expired.bubble)
+        assertFalse(attempt.start(4501L, "same control", 250))
+        assertTrue(pending.failed("测试群", 4500L))
+        assertNull(pending.ready("测试群", 9499L))
+        assertNotNull(pending.ready("测试群", 9500L))
+        assertTrue(pending.requiresNative("测试群", 9500L))
+        attempt.reset() // Returning to the list creates a new visit with fresh node matching.
+        assertTrue(attempt.start(9500L, QqMentionJumpPolicy.signature(before.bubbles), 250))
+    }
+
+    @Test fun announcementRecoveryRestartsObservationWithoutAnotherClick() {
+        val before = ChatPageReader.read(fixture("before"), 1080, 2344)!!
+        val after = ChatPageReader.read(fixture("jumped"), 1080, 2344)!!
+        val attempt = QqMentionJumpPolicy.Attempt()
+        attempt.start(1000L, QqMentionJumpPolicy.signature(before.bubbles), 250)
+        attempt.resume(20_000L)
+        assertFalse(attempt.start(20_001L, "must not click after modal", 250))
+        assertTrue(attempt.observe(before.bubbles, 1080, 2344, "助手", 20_400L).waiting)
+        assertNotNull(attempt.observe(after.bubbles, 1080, 2344, "助手", 21_000L).bubble)
+    }
+
+    @Test fun backToLatestChildVetoesMentionTextOnTheSameClickableControl() {
+        val nodes = fixture("before")
+        val target = QqMentionJumpPolicy.button(nodes, 1080, 2344, confirmedMention = true)!!
+        val child = target.copy(text = "回到最新", resourceId = "", clickable = false, parentIndex = nodes.indexOf(target))
+        assertNull(QqMentionJumpPolicy.button(nodes.map { if (it == target) it.copy(text = "有人@我") else it } + child,
+            1080, 2344, confirmedMention = true))
     }
 
     @Test fun childLabelsSupplySemanticsButSiblingsAndChatMessagesDoNot() {

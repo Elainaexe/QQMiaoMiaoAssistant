@@ -18,6 +18,7 @@ object GroupReplyRuntime {
             "尚有 @ 原文待处理，暂停插话和队形" else null
     @Synchronized fun clearMentionPriority() { mentionPriority.clear() }
     val samples = GroupConversationSamples()
+    val skipDiagnostics = GroupDiagnosticThrottle()
     val replies = AiGroupGate()
     val interjections = AiGroupGate()
     private val formations = AiGroupGate()

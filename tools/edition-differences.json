@@ -152,6 +152,7 @@
     "core/ChatMonitor.kt": [
       "monitor.mention-open",
       "monitor.mention-state",
+      "monitor.mention-clear",
       "monitor.mention-reset",
       "monitor.mention-retry-filter",
       "monitor.mention-priority",

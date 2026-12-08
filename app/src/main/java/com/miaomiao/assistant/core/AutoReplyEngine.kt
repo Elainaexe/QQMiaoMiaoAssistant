@@ -254,7 +254,8 @@ object AutoReplyEngine {
     // COMMON-BEGIN: engine.group-background
         if (cfg.aiEnabled && cfg.aiGroupMode >= 2 && cfg.replyMode >= 2 && (cfg.replyMode == 3 || rule == null) &&
             groupTurn?.action == GroupParticipationPolicy.Action.SKIP) {
-            HistoryLog.add("AI 群参与[$chat]：SKIP（${groupTurn.reason}；策略=${cfg.aiGroupParticipation}），不转规则／备用话术")
+            if (GroupReplyRuntime.skipDiagnostics.shouldLog(chat, "${cfg.aiGroupParticipation}:${groupTurn.reason.substringBefore('；')}", System.currentTimeMillis()))
+                HistoryLog.add("AI 群参与[$chat]：SKIP（${groupTurn.reason}；策略=${cfg.aiGroupParticipation}），不转规则／备用话术")
             onBackgroundSkip()
             markHandled(pendingKey); markHandled(textKey)
             synchronized(pendingReplyKeys) { pendingReplyKeys.remove(pendingKey) }

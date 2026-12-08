@@ -3,6 +3,39 @@ package com.miaomiao.assistant.core
 /** QQ reuses the same right-side control for mentions AND unread counts. IDs/position alone are ambiguous. */
 object QqMentionJumpPolicy {
     private val labels = setOf("有人@我", "有人＠我", "[有人@我]")
+    private val returnToLatest = Regex("(?:\\d+|[一二三四五六七八九十百]+)条(?:新|未读)?消息|新消息|未读消息|回到(?:最新|底部)|返回(?:最新|底部)|跳到(?:最新|底部)")
+
+    /** One dispatch per visit, even if ACTION_CLICK reports false or QQ reuses the control. */
+    class Attempt {
+        var attempted = false
+            private set
+        private var startedAt = 0L
+        private var before = ""
+        private var viewportTop = 0
+
+        data class Observation(val waiting: Boolean, val bubble: UnreadMessageSelector.Bubble? = null)
+
+        fun start(now: Long, signature: String, top: Int): Boolean {
+            if (attempted) return false
+            attempted = true
+            startedAt = now
+            before = signature
+            viewportTop = top
+            return true
+        }
+
+        fun observe(bubbles: List<UnreadMessageSelector.Bubble>, width: Int, height: Int,
+                    nickname: String, now: Long): Observation {
+            if (!attempted) return Observation(false)
+            if (now - startedAt in 0 until 650L) return Observation(true)
+            val bubble = landed(bubbles, width, height, viewportTop, before, nickname)
+            return Observation(bubble == null && now - startedAt in 0 until 3500L, bubble)
+        }
+
+        // Modal recovery grants rendering time, never a second click.
+        fun resume(now: Long) { if (attempted) startedAt = now }
+        fun reset() { attempted = false; startedAt = 0L; before = ""; viewportTop = 0 }
+    }
 
     /** A matching copy without an actual @ cannot consume QQ's outstanding mention button. */
     fun needsNativeNavigation(buttonPresent: Boolean, candidate: UnreadMessageSelector.Bubble?,
@@ -46,7 +79,7 @@ object QqMentionJumpPolicy {
             val semantic = local.any { it in labels }
             val topControl = b.bottom <= height * .30f
             val bottomControl = b.top >= height * .55f && b.bottom <= inputTop
-            val unreadCount = local.any { Regex("(?:\\d+|[一二三四五六七八九十百]+)条(?:新|未读)?消息|新消息|未读消息").containsMatchIn(it) }
+            val unreadCount = local.any { returnToLatest.containsMatchIn(it) }
             val observed = node.resourceId == "com.tencent.mobileqq:id/mjs" &&
                 nodes.getOrNull(node.parentIndex)?.resourceId == "com.tencent.mobileqq:id/mko"
             !unreadCount && (semantic && (topControl || bottomControl) ||

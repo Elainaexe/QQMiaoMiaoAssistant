@@ -48,7 +48,7 @@ class ChatMonitor {
                 if (mentionSearchChat.isNotBlank()) {
                     mentionSearchStarted = now
                     mentionSearchScrolledAt = now
-                    mentionJumpAt = 0L
+                    mentionJump.resume(now)
                 }
                 windowOpenedAt = now
                 HistoryLog.add("自动回复：公告已离开，重新读取聊天页")
@@ -685,11 +685,9 @@ class ChatMonitor {
     private var mentionSearchStarted = 0L
     private var mentionSearchPages = 0
     private var mentionSearchScrolledAt = 0L
-    private var mentionJumpAttempted = false
-    private var mentionJumpAt = 0L
-    private var mentionJumpTouchRetried = false
+    private val mentionJump = QqMentionJumpPolicy.Attempt()
     private var mentionJumpBefore = ""
-    private var mentionJumpViewportTop = 0
+    private var mentionJumpTarget = ""
     private var mentionJumpResolved: UnreadMessageSelector.Bubble? = null
     private var mentionResolvedNative = false
     private var mentionNativeRequired = false
@@ -736,12 +734,11 @@ class ChatMonitor {
             mentionSearchStarted = now
             mentionSearchPages = 0
             mentionSearchScrolledAt = 0
-            mentionJumpAttempted = false
-            mentionJumpTouchRetried = false
+            mentionJump.reset()
             mentionJumpResolved = null
             mentionResolvedNative = false
             mentionNativeRequired = pendingGroupMentions.requiresNative(r.chatName, now)
-            mentionJumpAt = 0L
+            mentionJumpTarget = ""
             mentionScrollBefore = ""
             mentionScrollViewport = null
             mentionScrollGesture = false
@@ -752,32 +749,20 @@ class ChatMonitor {
             pendingGroupMentions.requireNative(r.chatName)
         }
         mentionJumpResolved?.let { return MentionSearch(bubble = it, nativeJump = mentionResolvedNative) }
-        if (mentionJumpAttempted && mentionJumpAt > 0L) {
-            if (now - mentionJumpAt < 650) return MentionSearch(waiting = true)
-            val landed = QqMentionJumpPolicy.landed(r.visibleBubbles, r.screenWidth, r.screenHeight,
-                mentionJumpViewportTop, mentionJumpBefore, nickname)
+        if (mentionJump.attempted) {
+            val observation = mentionJump.observe(r.visibleBubbles, r.screenWidth, r.screenHeight, nickname, now)
+            val landed = observation.bubble
             if (landed != null) {
                 mentionJumpResolved = landed
                 mentionResolvedNative = true
-                HistoryLog.add("AI 群 @ 定位[${r.chatName}]：QQ 原生定位命中；发言人=${landed.sender ?: "未知"}；正文=${landed.text.take(40)}；不依赖列表最新预览")
+                HistoryLog.add("AI 群 @ 定位[${r.chatName}]：QQ 原生定位命中；发言人=${landed.sender ?: "未知"}；正文=${landed.text.take(40)}；不依赖列表最新预览；节点=$mentionJumpTarget；页面签名=${mentionJumpBefore.hashCode()}→${QqMentionJumpPolicy.signature(r.visibleBubbles).hashCode()}")
                 return MentionSearch(bubble = landed, nativeJump = true)
             }
-            if (now - mentionJumpAt < 1800) return MentionSearch(waiting = true)
-            if (!mentionJumpTouchRetried && !svc.isUserTakeoverActive()) {
-                mentionJumpTouchRetried = true
-                nativeMentionButton(svc, r)?.let { target ->
-                    val b = target.bounds
-                    if (svc.tapPoint((b.left + b.right) / 2, (b.top + b.bottom) / 2, "QQ 原生 @ 定位：节点点击未跳转，触摸重试一次")) {
-                        mentionJumpBefore = QqMentionJumpPolicy.signature(r.visibleBubbles)
-                        mentionJumpAt = now
-                        HistoryLog.add("AI 群 @ 定位[${r.chatName}]：节点点击未定位，按当前原生控件边界触摸重试一次")
-                        return MentionSearch(waiting = true)
-                    }
-                }
-            }
-            mentionJumpAt = 0L
-            mentionSearchStarted = now // Native navigation has its own bounded rendering budget.
-            HistoryLog.add("AI 群 @ 定位[${r.chatName}]：原生跳转后未确认顶部 @ 气泡，改用有界上翻查找")
+            if (observation.waiting) return MentionSearch(waiting = true)
+            val retry = pendingGroupMentions.failed(r.chatName, now)
+            HistoryLog.add("AI 群 @ 未定位[${r.chatName}]：原生入口仅点击一次，未确认原气泡；节点=$mentionJumpTarget；页面签名=${mentionJumpBefore.hashCode()}→${QqMentionJumpPolicy.signature(r.visibleBubbles).hashCode()}；返回列表，不补点、不继续翻屏；" +
+                if (retry) "保留 60 秒待办，下次重新核验入口" else "两次未定位，同一预览及截断变体十分钟内不再搜索；新 @ 信号可重试")
+            return MentionSearch(failed = true)
         }
         // Find candidates first, but a plain copied body must not consume QQ's
         // native outstanding-mention signal. The button may point to a different message.
@@ -794,7 +779,7 @@ class ChatMonitor {
                 it.left >= 0 && it.left < r.screenWidth * .45f && it.right > it.left && it.text == latest
             }.maxByOrNull { it.top }?.copy(sender = directSender, senderEvidence = "list-exact") else null
         val found = candidate ?: latestCandidate
-        if (!mentionJumpAttempted && !svc.isUserTakeoverActive()) {
+        if (!mentionJump.attempted && !svc.isUserTakeoverActive()) {
             val root = svc.rootInActiveWindow
             var clicked = false
             try {
@@ -806,37 +791,43 @@ class ChatMonitor {
                         MentionDetector.hasEvidence(preview + " " + evidence, nickname) || pendingGroupMentions.hasPending(r.chatName, now))
                     if (target != null && page != null && sameReplyTarget(page.title, r.chatName) &&
                         QqMentionJumpPolicy.needsNativeNavigation(true, found, preview, nickname)) {
-                        mentionJumpAttempted = true
+                        mentionJumpBefore = QqMentionJumpPolicy.signature(page.bubbles)
+                        mentionJumpTarget = "id=${target.resourceId}；parent=${captured.getOrNull(target.parentIndex)?.resourceId.orEmpty()}；text=${StructuredJson.encode(target.text)}；desc=${StructuredJson.encode(target.description)}；bounds=${target.bounds}"
+                        mentionJump.start(now, mentionJumpBefore,
+                            ChatPageReader.messageViewport(captured, r.screenWidth, r.screenHeight)?.top ?: (r.screenHeight / 5))
                         mentionNativeRequired = true
+                        pendingGroupMentions.requireNative(r.chatName)
                         val queue = ArrayDeque<AccessibilityNodeInfo>()
                         queue.addLast(AccessibilityNodeInfo.obtain(root))
                         try {
-                            while (queue.isNotEmpty() && !clicked) {
+                            var dispatched = false
+                            while (queue.isNotEmpty() && !dispatched) {
                                 val node = queue.removeFirst()
                                 try {
                                     val area = Rect().also { node.getBoundsInScreen(it) }
                                     val label = node.text?.toString().orEmpty().trim()
                                     val description = node.contentDescription?.toString().orEmpty()
+                                    val parentId = node.parent?.let { parent ->
+                                        try { parent.viewIdResourceName.orEmpty() } finally { parent.recycle() }
+                                    }.orEmpty()
                                     if (node.isClickable && node.viewIdResourceName.orEmpty() == target.resourceId &&
+                                        parentId == captured.getOrNull(target.parentIndex)?.resourceId.orEmpty() &&
                                         label == target.text && description == target.description &&
                                         area.left == target.bounds.left && area.top == target.bounds.top &&
                                         area.right == target.bounds.right && area.bottom == target.bounds.bottom && !svc.isUserTakeoverActive()) {
                                         svc.markSelfAction()
+                                        dispatched = true
                                         clicked = node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                                        if (!clicked) clicked = svc.tapPoint(area.centerX(), area.centerY(), "QQ 原生 @ 定位")
                                     }
-                                    if (!clicked) for (i in 0 until node.childCount) node.getChild(i)?.let { queue.addLast(it) }
+                                    if (!dispatched) for (i in 0 until node.childCount) node.getChild(i)?.let { queue.addLast(it) }
                                 } finally { node.recycle() }
                             }
                         } finally { while (queue.isNotEmpty()) queue.removeFirst().recycle() }
-                        if (clicked) mentionJumpViewportTop = ChatPageReader.messageViewport(captured, r.screenWidth, r.screenHeight)?.top ?: (r.screenHeight / 5)
                     }
                 }
             } finally { root?.recycle() }
-            if (clicked) {
-                mentionJumpBefore = QqMentionJumpPolicy.signature(r.visibleBubbles)
-                mentionJumpAt = now
-                HistoryLog.add("AI 群 @ 定位[${r.chatName}]：已点击 QQ 的有人 @ 我入口，等待跳转并确认原气泡")
+            if (mentionJump.attempted) {
+                HistoryLog.add("AI 群 @ 点击[${r.chatName}]：第 1/1 次；节点=$mentionJumpTarget；节点接受=$clicked；页面签名=${mentionJumpBefore.hashCode()}；只观察跳转，拒绝坐标补点")
                 return MentionSearch(waiting = true)
             }
         }
@@ -960,10 +951,12 @@ class ChatMonitor {
         lastOpenedUnreadCount = 0
         lastOpenedMentionEvidenceText = ""
         lastOpenedRowContent = null
+    // COMMON-BEGIN: monitor.mention-clear
         mentionSearchChat = ""
         mentionSearchPages = 0
-        mentionJumpAt = 0L
+        mentionJump.reset()
         mentionJumpResolved = null
+    // COMMON-END: monitor.mention-clear
     }
     private data class UnreadItem(val text: String, val occurrenceId: String)
     private val unreadBatch = ArrayDeque<UnreadItem>()
@@ -1081,6 +1074,8 @@ class ChatMonitor {
     // COMMON-BEGIN: monitor.mention-reset
         pendingGroupMentions.clear()
         formationDiagnosticThrottle.clear()
+        GroupReplyRuntime.skipDiagnostics.clear()
+        mentionJump.reset()
         formationDiagnosticSignature = ""
         GroupReplyRuntime.samples.clear()
         GroupReplyRuntime.clearMentionPriority()
@@ -2227,7 +2222,7 @@ class ChatMonitor {
         if (svc.isUserTakeoverActive()) return
     // COMMON-BEGIN: monitor.group-samples
         if (r.isGroup == true) GroupReplyRuntime.noteMentionPriority(r.chatName, groupPriorityBlock(svc, r) != null)
-        if (r.isGroup == true && mentionSearchPages == 0 && mentionJumpAt == 0L) {
+        if (r.isGroup == true && mentionSearchPages == 0 && !mentionJump.attempted) {
             GroupReplyRuntime.samples.observe(r.chatName,
                 r.visibleBubbles.filterNot { svc.isRecentAssistantMessage(it.text, r.chatName) || it.text == svc.lastWrittenText() ||
                     GroupAutomationPolicy.reason(it.text, it.sender, cfg.groupIgnoredSenders) != null },

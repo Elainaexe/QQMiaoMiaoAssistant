@@ -1033,6 +1033,7 @@ class MainActivity : Activity() {
             aiGroupParticipationGroup.addView(RadioButton(this).apply { text = label; tag = value; id = View.generateViewId() })
         }
         p.addView(aiGroupParticipationGroup)
+        p.addView(hint("@ 定位提示：建议在「守护」中填写本账号完整 QQ 昵称；群名片不同可用原生定位确认。不填昵称且原生入口不可用时，短预览或媒体 @ 可能无法定位；不会猜测并回复其他人的消息。"))
         p.addView(sectionTitle("群里怎么叫我（可选，最多三条，每行一个）"))
         etGroupAliases = EditText(this).apply { hint = "例：肥鱼鱼\n小鲸鱼"; minLines = 2; maxLines = 3 }
         p.addView(etGroupAliases)
@@ -1041,6 +1042,7 @@ class MainActivity : Activity() {
         etGroupIgnoredSenders = EditText(this).apply { hint = "填写机器人实际显示的昵称"; minLines = 2; maxLines = 4 }
         p.addView(etGroupIgnoredSenders)
         p.addView(hint("完整昵称匹配，最多 50 个；同名成员也会被忽略。所有群聊方式、规则和备用话术均生效，含 @。只保存在本机；无法识别发言人时仍按正文过滤签到回执、训练指令和互动卡片。会发普通文本或数字的机器人，请填写实际完整昵称，避免回复其非固定消息；不能仅凭说话口吻可靠识别。"))
+        p.addView(hint("建议关闭 QQ 群里的「元宝总结／AI 总结」：它会在聊天里插播总结卡片并 @ 成员，容易被当成新来信，也可能把真正的 @ 顶上去。关闭入口一般在群设置 → 群机器人／AI 总结（不同 QQ 版本名称略有差异）；关不掉时，把它的显示昵称加到上面的忽略名单。"))
         p.addView(checkBox("允许跟队形：至少两人、三次复制同一句话").also { cbGroupFollow = it })
         p.addView(checkBox("允许偶尔插话：名单群热聊时参与一句").also { cbGroupInterject = it })
         p.addView(hint("群聊 AI 每轮只发一条完整回复，私聊的分气泡设置不影响群聊。群聊优先处理已定位的 @ 原气泡，普通消息以当前最新来信为准，不保证逐条回复所有未读。跟队形和偶尔插话仅在「自由陪聊」方式下生效。"))
