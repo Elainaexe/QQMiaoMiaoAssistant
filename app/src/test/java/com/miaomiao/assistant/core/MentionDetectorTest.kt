@@ -2,9 +2,21 @@ package com.miaomiao.assistant.core
 
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class MentionDetectorTest {
+    @Test fun mentionNamesDoNotBecomeIntentButBodyAndEmailSurvive() {
+        assertEquals("这是什么喵", AiChatStylePolicy.intentText("@肥肥的鱼 这是什么喵"))
+        assertEquals("在吗", AiChatStylePolicy.intentText("在吗 @小鲸鱼"))
+        assertEquals("", AiChatStylePolicy.intentText("＠宝宝"))
+        assertEquals("你好", AiChatStylePolicy.intentText("@ 小鲸鱼，你好"))
+        assertEquals("臭肥鱼", AiChatStylePolicy.intentText("@肥肥的鱼\u2005臭肥鱼"))
+        assertEquals("臭肥鱼", AiChatStylePolicy.intentText("@肥肥的鱼\u00a0臭肥鱼"))
+        assertEquals("你好", AiChatStylePolicy.intentText("＠\u2005小鲸鱼\u2005你好"))
+        assertEquals("邮箱 me@example.com", AiChatStylePolicy.intentText("邮箱 me@example.com"))
+    }
+
     @Test fun detectsWholeNicknameOnly() {
         assertTrue(MentionDetector.mentionsMe("@喵喵 你好", "喵喵"))
         assertTrue(MentionDetector.mentionsMe("@ 喵喵，来一下", "喵喵"))

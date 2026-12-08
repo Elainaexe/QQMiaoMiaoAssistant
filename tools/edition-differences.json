@@ -108,7 +108,8 @@
       "ui.tsundere-save",
       "ui.tsundere-visibility",
       "ui.group-mode",
-      "ui.group-startup"
+      "ui.group-startup",
+      "ui.nickname-startup"
     ],
     "config/AppConfig.kt": [
       "config.meme",

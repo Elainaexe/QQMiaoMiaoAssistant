@@ -1033,7 +1033,7 @@ class MainActivity : Activity() {
             aiGroupParticipationGroup.addView(RadioButton(this).apply { text = label; tag = value; id = View.generateViewId() })
         }
         p.addView(aiGroupParticipationGroup)
-        p.addView(hint("@ 定位提示：建议在「守护」中填写本账号完整 QQ 昵称；群名片不同可用原生定位确认。不填昵称且原生入口不可用时，短预览或媒体 @ 可能无法定位；不会猜测并回复其他人的消息。"))
+        p.addView(hint("@ 定位提示：请在本页下方「自己的 QQ 昵称」填写本账号完整 QQ 昵称；群名片不同可用原生定位确认。不填昵称且原生入口不可用时，短预览或媒体 @ 可能无法定位；不会猜测并回复其他人的消息。"))
         p.addView(sectionTitle("群里怎么叫我（可选，最多三条，每行一个）"))
         etGroupAliases = EditText(this).apply { hint = "例：肥鱼鱼\n小鲸鱼"; minLines = 2; maxLines = 3 }
         p.addView(etGroupAliases)
@@ -1960,6 +1960,16 @@ class MainActivity : Activity() {
                 }
             )
         }
+    // COMMON-BEGIN: ui.nickname-startup
+        if (needsAutoReply && cfg.autoReplyEnabled && cfg.replyMode >= 2 && cfg.aiGroupMode != 0 && cfg.myNickname.isBlank()) {
+            issues += StartupPermissionIssue(
+                "本账号 QQ 昵称未填写",
+                "群聊 @ 定位需要本账号完整 QQ 昵称；未填写会降低识别率，尤其是只有昵称或媒体的预览。请在「自动回复 → 群聊与名单」填写「自己的 QQ 昵称」，有群名片时同时核对实际显示名。",
+                blocking = false,
+                open = { showPage(13); etMyNickname.requestFocus() }
+            )
+        }
+    // COMMON-END: ui.nickname-startup
         val requirements = StartupRequirements.of(
             decision, cfg.autoReplyEnabled, cfg.masterEnabled,
             cfg.masterEnabled && cfg.processingMode == AppConfig.MODE_SEND, cfg.backgroundBadgeEnabled

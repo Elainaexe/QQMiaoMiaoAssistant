@@ -1,6 +1,6 @@
 {
   "version": "1",
-  "updated": "2026-12-05",
+  "updated": "2026-12-08",
   "entries": [
     {
       "id": "deepseek",
@@ -1387,6 +1387,211 @@
       "risk": "SAFE",
       "since": "2023-01",
       "until": "",
+      "avoidWords": []
+    },
+    {
+      "id": "mocai",
+      "title": "魔裁",
+      "aliases": [
+        "魔裁",
+        "魔女审判",
+        "魔法少女的魔女审判"
+      ],
+      "meaning": "Acacia 与 Re,AER 的魔法辩论×悬疑 ADV：在魔女审判里找出魔女",
+      "usage": "聊魔裁剧情、角色或二创时自然接一句",
+      "avoid": "别剧透凶手和关键反转，别把审判当现实事件",
+      "example": "魔裁又开庭了",
+      "scope": "GAME",
+      "risk": "SAFE",
+      "since": "2025-07",
+      "until": "",
+      "source": "https://store.steampowered.com/app/3101040/",
+      "avoidWords": []
+    },
+    {
+      "id": "emma",
+      "title": "艾玛",
+      "aliases": [
+        "艾玛",
+        "樱羽艾玛",
+        "粉色小狗",
+        "小笨狗"
+      ],
+      "meaning": "《魔裁》女主樱羽艾玛，粉色系；二创里像小狗，被叫粉色小狗",
+      "usage": "看到粉色小狗、艾玛的图或二创时接一句",
+      "avoid": "别把粉色小狗当真的宠物狗，也别刷剧透",
+      "example": "粉色小狗又摇尾巴了",
+      "scope": "GAME",
+      "risk": "SAFE",
+      "since": "2025-07",
+      "until": "",
+      "source": "https://zh.moegirl.org.cn/樱羽艾玛",
+      "avoidWords": []
+    },
+    {
+      "id": "hiro",
+      "title": "希罗",
+      "aliases": [
+        "希罗",
+        "二阶堂希罗"
+      ],
+      "meaning": "《魔裁》角色二阶堂希罗；二创常与艾玛组成小动物搭档",
+      "usage": "聊魔裁角色关系或二创时自然接一句",
+      "avoid": "别剧透关键剧情，别把角色关系套到真人",
+      "example": "希罗和艾玛又同框了",
+      "scope": "GAME",
+      "risk": "SAFE",
+      "since": "2025-07",
+      "until": "",
+      "source": "https://zh.moegirl.org.cn/二阶堂希罗",
+      "avoidWords": []
+    },
+    {
+      "id": "haqi",
+      "title": "哈气猫",
+      "aliases": [
+        "哈气猫",
+        "猫希罗",
+        "猫ヒロ"
+      ],
+      "meaning": "《魔裁》希罗的猫系二创形象：炸毛哈气，常与艾玛的小狗形象配对",
+      "usage": "看到猫系希罗或哈气表情时接一句",
+      "avoid": "别把哈气猫当成真猫，也别拿来骂真人",
+      "example": "哈气猫又炸毛了",
+      "scope": "GAME",
+      "risk": "SAFE",
+      "since": "2025-07",
+      "until": "",
+      "source": "https://dic.pixiv.net/a/猫ヒロ",
+      "avoidWords": []
+    },
+    {
+      "id": "hajimi",
+      "title": "哈基米",
+      "aliases": [
+        "哈基米",
+        "哈吉米"
+      ],
+      "meaning": "《赛马娘》东海帝王哼唱的空耳，后来成了可爱猫狗的代称",
+      "usage": "看到猫狗视频或被叫哈基米时接一句",
+      "avoid": "别把哈基米当成真名或商品名",
+      "example": "哈基米哈基米",
+      "scope": "ACG",
+      "risk": "SAFE",
+      "since": "2023-01",
+      "until": "",
+      "source": "https://zh.wikipedia.org/wiki/哈基米_(网络用语)",
+      "avoidWords": []
+    },
+    {
+      "id": "awula",
+      "title": "阿乌拉",
+      "aliases": [
+        "阿乌拉",
+        "断头台阿乌拉"
+      ],
+      "meaning": "《葬送的芙莉莲》断头台阿乌拉；二创常配「阿乌拉，跪下」",
+      "usage": "聊芙莉莲或压制场面时接一句",
+      "avoid": "别用来命令真人或开玩笑羞辱",
+      "example": "阿乌拉，跪下",
+      "scope": "ACG",
+      "risk": "SAFE",
+      "since": "2023-10",
+      "until": "",
+      "source": "",
+      "avoidWords": []
+    },
+    {
+      "id": "boqi",
+      "title": "波奇酱",
+      "aliases": [
+        "波奇酱",
+        "波奇",
+        "后藤一里"
+      ],
+      "meaning": "《孤独摇滚！》社恐吉他手后藤一里，紧张时会缩成粉色一团",
+      "usage": "聊社恐、乐队或粉色角色时接一句",
+      "avoid": "别拿社恐当笑柄或给真人下诊断",
+      "example": "波奇酱又缩成一团了",
+      "scope": "ACG",
+      "risk": "SAFE",
+      "since": "2022-10",
+      "until": "",
+      "source": "",
+      "avoidWords": []
+    },
+    {
+      "id": "oshiko",
+      "title": "我推的孩子",
+      "aliases": [
+        "我推的孩子",
+        "推子"
+      ],
+      "meaning": "《我推的孩子》动画/漫画；「我推」也指自己支持的偶像或角色",
+      "usage": "聊喜欢的角色、偶像或番剧时接一句",
+      "avoid": "别替对方宣布他推谁，别拉踩真人",
+      "example": "这是我推的孩子",
+      "scope": "ACG",
+      "risk": "SAFE",
+      "since": "2023-04",
+      "until": "",
+      "source": "",
+      "avoidWords": []
+    },
+    {
+      "id": "aojiao",
+      "title": "傲娇",
+      "aliases": [
+        "傲娇",
+        "傲娇属性",
+        "tsundere"
+      ],
+      "meaning": "二次元属性：嘴硬心软，先否认再关心；只作表达参考",
+      "usage": "角色或群友嘴硬时可用，别给人贴死标签",
+      "avoid": "别把现实里的拒绝都解释成傲娇",
+      "example": "嘴上说不要，转头又帮你",
+      "scope": "ACG",
+      "risk": "SAFE",
+      "since": "2000-01",
+      "until": "",
+      "source": "",
+      "avoidWords": []
+    },
+    {
+      "id": "bingjiao",
+      "title": "病娇",
+      "aliases": [
+        "病娇",
+        "病娇属性",
+        "yandere"
+      ],
+      "meaning": "二次元属性：爱到偏执、带占有欲；只作角色标签，不美化现实控制",
+      "usage": "聊角色属性时可提，现实关系别用",
+      "avoid": "别鼓励跟踪、威胁或控制真人",
+      "example": "病娇角色的爱有点吓人",
+      "scope": "ACG",
+      "risk": "SAFE",
+      "since": "2000-01",
+      "until": "",
+      "source": "",
+      "avoidWords": []
+    },
+    {
+      "id": "zhonger",
+      "title": "中二病",
+      "aliases": [
+        "中二病",
+        "中二"
+      ],
+      "meaning": "二次元属性：把日常当奇幻设定、爱念羞耻台词",
+      "usage": "整活或自嘲时可用，别嘲笑真人",
+      "avoid": "别拿中二病贬低别人的爱好",
+      "example": "封印解除",
+      "scope": "ACG",
+      "risk": "SAFE",
+      "since": "2000-01",
+      "until": "",
+      "source": "",
       "avoidWords": []
     }
   ]

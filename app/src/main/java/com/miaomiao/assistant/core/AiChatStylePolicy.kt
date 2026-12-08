@@ -8,8 +8,7 @@ object AiChatStylePolicy {
     data class Issue(val code: String, val instruction: String, val blocking: Boolean = false, val weight: Int = 1)
 
     /** 只用于意图判断；请求的最后一条 user 仍保留原始正文与 @ 信息。 */
-    fun intentText(text: String): String = text.trim()
-        .replace(Regex("^(?:[@＠][^@＠\\s]+[\\s\\u2005]+)+"), "")
+    fun intentText(text: String): String = MentionDetector.withoutInlineMentions(text).trim()
         .trimStart('。', '.', '？', '?', '！', '!', '，', ',', ' ', '…')
         .trimEnd('？', '?', '。', '！', '!', '~', '～', '呀', '啊', '呢')
 

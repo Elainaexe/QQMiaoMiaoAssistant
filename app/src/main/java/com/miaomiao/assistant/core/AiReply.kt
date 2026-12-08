@@ -198,14 +198,25 @@ object AiReply {
             if (MessageDescriptionParser.mediaPreview(user) == MessageDescriptionParser.MediaPreview.STICKER) "\n本条是表情消息，方括号内只是表情名称，不是对方报告的事实。看不到图片，不把感冒了之类的表情名当成对方真的生病；根据当下语境接一个反应。" else ""
     // COMMON-BEGIN: reply.group-brief
         val interjecting = participation?.action == GroupParticipationPolicy.Action.INTERJECT
+        val accountNickname = MentionDetector.nicknameForChat(chat, cfg.myNickname)
+        val accountMention = isGroup == true && MentionDetector.mentionsMe(user, accountNickname)
         val playfulAddress = isGroup == true && GroupParticipationPolicy.playfulAddress(user,
-            MentionDetector.nicknameForChat(contact, cfg.myNickname), persona, cfg.aiGroupAliases)
+            accountNickname, persona, cfg.aiGroupAliases)
+        if (isGroup == true) {
+            val source = when {
+                accountMention -> "账号昵称"
+                GroupParticipationPolicy.address(user, accountNickname, persona, cfg.aiGroupAliases) != null -> "正文外号或别名"
+                else -> "普通正文／昵称未匹配"
+            }
+            HistoryLog.add("AI 群点名[$chat]：来源=$source；文本=${StructuredJson.encode(user.take(120))}")
+        }
         val brief = normalBrief + when {
             participation?.address == GroupParticipationPolicy.Address.META_COMPLAINT ->
                 "\n本轮是同一群成员刚呼叫后抱怨没回应：先用所选人格简短表示在，再接当前这句；不编造掉线、忙别的、漏看或后台故障的原因，不承诺每句必回，不把抱怨当挑衅开战。"
             interjecting -> "\n本轮是群聊热聊中的偶尔插话：只接当前最后一句，用所选人格表达一个不超过20字的反应；不@人、不提问、不换行、不另起话题，不把群成员拉进一对一对话。"
             else -> ""
-        } + if (playfulAddress) "\n本轮是外号呼叫或昵称玩笑，去掉外号后没有明确辱骂/求骂：用当前人格嘴硬顶一句再接内容；不升级到亲属、性或智力辱骂，不套用大量档硬脏话下限。" else ""
+        } + (if (playfulAddress) "\n本轮是外号呼叫或昵称玩笑，去掉外号后没有明确辱骂/求骂：用当前人格嘴硬顶一句再接内容；不升级到亲属、性或智力辱骂，不套用大量档硬脏话下限。" else "") +
+            if (accountMention) AiPromptBuilder.accountMentionBrief(user, accountNickname, persona) else ""
     // COMMON-END: reply.group-brief
         val unsentDraft = if (preview) null else interruptedReplies.peek(chat, isGroup, AssistantRuntime.generation, selectedPersona, now)
         if (unsentDraft != null) HistoryLog.add("AI 续接[$chat]：参考上一轮未发送草稿，按新来信重写，不原样补发")

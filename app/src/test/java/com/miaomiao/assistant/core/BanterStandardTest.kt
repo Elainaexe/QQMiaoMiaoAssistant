@@ -6,6 +6,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BanterStandardTest {
+    @Test fun accountMentionsDoNotTriggerTeasingOrInsults() {
+        for (text in listOf("@小鲸鱼", "你好 @宝宝", "＠肥鱼娘\u2005在干嘛", "@臭肥鱼 你好", "@傲娇宝宝，早上好")) {
+            assertFalse(text, BanterPolicy.teased(text))
+            assertFalse(text, BanterPolicy.provoked(text))
+        }
+        assertTrue(BanterPolicy.teased("@肥肥的鱼 小鲸鱼"))
+        assertTrue(BanterPolicy.provoked("@肥肥的鱼 臭肥鱼"))
+        assertTrue(BanterPolicy.provoked("@肥肥的鱼 怼我啊"))
+    }
+
     @Test fun insultsAreNotTreatedAsFriendlyChat() {
         assertTrue(BanterPolicy.provoked("臭肥鱼"))
         assertTrue(BanterPolicy.provoked("垃圾废鱼"))

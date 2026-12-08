@@ -3,6 +3,10 @@ package com.miaomiao.assistant.core
 object MentionDetector {
     private val confirmedNames = LinkedHashMap<String, String>()
     private val inlineName = Regex("[@＠]([^\\s\\u2005\\u00a0@＠]+)(?=[\\s\\u2005\\u00a0]|$)")
+    private val mentionToken = Regex("(?<![A-Za-z0-9._%+\\-])[@＠][\\t \\u2005\\u00a0]*[^\\s\\u2005\\u00a0@＠，。！？、,:：;；!?]+")
+
+    /** Intent analysis only: account/display names are addressing metadata, not teasing or insults. */
+    fun withoutInlineMentions(text: String): String = mentionToken.replace(text, " ")
 
     /** Only call after QQ's badge/native navigation has identified this actual bubble. */
     @Synchronized fun confirmForChat(chat: String, incoming: String): String? {

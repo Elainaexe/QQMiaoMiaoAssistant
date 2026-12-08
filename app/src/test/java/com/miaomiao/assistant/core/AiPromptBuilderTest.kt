@@ -4,6 +4,33 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AiPromptBuilderTest {
+    @Test fun accountMentionIsMetadataInBothBigfishVoicesAndOriginalUserIsPreserved() {
+        for (voice in listOf(AiPersonaCatalog.VOICE_FISH, AiPersonaCatalog.VOICE_HUMAN)) {
+            val fish = AiPersonaCatalog.bigfishVoice(AiPersonaCatalog.resolve("bigfish"), voice)
+            for (incoming in listOf("@肥肥的鱼 这是什么喵", "@肥肥的鱼 哦鲸鲸", "@肥肥的鱼 勒子鱼")) {
+                val brief = AiPromptBuilder.accountMentionBrief(incoming, "肥肥的鱼", fish)
+                assertTrue(brief.contains("账号昵称资料：\"肥肥的鱼\""))
+                assertTrue(brief.contains("只有正文另有"))
+                assertTrue(fish.extra.contains("@账号昵称里带鱼或鲸不算"))
+                assertFalse(fish.voice.mechanism.contains("被叫鱼只纠正"))
+                val messages = AiPromptBuilder.messages("system", emptyList(), incoming, brief)
+                assertEquals("user" to incoming, messages.last())
+            }
+        }
+    }
+
+    @Test fun mentionBriefRequiresThisAccountAndDoesNotImposeBigfishOnOtherPersonas() {
+        val fish = AiPersonaCatalog.resolve("bigfish")
+        for (incoming in listOf("@肥肥的鱼助手 你好", "@全体成员 你好", "肥肥的鱼，早", "引用：\"@肥肥的鱼 你好\"")) {
+            assertEquals("", AiPromptBuilder.accountMentionBrief(incoming, "肥肥的鱼", fish))
+        }
+        assertEquals("", AiPromptBuilder.accountMentionBrief("@肥肥的鱼 你好", "", fish))
+        val ordinary = AiPromptBuilder.accountMentionBrief("＠小可爱\u2005你好", "小可爱", AiPersonaCatalog.resolve("natural"))
+        assertTrue(ordinary.contains("账号昵称资料"))
+        assertFalse(ordinary.contains("是鲸不是鱼"))
+        assertFalse(AiPromptBuilder.accountMentionBrief("@肥肥的鱼 你好", "肥肥的鱼", fish.copy(customized = true)).contains("是鲸不是鱼"))
+    }
+
     private fun prompt(group: Boolean = false, history: List<ChatMemoryMessage> = emptyList(), recent: List<String> = emptyList()) =
         AiPromptBuilder.system(AiPersonaCatalog.resolve("natural"), "小喵", false) + AiPromptBuilder.brief(AiPersonaCatalog.resolve("natural"), "彳亍", group,
             AiConversationPolicy.lengthPlan("medium").instruction,
