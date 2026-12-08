@@ -736,6 +736,9 @@ class QQAccessibilityService : AccessibilityService() {
             isNodeProbeActive() -> "正在采集 QQ 页面"
             isReplyPending() -> "正在自动回复"
             momentDraftRunner.blocksAutomation() || forwardRunner.busy || favoriteRunner.busy -> "正在执行 QQ 动作"
+    // COMMON-BEGIN: service.send-mode-guard
+            !com.miaomiao.assistant.core.ReplyModePolicy.allowsSendRewrite(cfg.replyMode) -> "当前回复模式已停用喵化发送（配置保留）"
+    // COMMON-END: service.send-mode-guard
             cfg.processingMode != AppConfig.MODE_SEND -> "非发送时改写模式"
             !cfg.masterEnabled -> "消息改写已关闭"
             cfg.silentMode -> "演示模式"
@@ -834,7 +837,7 @@ class QQAccessibilityService : AccessibilityService() {
     private fun doProcess() {
         if (isNodeProbeActive() || processing || replyPending || momentDraftRunner.blocksAutomation() || forwardRunner.busy || favoriteRunner.busy) return
         val cfg = config()
-        if (!cfg.masterEnabled || cfg.silentMode || cfg.emergencyStop) return
+        if (!com.miaomiao.assistant.core.ReplyModePolicy.allowsRewrite(cfg.replyMode) || !cfg.masterEnabled || cfg.silentMode || cfg.emergencyStop) return
         if (cfg.nightMode && SafetyGuard.isNightTime(cfg)) return
         if (!SafetyGuard.canRewrite(cfg)) return
 
@@ -1831,6 +1834,7 @@ class QQAccessibilityService : AccessibilityService() {
         return sb.toString()
     }
 
+    // COMMON-BEGIN: service.manual-send
     /**
      * 喵化发送（点悬浮球触发）：把输入框内容改写后立即点发送。
      * 关键区别：我们自己控制时序——先改写输入框、再点发送按钮，
@@ -1846,7 +1850,7 @@ class QQAccessibilityService : AccessibilityService() {
         // 吸附球点击本身会先产生触摸事件；立即登记自操作，避免这次合法发送触发用户让位。
         markSelfAction()
         val cfg = config()
-        if (!cfg.masterEnabled || cfg.silentMode || cfg.emergencyStop) return
+        if (!com.miaomiao.assistant.core.ReplyModePolicy.allowsSendRewrite(cfg.replyMode) || !cfg.masterEnabled || cfg.silentMode || cfg.emergencyStop) return
         if (cfg.nightMode && SafetyGuard.isNightTime(cfg)) return
 
         processing = true
@@ -1854,7 +1858,7 @@ class QQAccessibilityService : AccessibilityService() {
             try {
                 // 手动改写与托管运行态独立，排队后仍须复核改写开关和前台页面。
                 val currentCfg = config()
-                if (isNodeProbeActive() || !currentCfg.masterEnabled || currentCfg.silentMode || !SafetyGuard.canRewrite(currentCfg)) {
+                if (!com.miaomiao.assistant.core.ReplyModePolicy.allowsSendRewrite(currentCfg.replyMode) || isNodeProbeActive() || !currentCfg.masterEnabled || currentCfg.silentMode || !SafetyGuard.canRewrite(currentCfg)) {
                     HistoryLog.add("发送时改写取消：改写功能关了或正在暂停")
                     return@post
                 }
@@ -1915,6 +1919,7 @@ class QQAccessibilityService : AccessibilityService() {
     }
 
     /** 通过 ACTION_SET_TEXT 把文本写进输入框，并把光标移到末尾 */
+    // COMMON-END: service.manual-send
     private fun setText(node: AccessibilityNodeInfo, text: String): Boolean {
         if (!node.isEditable) return false
         val args = Bundle().apply {

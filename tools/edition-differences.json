@@ -109,7 +109,13 @@
       "ui.tsundere-visibility",
       "ui.group-mode",
       "ui.group-startup",
-      "ui.nickname-startup"
+      "ui.nickname-startup",
+      "ui.reply-modes",
+      "ui.mode-shortcut",
+      "ui.mode-fields",
+      "ui.mode-summary",
+      "ui.mode-enabled",
+      "ui.mode-permissions"
     ],
     "config/AppConfig.kt": [
       "config.meme",
@@ -125,7 +131,8 @@
       "config.bigfish-voice-key",
       "config.bigfish-voice",
       "config.bigfish-voice-export",
-      "config.bigfish-voice-import"
+      "config.bigfish-voice-import",
+      "config.reply-mode"
     ],
     "core/AiReply.kt": [
       "reply.prompt",
@@ -135,7 +142,9 @@
       "reply.style-issues",
       "reply.review",
       "reply.final-repair",
-      "reply.direct-transport"
+      "reply.direct-transport",
+      "reply.log-chat",
+      "reply.address-diagnostics"
     ],
     "core/AutoReplyEngine.kt": [
       "engine.group-speaker",
@@ -148,7 +157,16 @@
       "engine.ai-allowed",
       "engine.background-callback-signature",
       "engine.group-rules",
-      "engine.local-formation"
+      "engine.local-formation",
+      "engine.local-mode-guard",
+      "engine.matching-rule",
+      "engine.mode-snapshot",
+      "engine.mode-recheck",
+      "engine.pure-ai-failure",
+      "engine.mode-send-check",
+      "engine.delayed-mode-snapshot",
+      "engine.delayed-mode-check",
+      "engine.mode-dry-run"
     ],
     "core/ChatMonitor.kt": [
       "monitor.mention-open",
@@ -177,7 +195,9 @@
     ],
     "service/QQAccessibilityService.kt": [
       "service.announcement-classification",
-      "service.announcement-evidence"
+      "service.announcement-evidence",
+      "service.manual-send",
+      "service.send-mode-guard"
     ]
   },
   "extraExactFiles": [

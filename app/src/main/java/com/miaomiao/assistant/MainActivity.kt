@@ -469,6 +469,18 @@ class MainActivity : Activity() {
         btnSleep = dashboard.button("▶ 一键启动", primary = true) { toggleAssistant() }
         overview.view.addView(btnSleep, overview.view.indexOfChild(startupSummaryText) + 1)
         updateSleepButton()
+    // COMMON-BEGIN: ui.mode-shortcut
+        overview.view.addView(dashboard.button("切换回复方式（配置保留）") {
+            val modes = intArrayOf(4, 1, 5)
+            AlertDialog.Builder(this).setTitle("当前：${com.miaomiao.assistant.core.ReplyModePolicy.label(cfg.replyMode)}")
+                .setItems(arrayOf("AI 自动回复", "规则+改写", "全部关闭")) { _, index ->
+                    saveFields()
+                    com.miaomiao.assistant.ui.ReplyModeControls.switchTo(this, modes[index])
+                    loadFields()
+                    updateStatus()
+                }.show()
+        })
+    // COMMON-END: ui.mode-shortcut
         p.addView(overview.view)
         aiUsageCard = com.miaomiao.assistant.ui.AiUsagePanel.card(this,cfg) { showPage(16) }
         p.addView(aiUsageCard.view)
@@ -830,7 +842,7 @@ class MainActivity : Activity() {
         p.addView(modeGroup)
         modeGroup.setOnCheckedChangeListener { _, checkedId ->
             val rb = findViewById<RadioButton>(checkedId)
-            if (rb != null && valueOf(rb.text.toString()) == AppConfig.MODE_SEND && !FloatingWindow.canShow(this)) {
+            if (rb != null && rb.tag == AppConfig.MODE_SEND && rb.isEnabled && com.miaomiao.assistant.core.ReplyModePolicy.allowsSendRewrite(cfg.replyMode) && !FloatingWindow.canShow(this)) {
                 FloatingWindow.openSettings(this)
             }
         }
@@ -995,14 +1007,26 @@ class MainActivity : Activity() {
         p.addView(hint("使用 AI 时，来信和相关上下文会发给所配置的服务。服务、人格、记忆与群聊设置分别在下面的入口中。"))
         p.addView(checkBox("允许连接 AI 服务").also { cbAllowNetwork = it })
         p.addView(TextView(this).apply { text = "AI 回复模式"; setTextColor(Color.DKGRAY); setPadding(0, dp(8), 0, 0) })
+    // COMMON-BEGIN: ui.reply-modes
         aiModeGroup = RadioGroup(this)
-        listOf("完全不用 AI（也不联网）" to 0, "只用规则，不联网" to 1, "规则优先（没匹配到规则再问 AI）" to 2, "AI 优先（AI 用不了时改用规则）" to 3).forEach { (label, value) ->
+        listOf("AI 自动回复（只用 AI，失败不回落）" to 4, "规则+改写（不联网）" to 1, "全部关闭（保留配置）" to 5,
+            "兼容：仅规则（原模式 0）" to 0, "兼容：规则优先" to 2, "兼容：AI 优先，失败用规则" to 3).forEach { (label, value) ->
             aiModeGroup.addView(RadioButton(this).apply { text = label; tag = value; id = View.generateViewId() })
         }
+        val advancedModes = (0 until aiModeGroup.childCount).map { aiModeGroup.getChildAt(it) }.filter { (it.tag as? Int) in listOf(0, 2, 3) }
+        advancedModes.forEach { it.visibility = if (cfg.replyMode in 0..3 && cfg.replyMode != 1) View.VISIBLE else View.GONE }
         p.addView(aiModeGroup)
-        aiModeGroup.setOnCheckedChangeListener { _, _ -> refreshAutoReplyOverview() }
+        p.addView(Button(this).apply {
+            text = "高级：显示／隐藏旧回复模式"
+            setOnClickListener { advancedModes.forEach { it.visibility = if (it.visibility == View.VISIBLE) View.GONE else View.VISIBLE } }
+        })
+        aiModeGroup.setOnCheckedChangeListener { _, _ ->
+            refreshAutoReplyOverview()
+            refreshModeFields()
+        }
         cbAllowNetwork.setOnCheckedChangeListener { _, _ -> refreshAutoReplyOverview() }
-        p.addView(hint("不管选哪个模式，回复前都会先检查安全项：敏感词、黑名单、回复范围、间隔和次数上限。\n规则优先：先看有没有匹配上的回复规则，没有才问 AI。\nAI 优先：先问 AI，AI 用不了或请求失败时，改用匹配上的回复规则。\n回复规则决定「说什么」，安全项决定「能不能回」，两者各管各的。"))
+        p.addView(hint("AI 自动回复只用 AI：规则和备用话术都不参与发送；请求失败、预算不足或服务不可用时本条不回。规则+改写不联网；全部关闭暂停自动回复与消息改写，原配置保留。旧模式可在高级选项中继续使用。\n不管选哪个模式，回复前都会先检查安全项：敏感词、黑名单、回复范围、间隔和次数上限。\n规则优先：先看有没有匹配上的回复规则，没有才问 AI。\nAI 优先：先问 AI，AI 用不了或请求失败时，改用匹配上的回复规则。\n回复规则决定「说什么」，安全项决定「能不能回」，两者各管各的。"))
+    // COMMON-END: ui.reply-modes
         groupsPage.addView(checkBox("AI 只用于私聊（默认开；想让它进群，先关掉这一项）").also { cbAiPrivateOnly = it })
         p = groupsPage
     // COMMON-BEGIN: ui.group-mode
@@ -1400,10 +1424,28 @@ class MainActivity : Activity() {
         })
     }
 
+    // COMMON-BEGIN: ui.mode-fields
+    private fun refreshModeFields() {
+        val mode = if (::aiModeGroup.isInitialized) (aiModeGroup.findViewById<RadioButton>(aiModeGroup.checkedRadioButtonId)?.tag as? Int) ?: cfg.replyMode else cfg.replyMode
+        val enabled = com.miaomiao.assistant.core.ReplyModePolicy.allowsSendRewrite(mode)
+        if (::modeGroup.isInitialized) for (i in 0 until modeGroup.childCount) {
+            val radio = modeGroup.getChildAt(i) as? RadioButton ?: continue
+            if (radio.tag == AppConfig.MODE_SEND) {
+                radio.isEnabled = enabled
+                radio.text = if (enabled) "发送时改写" else "发送时改写（当前模式停用，切回规则+改写后恢复）"
+            }
+        }
+        if (::cbAiFallback.isInitialized) cbAiFallback.isEnabled = mode in 2..3
+        if (::cbFallback.isInitialized) cbFallback.isEnabled = com.miaomiao.assistant.core.ReplyModePolicy.allowsLocalReply(mode)
+    }
+    // COMMON-END: ui.mode-fields
+
     private fun refreshAutoReplyOverview() {
         if (!::autoReplyOverview.isInitialized) return
-        val selectedMode = if (::aiModeGroup.isInitialized) checkedValue(aiModeGroup)?.toIntOrNull() ?: cfg.replyMode else cfg.replyMode
-        val mode = when (selectedMode) { 2 -> "规则优先"; 3 -> "AI 优先"; else -> "仅规则" }
+        val selectedMode = if (::aiModeGroup.isInitialized) (aiModeGroup.findViewById<RadioButton>(aiModeGroup.checkedRadioButtonId)?.tag as? Int) ?: cfg.replyMode else cfg.replyMode
+    // COMMON-BEGIN: ui.mode-summary
+        val mode = com.miaomiao.assistant.core.ReplyModePolicy.label(selectedMode)
+    // COMMON-END: ui.mode-summary
         val network = if (::cbAllowNetwork.isInitialized && cbAllowNetwork.isChecked) "允许联网" else "未允许联网"
         autoReplyOverview.text = "当前：$mode · $network · ${PersonaProvider.ai(cfg).name}\n" +
             "模型：${AiEndpoint.modelName(cfg.aiBaseUrl, cfg.aiModel)} · 记忆：${if (cfg.aiMemoryEnabled) "总开关已开" else "关闭"}\n" +
@@ -1644,7 +1686,9 @@ class MainActivity : Activity() {
             }
         }
         // AI 档位是唯一的 AI 启用入口；旧的 aiEnabled 配置键仍保留用于兼容旧配置。
-        cfg.aiEnabled = cfg.replyMode >= 2
+    // COMMON-BEGIN: ui.mode-enabled
+        cfg.aiEnabled = com.miaomiao.assistant.core.ReplyModePolicy.usesAi(cfg.replyMode)
+    // COMMON-END: ui.mode-enabled
         if (::cbAiPrivateOnly.isInitialized) cfg.aiPrivateOnly = cbAiPrivateOnly.isChecked
         if (::cbAiFallback.isInitialized) cfg.aiFallbackToText = cbAiFallback.isChecked
         if (::aiGroupModeGroup.isInitialized) {
@@ -1776,6 +1820,9 @@ class MainActivity : Activity() {
         HistoryLog.setDebugEnabled(cfg.debugLogs)
 
         refreshAutoReplyOverview()
+        refreshModeFields()
+        QQAccessibilityService.instance?.refreshRewriteControls()
+        FloatingWindow.refreshPersonaText(this)
 
         if (cfg.floatingEnabled) FloatingWindow.show(this) else FloatingWindow.hide(this)
     }
@@ -1961,7 +2008,7 @@ class MainActivity : Activity() {
             )
         }
     // COMMON-BEGIN: ui.nickname-startup
-        if (needsAutoReply && cfg.autoReplyEnabled && cfg.replyMode >= 2 && cfg.aiGroupMode != 0 && cfg.myNickname.isBlank()) {
+        if (needsAutoReply && cfg.autoReplyEnabled && com.miaomiao.assistant.core.ReplyModePolicy.usesAi(cfg.replyMode) && cfg.aiGroupMode != 0 && cfg.myNickname.isBlank()) {
             issues += StartupPermissionIssue(
                 "本账号 QQ 昵称未填写",
                 "群聊 @ 定位需要本账号完整 QQ 昵称；未填写会降低识别率，尤其是只有昵称或媒体的预览。请在「自动回复 → 群聊与名单」填写「自己的 QQ 昵称」，有群名片时同时核对实际显示名。",
@@ -1970,10 +2017,12 @@ class MainActivity : Activity() {
             )
         }
     // COMMON-END: ui.nickname-startup
+    // COMMON-BEGIN: ui.mode-permissions
         val requirements = StartupRequirements.of(
-            decision, cfg.autoReplyEnabled, cfg.masterEnabled,
-            cfg.masterEnabled && cfg.processingMode == AppConfig.MODE_SEND, cfg.backgroundBadgeEnabled
+            decision, cfg.autoReplyEnabled, cfg.masterEnabled && com.miaomiao.assistant.core.ReplyModePolicy.allowsRewrite(cfg.replyMode),
+            cfg.masterEnabled && com.miaomiao.assistant.core.ReplyModePolicy.allowsSendRewrite(cfg.replyMode) && cfg.processingMode == AppConfig.MODE_SEND, cfg.backgroundBadgeEnabled
         )
+    // COMMON-END: ui.mode-permissions
         if (requirements.accessibility && !runCatching { isAccessibilityServiceEnabled() }.getOrDefault(false)) {
             issues += StartupPermissionIssue(
                 "无障碍服务",
@@ -2034,7 +2083,7 @@ class MainActivity : Activity() {
                 open = { openShizukuAction() }
             )
         }
-        if (cfg.autoReplyEnabled && cfg.replyMode >= 2 && !com.miaomiao.assistant.core.AiReply.ready(cfg)) {
+        if (cfg.autoReplyEnabled && com.miaomiao.assistant.core.ReplyModePolicy.usesAi(cfg.replyMode) && !com.miaomiao.assistant.core.AiReply.ready(cfg)) {
             issues += StartupPermissionIssue(
                 "AI 服务配置",
                 "当前选择了 AI 模式，但联网开关、服务地址或 API 密钥还没有准备好；启动后会改用规则和备用话术。",
@@ -2135,7 +2184,7 @@ class MainActivity : Activity() {
             return
         }
         // 自动回复总开关由用户选择，一键启动仅开始本次托管。
-        if (cfg.autoReplyEnabled && cfg.replyMode >= 2) {
+        if (cfg.autoReplyEnabled && com.miaomiao.assistant.core.ReplyModePolicy.usesAi(cfg.replyMode)) {
             cfg.aiEnabled = true
         }
 
@@ -2218,6 +2267,8 @@ class MainActivity : Activity() {
         }.joinToString("+").ifBlank { "无触发" }
         val execution = if (channel == ReplyChannel.INPLACE) "留在当前聊天回" else "跳回会话回"
         val engine = when (cfg.replyMode) {
+            4 -> "只用 AI（失败不回落规则）"
+            5 -> "全部关闭（配置保留）"
             3 -> "先查安全项 → 先问AI → 不行用规则"
             2 -> "先查安全项 → 先看规则 → 没匹配到再问 AI"
             else -> "只用规则"

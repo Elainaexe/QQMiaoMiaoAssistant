@@ -24,7 +24,7 @@ object SafetyGuard {
 
     /** 是否允许改写（改写输入框用；只是改输入框内容，不算发消息，不参与发送限频） */
     fun canRewrite(cfg: AppConfig): Boolean {
-        if (cfg.emergencyStop) return false
+        if (!ReplyModePolicy.allowsRewrite(cfg.replyMode) || cfg.emergencyStop) return false
         if (cfg.nightMode && isNightTime(cfg)) return false
         return true
     }

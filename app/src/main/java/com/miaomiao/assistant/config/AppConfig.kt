@@ -688,9 +688,15 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
     var replyChannel: String
         get() = sp.getString(KEY_REPLY_CHANNEL, "jump") ?: "jump"
         set(v) = sp.edit().putString(KEY_REPLY_CHANNEL, v).apply()
+    // COMMON-BEGIN: config.reply-mode
     var replyMode: Int
         get() = sp.getInt(KEY_REPLY_MODE, if (aiEnabled) 2 else 0)
-        set(v) = sp.edit().putInt(KEY_REPLY_MODE, v.coerceIn(0, 3)).apply()
+        set(v) {
+            val mode = v.coerceIn(0, 5)
+            sp.edit().putInt(KEY_REPLY_MODE, mode)
+                .putBoolean(KEY_AI_ENABLED, com.miaomiao.assistant.core.ReplyModePolicy.usesAi(mode)).apply()
+        }
+    // COMMON-END: config.reply-mode
     var aiPrivateOnly: Boolean
         get() = sp.getBoolean(KEY_AI_PRIVATE_ONLY, true)
         set(v) = sp.edit().putBoolean(KEY_AI_PRIVATE_ONLY, v).apply()

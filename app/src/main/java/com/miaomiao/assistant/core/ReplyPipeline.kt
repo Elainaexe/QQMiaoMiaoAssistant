@@ -28,6 +28,17 @@ object ReplyPipeline {
     fun decide(input: ReplyInput): ReplyPlan {
         if (!input.scopeOk) return ReplyPlan(ReplySource.NONE, "这个会话不在回复范围里")
         if (!input.cooldownOk) return ReplyPlan(ReplySource.NONE, "刚回过，先歇一会儿")
+        if (input.mode == ReplyModePolicy.OFF) return ReplyPlan(ReplySource.NONE, "全部关闭")
+        if (input.mode == ReplyModePolicy.AI_ONLY) {
+            val blocked = input.aiCostBlockReason ?: input.aiHardBlockReason ?: when {
+                !input.aiReady -> input.aiReason ?: "AI 未配置或网络未允许"
+                !input.aiBudgetOk -> "AI 用量已到上限"
+                input.aiCircuitOpen -> "AI 连续失败，暂时不用 AI"
+                else -> null
+            }
+            return if (blocked == null) ReplyPlan(ReplySource.AI, "回复来源=AI；只用 AI")
+                else ReplyPlan(ReplySource.NONE, "$blocked；本条不回，未回落规则或备用话术")
+        }
         if (input.mode >= 2 && input.aiCostBlockReason != null) {
             return if (input.ruleMatched && input.groupRulesAllowed) ReplyPlan(ReplySource.RULE, "AI 这碗饭见底，规则照样回喵")
                 else ReplyPlan(ReplySource.NONE, input.aiCostBlockReason)

@@ -64,7 +64,7 @@ object AiBubblePolicy {
                             multiBubble: Boolean, continuation: Continuation?): String? = when {
         personaChanged -> "PERSONA_CHANGED：回复人格已改变"
         !aiEnabled -> "AI_DISABLED：AI 回复已关闭"
-        replyMode < 2 -> "REPLY_MODE_CHANGED：回复模式已改变"
+        !ReplyModePolicy.usesAi(replyMode) -> "REPLY_MODE_CHANGED：回复模式已改变"
         continuation?.requiresMultiBubble == true && !multiBubble -> "MULTI_BUBBLE_DISABLED：多气泡续发已关闭"
         else -> null
     }

@@ -252,7 +252,7 @@ object AutoReplyEngine {
     // COMMON-END: engine.group-decision
         val aiDecision = aiAllowed(cfg, chat, isGroup, text, mentionEvidence, groupTurn = groupTurn)
     // COMMON-BEGIN: engine.group-background
-        if (cfg.aiEnabled && cfg.aiGroupMode >= 2 && cfg.replyMode >= 2 && (cfg.replyMode == 3 || rule == null) &&
+        if (cfg.aiEnabled && cfg.aiGroupMode >= 2 && cfg.replyMode >= 2 && (cfg.replyMode in 3..4 || rule == null) &&
             groupTurn?.action == GroupParticipationPolicy.Action.SKIP) {
             if (GroupReplyRuntime.skipDiagnostics.shouldLog(chat, "${cfg.aiGroupParticipation}:${groupTurn.reason.substringBefore('；')}", System.currentTimeMillis()))
                 HistoryLog.add("AI 群参与[$chat]：SKIP（${groupTurn.reason}；策略=${cfg.aiGroupParticipation}），不转规则／备用话术")
@@ -444,6 +444,9 @@ object AutoReplyEngine {
         // 挂机若据此认为"没排队任何回复"而立刻离开会话页，等 AI 生成完再写输入框就找不到了。
         aiPending = true
         val runId = AssistantRuntime.generation
+    // COMMON-BEGIN: engine.mode-snapshot
+        val expectedMode = cfg.replyMode
+    // COMMON-END: engine.mode-snapshot
         Thread {
             var sendScheduled = false
             try {
@@ -473,6 +476,12 @@ object AutoReplyEngine {
                     HistoryLog.add("AI回复取消：$reason")
                     return@Thread
                 }
+    // COMMON-BEGIN: engine.mode-recheck
+                if (ReplyModePolicy.changed(expectedMode, cfg.replyMode) != null) {
+                    HistoryLog.add("AI回复取消：回复模式已改变")
+                    return@Thread
+                }
+    // COMMON-END: engine.mode-recheck
                 val currentAiPolicy = aiAllowed(cfg, chatName, isGroup, text, mentionEvidence, checkRate = false, groupTurn = groupTurn)
                 if (!currentAiPolicy.allowed) {
                     HistoryLog.add("AI回复取消：${currentAiPolicy.reason}（不降级为备用话术）")
@@ -484,6 +493,12 @@ object AutoReplyEngine {
                         return@Thread
                     }
                     if (aiFailure?.countsAsServiceFailure != false) markAiFailure(cfg)
+    // COMMON-BEGIN: engine.pure-ai-failure
+                    if (cfg.replyMode == ReplyModePolicy.AI_ONLY) {
+                        HistoryLog.add("AI 失败[$chatName]：${aiFailure?.reason ?: "未生成回复"}；本条不回，未回落规则或备用话术")
+                        return@Thread
+                    }
+    // COMMON-END: engine.pure-ai-failure
                     if (aiFailure?.code == -4) {
                         val localBlock = localReplyBlockReason(svc,cfg,chatName,isGroup,text,mentionEvidence)
                         val rule = if (localBlock == null) matchingRule(cfg,text) else null
@@ -520,7 +535,11 @@ object AutoReplyEngine {
                     markChatReplyTime(chat)
                     markPendingWatermarks(chat, text, pendingKey)
                     sendAiBubbles(svc, cfg, reply, chat, text, aiPersona, runId, bubblePlan, isGroup, checkIncoming = !(isGroup == true && mentionEvidence), actionIdentity = ledgerIdentity(cfg, chat, text, occurrenceId, burst?.senders?.lastOrNull()),
-                        policyCheck = { aiAllowed(cfg, chatName, isGroup, text, mentionEvidence, checkRate = false, groupTurn = groupTurn).takeUnless { it.allowed }?.reason }, onFirstSent = {
+                        policyCheck = {
+    // COMMON-BEGIN: engine.mode-send-check
+                            ReplyModePolicy.changed(expectedMode, cfg.replyMode) ?:
+    // COMMON-END: engine.mode-send-check
+                            aiAllowed(cfg, chatName, isGroup, text, mentionEvidence, checkRate = false, groupTurn = groupTurn).takeUnless { it.allowed }?.reason }, onFirstSent = {
     // COMMON-BEGIN: engine.sent-quota
                         if (isGroup == true) GroupReplyRuntime.sent(cfg, chat,
                             groupTurn ?: GroupParticipationPolicy.Decision(GroupParticipationPolicy.Action.REPLY, "群回复"), System.currentTimeMillis())
@@ -553,6 +572,7 @@ object AutoReplyEngine {
         cfg: AppConfig, chat: String, isGroup: Boolean?, text: String = "", mentionEvidence: Boolean = false, identity: String = chat, checkRate: Boolean = true,
         groupTurn: GroupParticipationPolicy.Decision? = null
     ): AiDecision {
+        if (!ReplyModePolicy.usesAi(cfg.replyMode)) return AiDecision(false, "回复模式已改变，AI 回复已关闭")
         if (!AiReply.ready(cfg)) return AiDecision(false, "AI 未配置或网络未允许")
         if (isGroup == true) {
             if (cfg.aiGroupMode == 0) return AiDecision(false, "你的设置是不回复群聊")
@@ -612,6 +632,9 @@ object AutoReplyEngine {
 
     private fun localReplyBlockReason(svc: QQAccessibilityService, cfg: AppConfig, chat: String,
                                       isGroup: Boolean?, text: String, mentionEvidence: Boolean): String? {
+    // COMMON-BEGIN: engine.local-mode-guard
+        if (!ReplyModePolicy.allowsLocalReply(cfg.replyMode)) return "当前模式不发送规则或备用话术"
+    // COMMON-END: engine.local-mode-guard
         ReplyScopePolicy.scopeVerdict(cfg.autoReplyScope, isGroup, chat, cfg.neverSkip)?.let { return it.reason }
         return groupRulesAllowed(cfg, chat, isGroup, text, mentionEvidence).takeUnless { it.allowed }?.reason
     }
@@ -663,7 +686,9 @@ object AutoReplyEngine {
         }
     }
 
+    // COMMON-BEGIN: engine.matching-rule
     private fun matchingRule(cfg: AppConfig, text: String): ReplyRule? {
+        if (!ReplyModePolicy.allowsLocalReply(cfg.replyMode)) return null
         val rules = cfg.replyRules.filter { rule ->
             rule.enabled && rule.replies.any { it.isNotBlank() } &&
                 rule.keywords.any { keyword -> match(keyword, text, rule.mode) }
@@ -675,6 +700,7 @@ object AutoReplyEngine {
             ?: ordered.firstOrNull { it.personaTag.isNullOrBlank() }
     }
 
+    // COMMON-END: engine.matching-rule
     /** 查询是否命中启用的规则；合并未读只按最新一条选择一次规则。 */
     fun matchesEnabledRule(cfg: AppConfig, text: String): Boolean =
         matchingRule(cfg, text.trim()) != null
@@ -780,6 +806,11 @@ object AutoReplyEngine {
 
     /** 自测：只用同一套匹配逻辑跑一遍、不发送，返回可读的每一步结果（给设置页「模拟来消息」用） */
     fun dryRun(cfg: AppConfig, text: String): String {
+    // COMMON-BEGIN: engine.mode-dry-run
+        if (cfg.replyMode == ReplyModePolicy.AI_ONLY)
+            return "当前为 AI 自动回复：规则不参与发送；AI 不可用时本条不回。请到 AI 试聊测试人格与模型。"
+        if (cfg.replyMode == ReplyModePolicy.OFF) return "当前全部关闭；规则与改写配置仍保留。"
+    // COMMON-END: engine.mode-dry-run
         val enabled = cfg.replyRules.filter { it.enabled }
         if (enabled.isEmpty()) return "没有任何已启用的回复规则，请先去「回复规则」里开启。"
         val matched = enabled.filter { r -> r.keywords.any { k -> match(k, text, r.mode) } }
@@ -820,6 +851,9 @@ object AutoReplyEngine {
         onSent: (() -> Unit)? = null,
         onFinished: ((Boolean) -> Unit)? = null
     ) {
+    // COMMON-BEGIN: engine.delayed-mode-snapshot
+        val queuedMode = cfg.replyMode
+    // COMMON-END: engine.delayed-mode-snapshot
         val delay = maxOf(SafetyGuard.nextDelayMs(cfg), minimumDelayMs.coerceAtLeast(0L))
         // 必须在**这里**就开始标记"回复中"：延迟是回复流程的一部分，
         // 挂机要据此知道"现在还不能离开会话页"（否则延迟结束去发送时聊天页已经没了）。
@@ -839,7 +873,9 @@ object AutoReplyEngine {
                     onFinished?.invoke(false)
                     return@Thread
                 }
-                val policyBlock = policyCheck?.invoke()
+    // COMMON-BEGIN: engine.delayed-mode-check
+                val policyBlock = ReplyModePolicy.changed(queuedMode, cfg.replyMode) ?: policyCheck?.invoke()
+    // COMMON-END: engine.delayed-mode-check
                 if (policyBlock != null) {
                     svc.markReplyEnd()
                     HistoryLog.add("自动回复取消[$expectedChat]：$policyBlock")

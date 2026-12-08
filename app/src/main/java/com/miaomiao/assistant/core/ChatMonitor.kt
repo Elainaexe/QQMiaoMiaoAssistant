@@ -923,7 +923,7 @@ class ChatMonitor {
         val started = AutoReplyEngine.tryGroupFormation(svc, cfg, r.chatName) { groupPriorityBlock(svc, r) }
     // COMMON-BEGIN: monitor.formation-handoff
         if (started) { lastReplyAt = now; waitSendBeforeLeaving = true; replyHandoff.reset() }
-        if (!started && cfg.replyMode == 3 && AiReply.ready(cfg) &&
+        if (!started && cfg.replyMode in 3..4 && AiReply.ready(cfg) &&
             GroupReplyRuntime.formationTurn(cfg, r.chatName, now) != null) {
             val gate = GroupReplyRuntime.replies.check(r.chatName, cfg.aiGroupBlacklist, cfg.aiGroupWhitelist,
                 cfg.aiGroupWhitelistOnly, now, cfg.aiGroupCooldownSec, cfg.aiGroupFloodGuardSec, cfg.aiGroupMaxPerHour)

@@ -90,6 +90,8 @@ internal fun MainActivity.diagnoseDialog() {
         appendLine(qqHeartbeat)
         appendLine("———— 当前设置 ————")
         val engine = when (cfg.replyMode) {
+            4 -> "只用 AI（失败不回落规则）"
+            5 -> "全部关闭（配置保留）"
             3 -> "先问 AI，答不上来用固定规则"
             2 -> "先用固定规则，没匹配到再问 AI"
             else -> "只用固定规则"

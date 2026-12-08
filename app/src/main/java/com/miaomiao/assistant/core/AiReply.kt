@@ -24,11 +24,14 @@ object AiReply {
     private val recentReplies = LinkedHashMap<String, ArrayDeque<SentReply>>()
     private val reasoningEvidence = AiReasoningEvidence()
     private val groupRhythms = AiGroupRhythmCache()
+    // COMMON-BEGIN: reply.address-diagnostics
+    private val addressDiagnostics = GroupDiagnosticThrottle()
+    // COMMON-END: reply.address-diagnostics
     private var draftMetadata: android.content.SharedPreferences? = null
     val runStatus = AiRunStatus()
     val interruptedReplies = InterruptedReplyStore(
         onDiscard = { chat, reason, count ->
-            HistoryLog.notice("AI 草稿清理[$chat]：$reason，丢弃 $count 条未发送候选，不补发")
+            HistoryLog.notice("AI 草稿清理[${chat.take(24)}]：$reason，丢弃 $count 条未发送候选，不补发")
         },
         onCountChanged = { count -> draftMetadata?.edit()?.putInt("pending_count", count)?.apply() }
     )
@@ -159,14 +162,17 @@ object AiReply {
         val shortHistory = context.messages.map { it.role to it.text }
         val facts = if (context.currentOnly) emptyList() else ChatMemoryPolicy.relevantFacts(memoryContext.facts, incoming)
         val origin = if (preview) "试聊窗口上下文（不读取真实聊天）" else if (memoryContext.enabled) "本地聊天记忆" else "临时上下文（不跨重启）"
-        HistoryLog.add("AI 上下文[${if (isGroup == true) "群聊" else "私聊"} · $chat]：$origin；参考 ${shortHistory.size} 条往来、${facts.size} 条长期信息；${context.reason}")
+        HistoryLog.add("AI 上下文[${if (isGroup == true) "群聊" else "私聊"} · ${chat.take(24)}]：$origin；参考 ${shortHistory.size} 条往来、${facts.size} 条长期信息；${context.reason}")
         val user = incoming.trim().take(500)
+    // COMMON-BEGIN: reply.log-chat
+        val logChat = chat.replace(Regex("[\r\n\t]"), " ").take(24)
+    // COMMON-END: reply.log-chat
         val localTime = SimpleDateFormat("yyyy-MM-dd HH:mm EEEE z", Locale.SIMPLIFIED_CHINESE).format(Date(now))
         val favoriteAvailable = false
     // COMMON-BEGIN: reply.prompt
         if (isGroup == true) {
             val speaker = burst?.senders?.lastOrNull()?.let(GroupSpeakerPolicy::cleanName)
-            HistoryLog.add("AI 群发言人[$chat]：${speaker?.let { "本轮发言人=${StructuredJson.encode(it)}；只接最后一句" } ?: "未知；不从群名或旧预览猜测"}")
+            HistoryLog.add("AI 群发言人[$logChat]：${speaker?.let { "本轮发言人=${StructuredJson.encode(it)}；只接最后一句" } ?: "未知；不从群名或旧预览猜测"}")
         }
         val memeLibrary = com.miaomiao.assistant.core.meme.MemeRuntime.library(cfg.applicationContext)
         val memeConversation = historyKey(chat, isGroup)
@@ -174,10 +180,10 @@ object AiReply {
             serious = persona.serious || AiChatStylePolicy.seriousRequest(user) ||
                 AiChatStylePolicy.banterPaused(user, activeHistory) ||
                 Regex("正式|工作汇报|商务|悼念|讣告|停止|别玩梗|不要玩梗|别用梗|正常说话").containsMatchIn(user),
-            limit = cfg.aiMemeMax, scope = cfg.aiMemeScope, conversation = memeConversation, preview = preview, nowMs = now)
+            limit = cfg.aiMemeMax, scope = cfg.aiMemeScope, conversation = memeConversation, preview = preview, nowMs = now, groupName = chat.takeIf { isGroup == true })
             else com.miaomiao.assistant.core.meme.MemeLibrary.Reference("", emptyList(), emptyList(), emptyList())
-        HistoryLog.add("AI 梗库[${if (preview) "试聊" else if (isGroup == true) "群聊" else "私聊"} · $chat]：" +
-            "模式=${if (memeReference.listing) "举例" else "来信匹配"}；" +
+        HistoryLog.add("AI 梗库[${if (preview) "试聊" else if (isGroup == true) "群聊" else "私聊"} · $logChat]：" +
+            "群名命中=${memeReference.groupTopic ?: "无"}；模式=${if (memeReference.listing) "举例" else "来信匹配"}；" +
             "命中=${memeReference.hits.size}(${memeReference.hits.joinToString { it.entry.id + "@" + it.at }})；" +
             "注入=${memeReference.selected.size} 条 ${memeReference.text.length} 字；跳过=${memeReference.skipped.joinToString().ifEmpty { if (cfg.aiMemeEnabled) "无" else "已关闭" }}")
         val tsundereScene = TsundereVoice.scene(user)
@@ -208,7 +214,8 @@ object AiReply {
                 GroupParticipationPolicy.address(user, accountNickname, persona, cfg.aiGroupAliases) != null -> "正文外号或别名"
                 else -> "普通正文／昵称未匹配"
             }
-            HistoryLog.add("AI 群点名[$chat]：来源=$source；文本=${StructuredJson.encode(user.take(120))}")
+            if (source != "普通正文／昵称未匹配" || addressDiagnostics.shouldLog(chat, "ordinary", now))
+                HistoryLog.add("AI 群点名[$logChat]：来源=$source；文本=${StructuredJson.encode(user.take(120))}")
         }
         val brief = normalBrief + when {
             participation?.address == GroupParticipationPolicy.Address.META_COMPLAINT ->
@@ -219,9 +226,9 @@ object AiReply {
             if (accountMention) AiPromptBuilder.accountMentionBrief(user, accountNickname, persona) else ""
     // COMMON-END: reply.group-brief
         val unsentDraft = if (preview) null else interruptedReplies.peek(chat, isGroup, AssistantRuntime.generation, selectedPersona, now)
-        if (unsentDraft != null) HistoryLog.add("AI 续接[$chat]：参考上一轮未发送草稿，按新来信重写，不原样补发")
+        if (unsentDraft != null) HistoryLog.add("AI 续接[$logChat]：参考上一轮未发送草稿，按新来信重写，不原样补发")
         val originalMessages = AiPromptBuilder.messages(prompt, shortHistory, user, brief, burst, bubblePlan, unsentDraft)
-        val label = "${if (preview) "试聊" else if (isGroup == true) "群聊" else "私聊"} · $chat"
+        val label = "${if (preview) "试聊" else if (isGroup == true) "群聊" else "私聊"} · $logChat"
         HistoryLog.add("AI 口吻[$label]：${persona.name}；${if (persona.serious) "认真回应" else persona.group.label}；接话=${AiChatStylePolicy.turn(user, context.messages, persona.takeIf { cfg.aiBanterEnabled }).move}")
     // COMMON-BEGIN: reply.tsundere-log
         if (TsundereVoice.applies(persona, cfg.aiTsundere)) {

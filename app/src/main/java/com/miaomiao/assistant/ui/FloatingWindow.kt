@@ -280,11 +280,15 @@ object FloatingWindow {
     /** 刷新球上文字/颜色：有未读提醒显示"回"并变红，否则恢复人设简称 */
     private fun refreshBadge(context: Context) {
         val tv = hubView ?: return
-        if (pendingOpen != null) {
+        if (AppConfig(context.applicationContext).emergencyStop) {
+            tv.text = "停"
+            setRoundColor(tv, "#CCD32F2F")
+        } else if (pendingOpen != null) {
             tv.text = if (pendingCount > 1) "回$pendingCount" else "回"
             setRoundColor(tv, "#CCD32F2F")
         } else {
-            tv.text = personaShort(context.applicationContext)
+            val mode = AppConfig(context.applicationContext).replyMode
+            tv.text = when (mode) { 4 -> "AI"; 5 -> "停"; 1 -> "改"; else -> personaShort(context.applicationContext) }
             setRoundColor(tv, "#CC4A3B32")
         }
     }
@@ -556,6 +560,15 @@ object FloatingWindow {
             setPadding(0, 0, 0, dp(appCtx, 8))
         })
 
+        for (mode in listOf(4, 1, 5)) content.addView(Button(appCtx).apply {
+            text = (if (cfg.replyMode == mode) "✓ " else "") + com.miaomiao.assistant.core.ReplyModePolicy.label(mode)
+            isAllCaps = false
+            setOnClickListener {
+                ReplyModeControls.switchTo(appCtx, mode)
+                hidePersonaRing(appCtx)
+                Toast.makeText(appCtx, "已切换：${com.miaomiao.assistant.core.ReplyModePolicy.label(mode)}", Toast.LENGTH_SHORT).show()
+            }
+        })
         val emergency = Button(appCtx).apply {
             isAllCaps = false
             text = if (cfg.emergencyStop) "▶ 继续运行" else "■ 紧急停止"
@@ -772,7 +785,7 @@ object FloatingWindow {
         val cfg = AppConfig(context)
         if (cfg.personaName == name) return
         cfg.personaName = name
-        hubView?.text = if (cfg.emergencyStop) "停" else shortOf(context, name)
+        refreshBadge(context)
         Toast.makeText(context, "人设切换：$name", Toast.LENGTH_SHORT).show()
     }
 

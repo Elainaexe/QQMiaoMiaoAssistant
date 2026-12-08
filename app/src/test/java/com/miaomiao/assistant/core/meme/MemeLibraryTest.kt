@@ -26,6 +26,41 @@ class MemeLibraryTest {
 
     @Before fun resetUsage() = MemeUsage.reset()
 
+    @Test fun groupTopicSuppliesOneBoundedHintWithoutSpendingOrdinaryCooldown() {
+        val lib = library(entry("klbq", "卡拉彼丘", listOf("卡丘")))
+        val ref = lib.reference("我是手卡", groupName = "雨落的卡丘猫窝", conversation = "group:A")
+        assertEquals("卡丘→klbq", ref.groupTopic)
+        assertTrue(ref.hits.isEmpty())
+        assertEquals(1, ref.selected.size)
+        assertTrue(ref.text.contains("群名不是昵称"))
+        assertTrue(ref.text.length <= MemePrompt.MAX_CHARS)
+        lib.markUsed(ref, "group:A", nowMs)
+        assertTrue(lib.reference("卡丘", conversation = "group:A").text.isNotEmpty())
+        MemeUsage.mark("klbq", nowMs, "group:A")
+        assertNotNull(lib.reference("手卡", groupName = "卡丘群", conversation = "group:A").groupTopic)
+    }
+
+    @Test fun groupHintNeverOverridesIncomingMatchesOrListingOrPrivateContext() {
+        val lib = library(entry("klbq", "卡拉彼丘", listOf("卡丘")), entry("yyds", "yyds"))
+        assertNull(lib.reference("yyds", groupName = "卡丘群").groupTopic)
+        assertNull(lib.reference("你会什么梗", groupName = "卡丘群").groupTopic)
+        assertTrue(lib.reference("手卡").text.isEmpty())
+        MemeUsage.mark("yyds", nowMs)
+        assertNull(lib.reference("yyds", groupName = "卡丘群").groupTopic)
+    }
+
+    @Test fun groupHintRespectsSeriousnessScopeFutureSensitiveAndAvoidWords() {
+        val game = entry("klbq", "卡丘").copy(scope = MemeScope.GAME, avoidWords = listOf("宠物"))
+        val lib = library(game)
+        assertTrue(lib.reference("手卡", groupName = "卡丘群", serious = true).text.isEmpty())
+        assertTrue(lib.reference("别玩梗", groupName = "卡丘群").text.isEmpty())
+        assertTrue(lib.reference("手卡", groupName = "卡丘群", scope = "general").text.isEmpty())
+        assertTrue(lib.reference("宠物", groupName = "卡丘群").text.isEmpty())
+        assertTrue(lib.reference("手卡", groupName = "卡丘群", limit = 0).text.isEmpty())
+        assertTrue(library(game.copy(since = "2099-01")).reference("手卡", groupName = "卡丘群").text.isEmpty())
+        assertTrue(library(game.copy(risk = MemeRisk.SENSITIVE)).reference("手卡", groupName = "卡丘群").text.isEmpty())
+    }
+
     @Test fun longestAliasWinsAndOverlapsAreNotCountedTwice() {
         val matcher = MemeMatcher(listOf(
             entry("po", "破防", listOf("破防")),

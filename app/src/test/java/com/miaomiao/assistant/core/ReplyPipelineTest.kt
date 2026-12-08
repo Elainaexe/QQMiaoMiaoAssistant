@@ -4,6 +4,38 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ReplyPipelineTest {
+    @Test fun pureAiNeverFallsBackAcrossConfigurationBudgetAndCircuitFailures() {
+        for (matched in listOf(false, true)) for (ready in listOf(false, true))
+            for (budget in listOf(false, true)) for (circuit in listOf(false, true)) {
+                val plan = ReplyPipeline.decide(ReplyInput(matched, mode = ReplyModePolicy.AI_ONLY,
+                    aiReady = ready, aiBudgetOk = budget, aiCircuitOpen = circuit,
+                    fallbackEnabled = true, fallbackForced = true, groupRulesAllowed = false))
+                assertEquals(if (ready && budget && !circuit) ReplySource.AI else ReplySource.NONE, plan.source)
+            }
+        for (cost in listOf(null, "预算不足")) for (hard in listOf(null, "名单拒绝")) {
+            if (cost == null && hard == null) continue
+            val plan = ReplyPipeline.decide(ReplyInput(true, mode = 4, aiReady = true,
+                aiCostBlockReason = cost, aiHardBlockReason = hard, fallbackEnabled = true))
+            assertEquals(ReplySource.NONE, plan.source)
+        }
+    }
+
+    @Test fun offNeverSendsEvenWithForcedFallbackOrReadyAi() {
+        for (matched in listOf(false, true)) assertEquals(ReplySource.NONE,
+            ReplyPipeline.decide(ReplyInput(matched, mode = 5, aiReady = true,
+                fallbackEnabled = true, fallbackForced = true)).source)
+    }
+
+    @Test fun modeChangeCancelsQueuedWorkAndDoesNotDisableLegacyRewrite() {
+        org.junit.Assert.assertNotNull(ReplyModePolicy.changed(4, 1))
+        org.junit.Assert.assertNotNull(ReplyModePolicy.changed(3, 4))
+        org.junit.Assert.assertNull(ReplyModePolicy.changed(4, 4))
+        for (mode in 0..3) org.junit.Assert.assertTrue(ReplyModePolicy.allowsSendRewrite(mode))
+        org.junit.Assert.assertFalse(ReplyModePolicy.allowsSendRewrite(4))
+        org.junit.Assert.assertFalse(ReplyModePolicy.allowsSendRewrite(5))
+        org.junit.Assert.assertFalse(ReplyModePolicy.allowsRewrite(5))
+        org.junit.Assert.assertFalse(ReplyModePolicy.usesAi(5))
+    }
     @Test fun rejectedGroupPolicyCannotBecomeFallbackEvenWithoutAMatchingRule() {
         for (mode in 0..3) for (matched in listOf(false, true)) for (forced in listOf(false, true)) {
             val plan = ReplyPipeline.decide(ReplyInput(ruleMatched = matched, mode = mode,
