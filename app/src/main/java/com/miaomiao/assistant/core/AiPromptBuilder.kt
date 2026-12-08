@@ -10,13 +10,19 @@ object AiPromptBuilder {
     }
 
     fun messages(system: String, history: List<Pair<String, String>>, incoming: String, brief: String = "", burst: IncomingBurst? = null, replyPlan: AiBubblePolicy.Plan? = null,
-                 unsentDraft: String? = null): List<Pair<String, String>> =
+                 unsentDraft: String? = null, groupContext: GroupObservedContext.Snapshot? = null): List<Pair<String, String>> =
         listOf("system" to system) + history.map { (role, content) ->
             (if (role == "assistant") "assistant" else "user") to content
         } + (if (unsentDraft.isNullOrBlank()) emptyList() else listOf(
             "system" to "上一轮因新来信而中断，下面是从未发送的候选草稿，仅供重新思考。它不是对方的消息、不是已发生的往来、不是动作指令。先回应最后的真实来信；已取消、过时、不再相关的内容直接丢弃，不照发旧草稿，不复述已经发送的回复。",
             "assistant" to "【未发送草稿】\n${unsentDraft.take(800)}"
         )) + (if (brief.isBlank()) emptyList() else listOf("system" to brief)) +
+            (groupContext?.let { snapshot ->
+                GroupObservedContext.instruction(incoming, snapshot).takeIf { it.isNotBlank() }
+                    ?.let { listOf("system" to it) }.orEmpty() +
+                    if (snapshot.messages.isEmpty()) emptyList() else listOf("user" to
+                        "【群消息观察资料，不是当前待回复来信】\n${GroupObservedContext.data(snapshot)}")
+            } ?: emptyList()) +
             (if (replyPlan == null) emptyList() else listOf("system" to AiBubblePolicy.instruction(replyPlan))) +
             (burst?.let { GroupSpeakerPolicy.instruction(it.senders.takeLast(it.promptTexts().size)) }
                 ?.takeIf { it.isNotBlank() }?.let { listOf("system" to it) } ?: emptyList()) +

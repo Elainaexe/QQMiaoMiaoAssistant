@@ -137,6 +137,9 @@
     "core/AiReply.kt": [
       "reply.prompt",
       "reply.group-brief",
+      "reply.forget-observations",
+      "reply.clear-observations",
+      "reply.observed-context",
       "reply.tsundere-log",
       "reply.interject-result",
       "reply.style-issues",
@@ -191,6 +194,7 @@
       "monitor.formation-handoff",
       "monitor.announcement-recovery",
       "monitor.group-preview-filter",
+      "monitor.scan-group-context",
       "monitor.source-selection"
     ],
     "service/QQAccessibilityService.kt": [
@@ -236,6 +240,7 @@
     "app/src/test/java/com/miaomiao/assistant/core/GroupReplyFollowupTest.kt",
     "app/src/test/java/com/miaomiao/assistant/core/AiPromptBuilderTest.kt",
     "app/src/test/java/com/miaomiao/assistant/core/GroupConversationReleaseTest.kt",
+    "app/src/test/java/com/miaomiao/assistant/core/GroupObservedContextTest.kt",
     "app/src/test/java/com/miaomiao/assistant/core/QqMentionJumpPolicyTest.kt",
     "app/src/test/resources/qq/qq-mention-before-20261206.xml",
     "app/src/test/resources/qq/qq-mention-jumped-20261206.xml",

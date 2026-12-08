@@ -138,11 +138,13 @@ object GroupParticipationPolicy {
 /** A viewport is observed once. Only an overlapping append or explicit unread suffix supplies new events. */
 class GroupConversationSamples {
     data class Message(val text: String, val sender: String?, val at: Long, val liveAppend: Boolean = true)
-    private data class Entry(var viewport: List<Pair<String?, String>>, val messages: ArrayDeque<Message>)
+    private data class Entry(var viewport: List<Pair<String?, String>>, val messages: ArrayDeque<Message>,
+                             val context: ArrayDeque<Message> = ArrayDeque())
     private val entries = LinkedHashMap<String, Entry>()
 
     @Synchronized fun observe(chat: String, bubbles: List<UnreadMessageSelector.Bubble>, width: Int,
                               height: Int, now: Long, unread: Int = 0) {
+        if (width <= 0 || height <= 0) return
         val visible = bubbles.filter { it.top in 0 until height && it.left >= 0 && it.left < width * .45f &&
             it.right > it.left && !MessageDescriptionParser.isChatUiText(it.text) &&
             !MessageDescriptionParser.isAutomaticReceipt(it.text) && GroupAutomationPolicy.reason(it.text, it.sender) == null }
@@ -159,6 +161,18 @@ class GroupConversationSamples {
             else -> visible.takeLast(unread.coerceIn(0, visible.size)) // A disjoint page may be old history.
         }
         val entry = old ?: Entry(visible, ArrayDeque()).also { entries[chat] = it }
+        // A first viewport supplies context even without a numeric unread badge, but
+        // must not count as live traffic or satisfy participation/formation thresholds.
+        val contextFresh = when {
+            old == null -> visible
+            old.viewport == visible -> emptyList()
+            overlap > 0 -> visible.drop(overlap)
+            unread > 0 -> visible.takeLast(unread.coerceAtMost(visible.size))
+            else -> emptyList() // Disjoint history/mention-search pages are not new context.
+        }
+        contextFresh.forEach { (sender, text) -> entry.context.addLast(Message(text, sender, now, false)) }
+        while (entry.context.isNotEmpty() && now - entry.context.first().at !in 0..120_000) entry.context.removeFirst()
+        while (entry.context.size > 60) entry.context.removeFirst()
         entry.viewport = visible
         fresh.forEach { (sender, text) -> entry.messages.addLast(Message(text, sender, now, old != null && overlap > 0)) }
         while (entry.messages.isNotEmpty() && now - entry.messages.first().at !in 0..120_000) entry.messages.removeFirst()
@@ -167,6 +181,12 @@ class GroupConversationSamples {
     }
 
     @Synchronized fun clear() { entries.clear() }
+
+    /** Clearing memory also clears its transient observations; the current page may be observed afresh. */
+    @Synchronized fun forget(chat: String) { entries.remove(chat) }
+
+    @Synchronized fun context(chat: String, now: Long): List<Message> = entries[chat]?.context.orEmpty()
+        .filter { now - it.at in 0..120_000 }
 
     @Synchronized fun recent(chat: String, now: Long): List<Message> = entries[chat]?.messages.orEmpty()
         .filter { now - it.at in 0..120_000 }

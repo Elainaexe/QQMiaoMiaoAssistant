@@ -93,6 +93,9 @@ object AiReply {
     fun forgetConversation(conversation: ChatMemoryConversation) {
         interruptedReplies.clear(conversation.name, conversation.isGroup, "已清空该会话记忆")
         if (conversation.isGroup) groupRhythms.remove(conversation.name)
+    // COMMON-BEGIN: reply.forget-observations
+        if (conversation.isGroup) GroupReplyRuntime.samples.forget(conversation.name)
+    // COMMON-END: reply.forget-observations
         synchronized(sessionHistory) {
             sessionHistory.remove(conversation.key)
             recentReplies.remove(conversation.key)
@@ -102,6 +105,9 @@ object AiReply {
     fun forgetAllConversations() {
         interruptedReplies.clearAll("已清空全部聊天记忆")
         groupRhythms.clear()
+    // COMMON-BEGIN: reply.clear-observations
+        GroupReplyRuntime.samples.clear()
+    // COMMON-END: reply.clear-observations
         synchronized(sessionHistory) {
             sessionHistory.clear()
             recentReplies.clear()
@@ -227,7 +233,15 @@ object AiReply {
     // COMMON-END: reply.group-brief
         val unsentDraft = if (preview) null else interruptedReplies.peek(chat, isGroup, AssistantRuntime.generation, selectedPersona, now)
         if (unsentDraft != null) HistoryLog.add("AI 续接[$logChat]：参考上一轮未发送草稿，按新来信重写，不原样补发")
-        val originalMessages = AiPromptBuilder.messages(prompt, shortHistory, user, brief, burst, bubblePlan, unsentDraft)
+    // COMMON-BEGIN: reply.observed-context
+        val groupContext = if (!preview && isGroup == true) GroupObservedContext.snapshot(
+            if (context.currentOnly) emptyList() else GroupReplyRuntime.samples.context(chat, now),
+            incoming, burst?.senders?.lastOrNull(), now, cfg.groupIgnoredSenders) else null
+        groupContext?.let {
+            HistoryLog.add("AI 群上下文[$logChat]：观察窗 ${it.messages.size} 条（${it.speakers} 人）；最多8条/600字/120秒；临时资料，不写入记忆")
+        }
+        val originalMessages = AiPromptBuilder.messages(prompt, shortHistory, user, brief, burst, bubblePlan, unsentDraft, groupContext)
+    // COMMON-END: reply.observed-context
         val label = "${if (preview) "试聊" else if (isGroup == true) "群聊" else "私聊"} · $logChat"
         HistoryLog.add("AI 口吻[$label]：${persona.name}；${if (persona.serious) "认真回应" else persona.group.label}；接话=${AiChatStylePolicy.turn(user, context.messages, persona.takeIf { cfg.aiBanterEnabled }).move}")
     // COMMON-BEGIN: reply.tsundere-log

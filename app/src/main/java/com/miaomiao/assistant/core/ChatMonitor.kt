@@ -1415,6 +1415,14 @@ class ChatMonitor {
             if (type.isGroup == true && cfg.autoReplyEnabled && AiReply.ready(cfg)) {
                 AiReply.observeGroupPage(title,
                     UnreadMessageSelector.visibleIncomingTexts(page.bubbles, screenWidth, screenHeight), System.currentTimeMillis())
+    // COMMON-BEGIN: monitor.scan-group-context
+                // Current-page and notification replies can dispatch without tickInChat.
+                // Observe their page too, with the same sender/self/robot filters.
+                if (mentionSearchPages == 0 && !mentionJump.attempted) GroupReplyRuntime.samples.observe(title,
+                    page.bubbles.filterNot { svc.isRecentAssistantMessage(it.text, title) || it.text == svc.lastWrittenText() ||
+                        GroupAutomationPolicy.reason(it.text, it.sender, cfg.groupIgnoredSenders) != null },
+                    screenWidth, screenHeight, System.currentTimeMillis(), if (openedFromList) lastOpenedUnreadCount else 0)
+    // COMMON-END: monitor.scan-group-context
             }
         }
         return ScanResult(
@@ -2905,6 +2913,17 @@ class ChatMonitor {
         }
         val nonTextReason = MessageDescriptionParser.nonTextPreviewReason(preview)
     // COMMON-BEGIN: monitor.group-preview-filter
+        val mediaMention = descs.any { MentionDetector.hasEvidence(it, myNicknameCache) } || preview.contains('@') ||
+            pendingGroupMentions.ready(name, System.currentTimeMillis()) != null ||
+            QqPendingMessages.peekTexts(name).any { MessageDescriptionParser.pureMediaPreview(it) == null || it.contains('@') }
+        if (MessageDescriptionParser.skipPureGroupMedia(preview, manualVerdict(name) ?: rememberedVerdict(name),
+                mediaMention, replyModeCache == ReplyModePolicy.AI_ONLY)) {
+            lastSkippedNoReplyRows++
+            noteSkip(name, "纯 AI 群媒体占位，等待文字或 @")
+            if (GroupReplyRuntime.skipDiagnostics.shouldLog(name, "list_media_only", System.currentTimeMillis()))
+                HistoryLog.add("自动回复：群「${name.take(24)}」纯媒体预览，等待文字或 @；不进入会话、不请求 AI")
+            return null
+        }
         val previewSkipReason = nonTextReason
             ?: MessageDescriptionParser.robotCommandReason(preview, manualVerdict(name) ?: rememberedVerdict(name))
             ?: descs.asSequence().mapNotNull { desc ->
