@@ -1418,10 +1418,17 @@ class ChatMonitor {
     // COMMON-BEGIN: monitor.scan-group-context
                 // Current-page and notification replies can dispatch without tickInChat.
                 // Observe their page too, with the same sender/self/robot filters.
-                if (mentionSearchPages == 0 && !mentionJump.attempted) GroupReplyRuntime.samples.observe(title,
-                    page.bubbles.filterNot { svc.isRecentAssistantMessage(it.text, title) || it.text == svc.lastWrittenText() ||
-                        GroupAutomationPolicy.reason(it.text, it.sender, cfg.groupIgnoredSenders) != null },
-                    screenWidth, screenHeight, System.currentTimeMillis(), if (openedFromList) lastOpenedUnreadCount else 0)
+                val observationTime = System.currentTimeMillis()
+                if (mentionSearchPages == 0 && !mentionJump.attempted) {
+                    val observation = GroupReplyRuntime.samples.observe(title, page.bubbles,
+                        screenWidth, screenHeight, observationTime, if (openedFromList) lastOpenedUnreadCount else 0,
+                        cfg.groupIgnoredSenders) { svc.isRecentAssistantMessage(it.text, title) || it.text == svc.lastWrittenText() }
+                    if (GroupReplyRuntime.skipDiagnostics.shouldLog("context:$title",
+                            if (observation.visible == 0) "empty:${observation.rejected.keys}" else "observed", observationTime))
+                        HistoryLog.add("AI 群观察[${title.take(24)}]：${observation.summary}")
+                } else if (GroupReplyRuntime.skipDiagnostics.shouldLog("context:$title", "mention-search", observationTime)) {
+                    HistoryLog.add("AI 群观察[${title.take(24)}]：正在定位 @ 原文，暂停采集翻页历史")
+                }
     // COMMON-END: monitor.scan-group-context
             }
         }
@@ -2232,9 +2239,10 @@ class ChatMonitor {
         if (r.isGroup == true) GroupReplyRuntime.noteMentionPriority(r.chatName, groupPriorityBlock(svc, r) != null)
         if (r.isGroup == true && mentionSearchPages == 0 && !mentionJump.attempted) {
             GroupReplyRuntime.samples.observe(r.chatName,
-                r.visibleBubbles.filterNot { svc.isRecentAssistantMessage(it.text, r.chatName) || it.text == svc.lastWrittenText() ||
-                    GroupAutomationPolicy.reason(it.text, it.sender, cfg.groupIgnoredSenders) != null },
-                r.screenWidth, r.screenHeight, now, if (openedFromList) lastOpenedUnreadCount else 0)
+                r.visibleBubbles, r.screenWidth, r.screenHeight, System.currentTimeMillis(),
+                if (openedFromList) lastOpenedUnreadCount else 0, cfg.groupIgnoredSenders) {
+                    svc.isRecentAssistantMessage(it.text, r.chatName) || it.text == svc.lastWrittenText()
+                }
             val sampleSignature = r.chatName + QqMentionJumpPolicy.signature(r.visibleBubbles)
             if (cfg.aiGroupFollowEnabled && sampleSignature != formationDiagnosticSignature) {
                 formationDiagnosticSignature = sampleSignature

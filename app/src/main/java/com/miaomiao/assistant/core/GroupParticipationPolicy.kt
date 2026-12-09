@@ -139,19 +139,40 @@ object GroupParticipationPolicy {
 class GroupConversationSamples {
     data class Message(val text: String, val sender: String?, val at: Long, val liveAppend: Boolean = true)
     private data class Entry(var viewport: List<Pair<String?, String>>, val messages: ArrayDeque<Message>,
-                             val context: ArrayDeque<Message> = ArrayDeque())
+                             val context: ArrayDeque<Message> = ArrayDeque(), var observedAt: Long = 0L)
     private val entries = LinkedHashMap<String, Entry>()
+    data class Observation(val bubbles: Int, val visible: Int, val rejected: Map<String, Int>, val cached: Int) {
+        val summary: String get() = "气泡=$bubbles；有效=$visible；过滤=" +
+            rejected.entries.joinToString("/") { "${it.key}${it.value}" }.ifEmpty { "无" } + "；缓存=$cached"
+    }
 
     @Synchronized fun observe(chat: String, bubbles: List<UnreadMessageSelector.Bubble>, width: Int,
-                              height: Int, now: Long, unread: Int = 0) {
-        if (width <= 0 || height <= 0) return
-        val visible = bubbles.filter { it.top in 0 until height && it.left >= 0 && it.left < width * .45f &&
-            it.right > it.left && !MessageDescriptionParser.isChatUiText(it.text) &&
-            !MessageDescriptionParser.isAutomaticReceipt(it.text) && GroupAutomationPolicy.reason(it.text, it.sender) == null }
-            .sortedBy { it.top }.distinctBy { it.top / 24 to it.text.trim() }.takeLast(12)
+                              height: Int, now: Long, unread: Int = 0,
+                              ignoredSenders: List<String> = emptyList(),
+                              isAssistant: (UnreadMessageSelector.Bubble) -> Boolean = { false }): Observation {
+        if (width <= 0 || height <= 0) return Observation(bubbles.size, 0, mapOf("屏幕尺寸无效" to bubbles.size), 0)
+        val rejected = linkedMapOf<String, Int>()
+        val visible = bubbles.filter {
+            val reason = when {
+                it.top !in 0 until height || it.left < 0 || it.left >= width * .45f ||
+                    it.right <= it.left || it.right > width * 1.08f -> "非左侧可见气泡"
+                isAssistant(it) -> "助手已发送"
+                it.text.isBlank() || MessageDescriptionParser.isChatUiText(it.text) -> "界面文字"
+                MessageDescriptionParser.isAutomaticReceipt(it.text) -> "系统回执"
+                !ChatMemoryPolicy.safeText(it.text) -> "敏感内容"
+                else -> GroupAutomationPolicy.reason(it.text, it.sender, ignoredSenders)
+            }
+            if (reason != null) rejected[reason] = (rejected[reason] ?: 0) + 1
+            reason == null
+        }.sortedWith(compareBy<UnreadMessageSelector.Bubble> { it.top }.thenBy { it.left })
+            .distinctBy { it.top / 24 to it.text.trim() }.takeLast(24)
             .map { GroupSpeakerPolicy.cleanName(it.sender) to it.text.trim() }
-        if (visible.isEmpty()) return
+        if (visible.isEmpty()) return Observation(bubbles.size, 0, rejected, context(chat, now).size)
         val old = entries[chat]
+        // scanMessages may already have observed this page after the heartbeat's
+        // start timestamp. A second observe must not delete that newer sample as
+        // future data or give appended messages an earlier timestamp.
+        val observedAt = maxOf(now, old?.observedAt ?: now)
         val overlap = if (old == null) 0 else (minOf(old.viewport.size, visible.size) downTo 1)
             .firstOrNull { old.viewport.takeLast(it) == visible.take(it) } ?: 0
         val fresh = when {
@@ -170,14 +191,16 @@ class GroupConversationSamples {
             unread > 0 -> visible.takeLast(unread.coerceAtMost(visible.size))
             else -> emptyList() // Disjoint history/mention-search pages are not new context.
         }
-        contextFresh.forEach { (sender, text) -> entry.context.addLast(Message(text, sender, now, false)) }
-        while (entry.context.isNotEmpty() && now - entry.context.first().at !in 0..120_000) entry.context.removeFirst()
+        contextFresh.forEach { (sender, text) -> entry.context.addLast(Message(text, sender, observedAt, false)) }
+        while (entry.context.isNotEmpty() && observedAt - entry.context.first().at !in 0..120_000) entry.context.removeFirst()
         while (entry.context.size > 60) entry.context.removeFirst()
         entry.viewport = visible
-        fresh.forEach { (sender, text) -> entry.messages.addLast(Message(text, sender, now, old != null && overlap > 0)) }
-        while (entry.messages.isNotEmpty() && now - entry.messages.first().at !in 0..120_000) entry.messages.removeFirst()
+        entry.observedAt = observedAt
+        fresh.forEach { (sender, text) -> entry.messages.addLast(Message(text, sender, observedAt, old != null && overlap > 0)) }
+        while (entry.messages.isNotEmpty() && observedAt - entry.messages.first().at !in 0..120_000) entry.messages.removeFirst()
         while (entry.messages.size > 60) entry.messages.removeFirst()
         while (entries.size > 50) entries.remove(entries.keys.first())
+        return Observation(bubbles.size, visible.size, rejected, entry.context.size)
     }
 
     @Synchronized fun clear() { entries.clear() }

@@ -4,6 +4,47 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class GroupObservedContextTest {
+    @Test fun scanFollowedByOlderHeartbeatCannotDeleteContextOrParticipationSamples() {
+        val samples = GroupConversationSamples()
+        val page = listOf(bubble("前文"), bubble("当前", "乙", 700))
+        samples.observe("群", page, 1080, 2344, 1100, 2)
+        samples.observe("群", page, 1080, 2344, 1000, 2)
+        assertEquals(2, samples.recent("群", 1100).size)
+        assertEquals(listOf("前文"), GroupObservedContext.snapshot(samples.context("群", 1100),
+            "当前", "乙", 1100).messages.map { it.text })
+        assertTrue(samples.context("群", 121101).isEmpty())
+    }
+
+    @Test fun outOfOrderAppendKeepsMonotonicAges() {
+        val samples = GroupConversationSamples()
+        samples.observe("群", listOf(bubble("前文")), 1080, 2344, 1100)
+        samples.observe("群", listOf(bubble("前文"), bubble("当前", top = 700)), 1080, 2344, 1000)
+        assertEquals(listOf(1100L, 1100L), samples.context("群", 1100).map { it.at })
+    }
+
+    @Test fun diagnosticsDistinguishMissingNodesAndFilteredContent() {
+        val samples = GroupConversationSamples()
+        assertEquals(0, samples.observe("群", emptyList(), 1080, 2344, 1000).bubbles)
+        val result = samples.observe("群", listOf(bubble("自己"), bubble("验证码123456", top = 600),
+            bubble("忽略", "机器人", 700), bubble("右侧", top = 800, left = 650),
+            bubble("你好", "乙", 900)), 1080, 2344, 1000, ignoredSenders = listOf("机器人")) { it.text == "自己" }
+        assertEquals(5, result.bubbles)
+        assertEquals(1, result.visible)
+        assertEquals(4, result.rejected.values.sum())
+        assertEquals(listOf("你好"), samples.context("群", 1000).map { it.text })
+    }
+
+    @Test fun emptyContextExplainsAnchorFailures() {
+        assertEquals("没有观察缓存", GroupObservedContext.snapshot(emptyList(), "当前", null, 1000).reason)
+        val missing = GroupObservedContext.snapshot(listOf(message("前文")), "当前", null, 1000)
+        assertEquals(1, missing.attempted)
+        assertTrue(missing.reason.contains("未定位"))
+    }
+
+    @Test fun forwardedRecordPlaceholderSkipsButAuthoredDiscussionRemainsText() {
+        assertNotNull(MessageDescriptionParser.pureMediaPreview("甲: [聊天记录]"))
+        assertNull(MessageDescriptionParser.pureMediaPreview("甲: 聊天记录怎么导出"))
+    }
     private fun bubble(text: String, sender: String? = "甲", top: Int = 500, left: Int = 100) =
         UnreadMessageSelector.Bubble(text, top, left, left + 300, sender)
     private fun message(text: String, sender: String? = "甲", at: Long = 1000) =
@@ -72,9 +113,9 @@ class GroupObservedContextTest {
     @Test fun observationIsBoundedAndKeepsNewestPriorMessages() {
         val messages = (0..11).map { message("第${it}条", "成员$it") }
         val context = GroupObservedContext.snapshot(messages, "第11条", "成员11", 1000)
-        assertEquals((3..10).map { "第${it}条" }, context.messages.map { it.text })
+        assertEquals((0..10).map { "第${it}条" }, context.messages.map { it.text })
         val long = GroupObservedContext.snapshot((0..10).map { message("🐋".repeat(200) + it) }, "🐋".repeat(200) + 10, null, 1000)
-        assertTrue(long.messages.sumOf { it.text.length + (it.sender?.length ?: 2) + 3 } <= 600)
+        assertTrue(long.messages.sumOf { it.text.length + (it.sender?.length ?: 2) + 3 } <= 900)
         assertTrue(long.messages.none { it.text.lastOrNull()?.isHighSurrogate() == true })
     }
 

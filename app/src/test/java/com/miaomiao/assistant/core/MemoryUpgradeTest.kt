@@ -38,10 +38,10 @@ class MemoryUpgradeTest {
 
     @Test fun newChatRetainsMoreThanTenTurnsWithoutIncreasingRequestSize() {
         var memory = profile()
-        repeat(120) { memory = memory.remember("来信$it", "回答$it", it + 1L) }
-        assertEquals(200, memory.messages.size)
+        repeat(170) { memory = memory.remember("来信$it", "回答$it", it + 1L) }
+        assertEquals(300, memory.messages.size)
         assertEquals("来信20", memory.messages.first().text)
-        assertTrue(ChatMemoryPolicy.relevantMessages(memory.messages, "天气晴朗").size <= 20)
+        assertEquals(12, ChatMemoryPolicy.relevantMessages(memory.messages, "天气晴朗").size)
     }
 
     @Test fun multipleProjectsAndLearningFactsKeepUserEvidence() {

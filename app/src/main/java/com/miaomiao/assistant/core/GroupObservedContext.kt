@@ -2,8 +2,10 @@ package com.miaomiao.assistant.core
 
 /** Bounded, transient page observations; never unread events or durable chat memory. */
 object GroupObservedContext {
+    const val MAX_MESSAGES = 12
+    const val MAX_CHARS = 900
     private val imageQuestion = Regex("图里|图片|照片|这是谁|这是什么|这个是谁|这个是什么")
-    data class Snapshot(val messages: List<GroupConversationSamples.Message>) {
+    data class Snapshot(val messages: List<GroupConversationSamples.Message>, val attempted: Int = 0, val reason: String = "已定位来信") {
         val speakers: Int get() = messages.mapNotNull { it.sender }.distinct().size
     }
 
@@ -15,9 +17,14 @@ object GroupObservedContext {
         // Cut at the target, not at the bottom of the page: an older @ must not receive future replies as context.
         val anchors = recent.indices.filter { GroupSpeakerPolicy.sameBody(recent[it].text, incoming) &&
             (sender == null || recent[it].sender == null || recent[it].sender == sender) }
-        val anchor = anchors.singleOrNull() ?: return Snapshot(emptyList())
-        var budget = 600
-        val selected = recent.take(anchor).takeLast(8).asReversed().mapNotNull { message ->
+        val anchor = anchors.singleOrNull() ?: return Snapshot(emptyList(), messages.size, when {
+            messages.isEmpty() -> "没有观察缓存"
+            recent.isEmpty() -> "缓存已过期或被过滤"
+            anchors.isEmpty() -> "未定位当前来信或发言人不一致"
+            else -> "同文来信位置不唯一"
+        })
+        var budget = MAX_CHARS
+        val selected = recent.take(anchor).takeLast(MAX_MESSAGES).asReversed().mapNotNull { message ->
             val name = GroupSpeakerPolicy.cleanName(message.sender)
             val overhead = (name?.length ?: 2) + 3
             val size = minOf(180, budget - overhead)
@@ -27,7 +34,7 @@ object GroupObservedContext {
                 message.copy(text = text, sender = name)
             }
         }.asReversed()
-        return Snapshot(selected)
+        return Snapshot(selected, messages.size, if (selected.isEmpty()) "当前来信之前没有可用消息" else "已定位来信")
     }
 
     fun instruction(incoming: String, snapshot: Snapshot): String = buildString {

@@ -8,6 +8,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChatPageReaderTest {
+    @Test fun recordCardTitleNeverRevivesOlderBodyButAuthoredSameTextIsAllowed() {
+        val old = body("之前正文", visible = true).copy(resourceId = "com.tencent.mobileqq:id/mjn")
+        val card = body("聊天记录", visible = true).copy(bounds = ChatPageReader.Bounds(135, 1400, 700, 1600))
+        val nodes = listOf(header("群", visible = true), input(visible = true), old, card)
+        val page = read(nodes)
+        assertTrue(MessageDescriptionParser.isAutomaticReceipt(page.latestText))
+        assertNull(IncomingTextSelector.select(null, "之前正文", page.latestText, null))
+        assertEquals("聊天记录", read(nodes.dropLast(1) + card.copy(resourceId = "com.tencent.mobileqq:id/mjn")).latestText)
+    }
     @Test fun ownRightSideMediaCannotBecomeIncomingOrReviveEarlierText() {
         val own = ChatPageReader.Node(ChatPageReader.Bounds(650, 1400, 1000, 1700), description = "图片",
             resourceId = "com.tencent.mobileqq:id/mjn")

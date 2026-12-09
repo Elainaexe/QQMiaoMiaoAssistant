@@ -782,10 +782,16 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
                 else -> "short"
             }
         ).apply()
-    /** 聊天记忆总开关。默认关闭，每个聊天还要单独选择开启。 */
+    // COMMON-BEGIN: config.memory-defaults
+    /** 默认开启；已有明确开关保持原值，新群自动建档，私聊单独选择。 */
     var aiMemoryEnabled: Boolean
-        get() = sp.getBoolean(KEY_AI_MEMORY_ENABLED, false)
+        get() = sp.getBoolean(KEY_AI_MEMORY_ENABLED, true)
         set(v) = sp.edit().putBoolean(KEY_AI_MEMORY_ENABLED, v).apply()
+    /** Explicitly removed profiles must not be recreated by discovery. */
+    var aiMemoryAutoExcluded: List<String>
+        get() = stringList(sp.getString("ai_memory_auto_excluded", null)).distinct()
+        set(v) = sp.edit().putString("ai_memory_auto_excluded", toStringArray(v.distinct())).apply()
+    // COMMON-END: config.memory-defaults
     /** 第一版单聊天选择，只用于迁移旧配置。 */
     var aiMemoryChat: String
         get() = sp.getString(KEY_AI_MEMORY_CHAT, "") ?: ""
@@ -1276,6 +1282,7 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         put(KEY_AI_HISTORY_TURNS, aiHistoryTurns)
         put(KEY_AI_REPLY_LENGTH, aiReplyLength)
         put(KEY_AI_MEMORY_ENABLED, aiMemoryEnabled)
+        put("ai_memory_auto_excluded", JSONArray(aiMemoryAutoExcluded))
         put(KEY_AI_MEMORY_CHAT, aiMemoryChat)
         // 聊天正文属于隐私数据，配置备份只带选择器候选，不把正文复制到可分享的 JSON。
         put(KEY_AI_MEMORY_KNOWN_CHATS, JSONArray(aiMemoryKnownChats))
@@ -1465,6 +1472,12 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         aiHistoryTurns = o.optInt(KEY_AI_HISTORY_TURNS, aiHistoryTurns)
         aiReplyLength = o.optString(KEY_AI_REPLY_LENGTH, aiReplyLength)
         aiMemoryEnabled = o.optBoolean(KEY_AI_MEMORY_ENABLED, aiMemoryEnabled)
+        if (o.has("ai_memory_auto_excluded")) {
+            val excluded = o.optJSONArray("ai_memory_auto_excluded")
+            if (excluded != null) aiMemoryAutoExcluded = (0 until excluded.length()).mapNotNull {
+                excluded.optString(it).takeIf { key -> key.startsWith("group:") || key.startsWith("private:") }
+            }
+        }
         aiMemoryChat = o.optString(KEY_AI_MEMORY_CHAT, aiMemoryChat)
         o.optJSONArray(KEY_AI_MEMORY_KNOWN_CHATS)?.let { aiMemoryKnownChats = jsonToStringList(it) }
         val importedMemory = o.optJSONObject(KEY_AI_MEMORY_PROFILES)

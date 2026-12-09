@@ -132,7 +132,8 @@
       "config.bigfish-voice",
       "config.bigfish-voice-export",
       "config.bigfish-voice-import",
-      "config.reply-mode"
+      "config.reply-mode",
+      "config.memory-defaults"
     ],
     "core/AiReply.kt": [
       "reply.prompt",

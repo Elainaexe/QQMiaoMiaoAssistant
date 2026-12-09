@@ -234,11 +234,14 @@ object AiReply {
         val unsentDraft = if (preview) null else interruptedReplies.peek(chat, isGroup, AssistantRuntime.generation, selectedPersona, now)
         if (unsentDraft != null) HistoryLog.add("AI 续接[$logChat]：参考上一轮未发送草稿，按新来信重写，不原样补发")
     // COMMON-BEGIN: reply.observed-context
-        val groupContext = if (!preview && isGroup == true) GroupObservedContext.snapshot(
-            if (context.currentOnly) emptyList() else GroupReplyRuntime.samples.context(chat, now),
-            incoming, burst?.senders?.lastOrNull(), now, cfg.groupIgnoredSenders) else null
+        val contextNow = System.currentTimeMillis()
+        val groupContext = if (!preview && isGroup == true) {
+            if (context.currentOnly) GroupObservedContext.Snapshot(emptyList(), reason = context.reason)
+            else GroupObservedContext.snapshot(GroupReplyRuntime.samples.context(chat, contextNow),
+                incoming, burst?.senders?.lastOrNull(), contextNow, cfg.groupIgnoredSenders)
+        } else null
         groupContext?.let {
-            HistoryLog.add("AI 群上下文[$logChat]：观察窗 ${it.messages.size} 条（${it.speakers} 人）；最多8条/600字/120秒；临时资料，不写入记忆")
+            HistoryLog.add("AI 群上下文[$logChat]：观察窗 ${it.messages.size} 条（${it.speakers} 人）；尝试=${it.attempted} 条；${it.reason}；最多12条/900字/120秒；临时资料，不写入记忆")
         }
         val originalMessages = AiPromptBuilder.messages(prompt, shortHistory, user, brief, burst, bubblePlan, unsentDraft, groupContext)
     // COMMON-END: reply.observed-context

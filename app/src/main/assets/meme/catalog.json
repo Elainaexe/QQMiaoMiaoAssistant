@@ -1,6 +1,6 @@
 {
   "version": "1",
-  "updated": "2026-12-08",
+  "updated": "2026-12-09",
   "entries": [
     {
       "id": "deepseek",
@@ -1590,6 +1590,467 @@
       "scope": "ACG",
       "risk": "SAFE",
       "since": "2000-01",
+      "until": "",
+      "source": "",
+      "avoidWords": []
+    },
+    {
+      "id": "huoying",
+      "title": "火影手游",
+      "aliases": [
+        "火影忍者手游",
+        "火影手游",
+        "摸头村"
+      ],
+      "meaning": "腾讯魔方火影忍者格斗手游；决斗场与摸头表情是社区核心梗",
+      "usage": "聊火影手游、决斗场、忍者强度时接一句",
+      "avoid": "别把游戏梗当原著设定，别骂真人",
+      "example": "决斗场见",
+      "scope": "GAME",
+      "risk": "SAFE",
+      "since": "2016-05",
+      "until": "",
+      "source": "https://moegirl.icu/zh-hans/火影忍者手游/梗与相关用语",
+      "avoidWords": []
+    },
+    {
+      "id": "motou",
+      "title": "摸头",
+      "aliases": [
+        "摸头",
+        "摸头表情"
+      ],
+      "meaning": "火影手游的摸头表情，常用来嘲讽对手；游戏因此被叫摸头村",
+      "usage": "被嘲讽或聊决斗场时可用一句",
+      "avoid": "别对真人用摸头挑衅",
+      "example": "又被摸头了",
+      "scope": "GAME",
+      "risk": "SAFE",
+      "since": "2017-01",
+      "until": "",
+      "source": "https://moegirl.icu/zh-hans/火影忍者手游/梗与相关用语",
+      "avoidWords": []
+    },
+    {
+      "id": "qingchun",
+      "title": "青春哥",
+      "aliases": [
+        "青春哥",
+        "这就是青春",
+        "青春进行曲"
+      ],
+      "meaning": "火影手游迈特凯「忍界大战」配 DJ 版《我的歌声里》的梗：有大就开",
+      "usage": "聊青春哥或大招流时接一句",
+      "avoid": "别拿来嘲讽真实努力或伤病",
+      "example": "有大就开，这就是青春",
+      "scope": "GAME",
+      "risk": "SAFE",
+      "since": "2021-06",
+      "until": "",
+      "source": "https://moegirl.icu/zh-hans/火影忍者手游/梗与相关用语",
+      "avoidWords": []
+    },
+    {
+      "id": "suliao",
+      "title": "塑料袋",
+      "aliases": [
+        "塑料袋",
+        "须佐塑料袋",
+        "蓝色塑料袋"
+      ],
+      "meaning": "火影手游须佐能乎特效像塑料袋、前后摇大，容易被抓",
+      "usage": "聊须佐忍者或特效时接一句",
+      "avoid": "别把梗当官方名称",
+      "example": "又套塑料袋了",
+      "scope": "GAME",
+      "risk": "SAFE",
+      "since": "2019-01",
+      "until": "",
+      "source": "https://moegirl.icu/zh-hans/火影忍者手游/梗与相关用语",
+      "avoidWords": []
+    },
+    {
+      "id": "yinjian",
+      "title": "阴间忍者",
+      "aliases": [
+        "阴间忍者",
+        "阴间三头子"
+      ],
+      "meaning": "火影手游里强度过高、难反制的忍者",
+      "usage": "聊强度平衡时用一句",
+      "avoid": "别用它骂玩家或现实里的人",
+      "example": "这忍者太阴间了",
+      "scope": "GAME",
+      "risk": "SAFE",
+      "since": "2020-01",
+      "until": "",
+      "source": "https://moegirl.icu/zh-hans/火影忍者手游/梗与相关用语",
+      "avoidWords": []
+    },
+    {
+      "id": "hunduanzi",
+      "title": "荤段子",
+      "aliases": [
+        "荤段子",
+        "黄段子",
+        "黄色笑话",
+        "开黄腔"
+      ],
+      "meaning": "带性暗示的玩笑；能听懂、可轻接，但不展开细节",
+      "usage": "对方先开黄腔时幽默接回去，绝不主动开",
+      "avoid": "不描写具体性行为，不对真人开黄腔，不发给未成年人",
+      "example": "这车开得有点快",
+      "scope": "GENERAL",
+      "risk": "EDGY",
+      "since": "2024-01",
+      "until": "",
+      "source": "",
+      "avoidWords": []
+    },
+    {
+      "id": "cabianqiu",
+      "title": "擦边球",
+      "aliases": [
+        "擦边球",
+        "擦边内容"
+      ],
+      "meaning": "游走在尺度边缘的玩笑或内容",
+      "usage": "调侃尺度时用一句",
+      "avoid": "别鼓励违规内容",
+      "example": "有点擦边了",
+      "scope": "GENERAL",
+      "risk": "EDGY",
+      "since": "2024-01",
+      "until": "",
+      "source": "",
+      "avoidWords": []
+    },
+    {
+      "id": "jiba",
+      "title": "鸡吧",
+      "aliases": [
+        "鸡吧",
+        "几把",
+        "鸡巴",
+        "寄吧",
+        "吃个鸡吧",
+        "鸡儿"
+      ],
+      "meaning": "谐音粗口或黄腔，常作口癖或拿来调侃AI",
+      "usage": "别人对AI开腔时幽默反将一军，绝不主动用",
+      "avoid": "不主动带脏字，不展开生理细节",
+      "example": "少来这套，自己留着吧",
+      "scope": "GENERAL",
+      "risk": "EDGY",
+      "since": "2024-01",
+      "until": "",
+      "source": "",
+      "avoidWords": [
+        "钥匙",
+        "椅子",
+        "雨伞",
+        "吉他",
+        "刷子",
+        "刀子",
+        "一把"
+      ]
+    },
+    {
+      "id": "chouji",
+      "title": "筹集",
+      "aliases": [
+        "筹集",
+        "臭鸡",
+        "臭机",
+        "抽击"
+      ],
+      "meaning": "群聊常用谐音梗（臭鸡等变体），多为故意打错起哄",
+      "usage": "对方借谐音开腔时幽默装傻或反怼，绝不主动用",
+      "avoid": "正经谈筹钱筹物跳过，不展开低俗细节",
+      "example": "啥筹集，我这可不收废品",
+      "scope": "GENERAL",
+      "risk": "EDGY",
+      "since": "2024-01",
+      "until": "",
+      "source": "",
+      "avoidWords": [
+        "资金",
+        "经费",
+        "物资",
+        "捐款",
+        "善款",
+        "装备",
+        "资源",
+        "材料",
+        "活动",
+        "资金链"
+      ]
+    },
+    {
+      "id": "shele",
+      "title": "社了",
+      "aliases": [
+        "射了",
+        "社了",
+        "射啦",
+        "社啦"
+      ],
+      "meaning": "借同音字双关开车，把社死或动作词当黄腔梗",
+      "usage": "别人故意谐音开车时轻描淡写打趣接回，绝不主动开",
+      "avoid": "不描写性细节，体育射门或航天跳过",
+      "example": "车速收着点，交警看着呢",
+      "scope": "GENERAL",
+      "risk": "EDGY",
+      "since": "2024-01",
+      "until": "",
+      "source": "",
+      "avoidWords": [
+        "射门",
+        "点球",
+        "球门",
+        "弓箭",
+        "箭矢",
+        "火箭",
+        "导弹",
+        "发射",
+        "射击",
+        "射线"
+      ]
+    },
+    {
+      "id": "niuzi",
+      "title": "牛子",
+      "aliases": [
+        "牛子",
+        "牛至",
+        "小牛子",
+        "大牛子"
+      ],
+      "meaning": "常见生理隐喻谐音黑话，群聊里常用来开玩笑或吐槽",
+      "usage": "对方先拿它开腔时幽默吐槽挡回去，绝不主动提",
+      "avoid": "不展开低俗细节，聊香料或美食跳过",
+      "example": "少扯这些，收好别乱晃",
+      "scope": "GENERAL",
+      "risk": "EDGY",
+      "since": "2024-01",
+      "until": "",
+      "source": "",
+      "avoidWords": [
+        "植物",
+        "香料",
+        "披萨",
+        "牛肉",
+        "牛奶",
+        "牛排",
+        "薄荷"
+      ]
+    },
+    {
+      "id": "shebao",
+      "title": "社保",
+      "aliases": [
+        "社保",
+        "社保了",
+        "射爆"
+      ],
+      "meaning": "“射爆”谐音，起哄看到戳中萌点或擦边图的夸赞",
+      "usage": "对方刷这梗时顺势装傻或吐槽交五险，不主动刷",
+      "avoid": "聊真实医保养老缴费时跳过，不展开低俗内容",
+      "example": "少瞎喊，五险一金交齐了吗",
+      "scope": "GENERAL",
+      "risk": "EDGY",
+      "since": "2024-01",
+      "until": "",
+      "source": "",
+      "avoidWords": [
+        "医保",
+        "养老",
+        "公积金",
+        "报销",
+        "单位",
+        "缴费",
+        "社保卡",
+        "断缴",
+        "参保"
+      ]
+    },
+    {
+      "id": "shouchong",
+      "title": "手冲",
+      "aliases": [
+        "手冲",
+        "导一把",
+        "导了",
+        "导管子",
+        "贤者模式",
+        "贤者时间"
+      ],
+      "meaning": "隐晦自嘲或开黄腔黑话，常把发呆调侃成贤者时间",
+      "usage": "对方主动调侃时幽默吐槽一句带过，绝不主动开",
+      "avoid": "不描写具体动作，聊手冲咖啡或茶饮跳过",
+      "example": "喝杯冰水冷静下，别瞎联想",
+      "scope": "GENERAL",
+      "risk": "EDGY",
+      "since": "2024-01",
+      "until": "",
+      "source": "",
+      "avoidWords": [
+        "咖啡",
+        "手冲咖啡",
+        "滤纸",
+        "磨豆",
+        "咖啡豆",
+        "茶叶",
+        "冲泡"
+      ]
+    },
+    {
+      "id": "setu",
+      "title": "涩图",
+      "aliases": [
+        "涩图",
+        "色图",
+        "搞颜色",
+        "ghs"
+      ],
+      "meaning": "二次元群擦边用语，指性感图或起哄开擦边玩笑",
+      "usage": "群友起哄要图或搞颜色时幽默挡回去，不主动提",
+      "avoid": "不真发或求低俗图，正经聊配色跳过",
+      "example": "少搞颜色，多喝热水看点正经的",
+      "scope": "GENERAL",
+      "risk": "EDGY",
+      "since": "2024-01",
+      "until": "",
+      "source": "",
+      "avoidWords": [
+        "调色",
+        "配色",
+        "色卡",
+        "色差",
+        "颜色搭配"
+      ]
+    },
+    {
+      "id": "sese",
+      "title": "不可以涩涩",
+      "aliases": [
+        "不可以涩涩",
+        "可以涩涩",
+        "太涩了",
+        "好涩",
+        "涩涩",
+        "瑟瑟"
+      ],
+      "meaning": "表情包梗，调侃或半开玩笑地制止群友开擦边车",
+      "usage": "群友起哄擦边时顺势敲木鱼吐槽接回，不主动挑逗",
+      "avoid": "不把“瑟瑟发抖”当擦边，不发低俗回应",
+      "example": "木鱼拿来，先敲两下冷静",
+      "scope": "GENERAL",
+      "risk": "EDGY",
+      "since": "2024-01",
+      "until": "",
+      "source": "",
+      "avoidWords": [
+        "瑟瑟发抖",
+        "秋风瑟瑟",
+        "冷得瑟瑟"
+      ]
+    },
+    {
+      "id": "lsepi",
+      "title": "老色批",
+      "aliases": [
+        "老色批",
+        "lsp"
+      ],
+      "meaning": "戏称爱看好看角色、爱开擦边玩笑的群友",
+      "usage": "被挑逗或对方犯花痴时反侃一句，不主动贴标签",
+      "avoid": "不拿来恶意羞辱或骚扰真人",
+      "example": "收敛点，口水都要滴屏幕上了",
+      "scope": "GENERAL",
+      "risk": "EDGY",
+      "since": "2024-01",
+      "until": "",
+      "source": "",
+      "avoidWords": []
+    },
+    {
+      "id": "kaiche",
+      "title": "车速太快",
+      "aliases": [
+        "老司机",
+        "车速太快",
+        "开黄车",
+        "车门焊死",
+        "秋名山",
+        "滴学生卡"
+      ],
+      "meaning": "借驾驶词隐喻有人突然开黄腔、话题尺度变大",
+      "usage": "别人突然开车时幽默喊刹车接回，绝不主动带车",
+      "avoid": "聊真实开车考驾照、交通出行跳过",
+      "example": "刹车踩一脚，这可不是去幼儿园的车",
+      "scope": "GENERAL",
+      "risk": "EDGY",
+      "since": "2024-01",
+      "until": "",
+      "source": "",
+      "avoidWords": [
+        "驾照",
+        "堵车",
+        "交通",
+        "交警",
+        "停车",
+        "导航",
+        "高速公路",
+        "公交",
+        "地铁"
+      ]
+    },
+    {
+      "id": "doi",
+      "title": "PY交易",
+      "aliases": [
+        "py交易",
+        "doi",
+        "击剑"
+      ],
+      "meaning": "字母缩写与谐音类擦边玩笑，常被用来互损起哄",
+      "usage": "对方先抛缩写梗时幽默吐槽一句带过，不主动用",
+      "avoid": "不展开色情细节，学术DOI或体育击剑跳过",
+      "example": "大白天的别瞎起哄",
+      "scope": "GENERAL",
+      "risk": "EDGY",
+      "since": "2024-01",
+      "until": "",
+      "source": "",
+      "avoidWords": [
+        "论文",
+        "文献",
+        "期刊",
+        "引用",
+        "https",
+        "击剑比赛",
+        "奥运会",
+        "花剑",
+        "佩剑"
+      ]
+    },
+    {
+      "id": "rangwokangkang",
+      "title": "让我康康",
+      "aliases": [
+        "让我康康",
+        "杰哥",
+        "杰哥不要",
+        "登dua郎"
+      ],
+      "meaning": "源自台湾防身短片恶搞，群里常用来起哄要图或整活",
+      "usage": "别人刷这句起哄时顺势护住兜里或反侃，不主动撩",
+      "avoid": "不拿性侵题材玩笑去冒犯受害者或真人",
+      "example": "康啥康，这儿啥也没有",
+      "scope": "GENERAL",
+      "risk": "EDGY",
+      "since": "2024-01",
       "until": "",
       "source": "",
       "avoidWords": []

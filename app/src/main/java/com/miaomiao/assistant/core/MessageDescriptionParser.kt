@@ -155,7 +155,7 @@ object MessageDescriptionParser {
 
     /** List previews that cannot provide reply text and should not trigger a chat open. */
     enum class MediaPreview { STICKER, IMAGE, OTHER }
-    private val pureMedia = Regex("^(?:(?:表情)?\\[(?:图片|动画表情|表情|文件|语音|视频)(?:[:：][^\\]\\r\\n]*)?\\]\\s*)+$")
+    private val pureMedia = Regex("^(?:(?:表情)?\\[(?:图片|动画表情|表情|文件|语音|视频|聊天记录)(?:[:：][^\\]\\r\\n]*)?\\]\\s*)+$")
     /** Exact placeholders only: a trailing caption or @ remains text and must be inspected. */
     fun pureMediaPreview(preview: String): MediaPreview? {
         val body = (GroupSpeakerPolicy.preview(preview)?.body ?: preview).trim()
@@ -174,7 +174,7 @@ object MessageDescriptionParser {
         return when {
             listOf("动画表情", "表情").any(::matches) -> MediaPreview.STICKER
             matches("图片") -> MediaPreview.IMAGE
-            listOf("文件", "语音", "视频").any(::matches) -> MediaPreview.OTHER
+            listOf("文件", "语音", "视频", "聊天记录").any(::matches) -> MediaPreview.OTHER
             else -> null
         }
     }

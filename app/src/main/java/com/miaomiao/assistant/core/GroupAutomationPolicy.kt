@@ -39,6 +39,8 @@ object GroupAutomationPolicy {
             if (current.className.contains("ListView") || current.className.contains("RecyclerView") ||
                 current.bounds.bottom - current.bounds.top > height * 3 / 4) return false
             val id = current.resourceId.substringAfterLast('/').lowercase()
+            if (current.description.trim() == "[聊天记录]" ||
+                current.text.trim() in setOf("聊天记录", "[聊天记录]")) return true
             if (current.className.contains("WebView") || id.contains("ark_app") || id.contains("structmsg") ||
                 id.contains("structing") || id == "appmsg") return true
             val parent = current.parentIndex

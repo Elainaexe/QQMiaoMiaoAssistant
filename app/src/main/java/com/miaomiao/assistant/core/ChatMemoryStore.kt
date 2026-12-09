@@ -157,6 +157,7 @@ object ChatMemoryStore {
         val profiles = readProfiles(cfg)
         profiles.remove(conversation.key)
         writeProfiles(cfg, profiles)
+        cfg.aiMemoryAutoExcluded = cfg.aiMemoryAutoExcluded + conversation.key
         AiReply.forgetConversation(conversation)
         HistoryLog.add("聊天记忆[${conversation.label}]：已移除档案")
     }
@@ -169,10 +170,18 @@ object ChatMemoryStore {
         return "已记住 ${profile.messages.size}/${profile.maxMessages} 条消息 · 长期信息 ${profile.facts.size} 条\n最近更新 $time"
     }
 
-    /** 所有已确认私聊和群聊均可成为候选，发现新聊天不会自动开启记忆。 */
+    /** New confirmed groups default to local dialogue memory; private chats stay opt-in. */
     @Synchronized
     fun noteChat(cfg: AppConfig, chat: String, isGroup: Boolean?) {
         val conversation = ChatMemoryConversation.of(chat, isGroup) ?: return
+        prepare(cfg)
+        val profiles = readProfiles(cfg)
+        ChatMemoryPolicy.discoveredGroup(conversation, profiles[conversation.key], cfg.aiMemoryEnabled,
+            cfg.silentMode || cfg.emergencyStop, conversation.key in cfg.aiMemoryAutoExcluded, profiles.size)?.let {
+            profiles[conversation.key] = it
+            writeProfiles(cfg, profiles)
+            HistoryLog.add("聊天记忆[${conversation.label}]：新群默认开启，最多 ${it.maxMessages} 条往来；可在管理页关闭或清空")
+        }
         val old = readKnown(cfg)
         if (conversation in old) return
         cfg.aiMemoryKnownConversationsJson = JSONArray((old + conversation).takeLast(MAX_KNOWN_CHATS)

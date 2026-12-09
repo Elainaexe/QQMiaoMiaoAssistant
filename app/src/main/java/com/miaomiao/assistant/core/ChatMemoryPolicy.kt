@@ -58,11 +58,11 @@ data class ChatMemoryProfile(
 object ChatMemoryPolicy {
     const val MAX_CHATS = 100
     const val MAX_FACTS = 128
-    const val DEFAULT_MESSAGES = 200
+    const val DEFAULT_MESSAGES = 300
     const val MAX_MESSAGES = 1000
     const val MAX_CONTEXT_FACTS = 12
     const val MAX_FACT_TEXT = 160
-    const val MAX_CONTEXT_MESSAGES = 20
+    const val MAX_CONTEXT_MESSAGES = 30
     private val credentials = Regex("验证码|校验码|动态密码|身份证|银行卡|API\\s*KEY|api[_-]?key|密钥|密码|token|secret|sk-[a-zA-Z0-9]{10,}", RegexOption.IGNORE_CASE)
     private val identityNumber = Regex("(?<!\\d)\\d{17}[\\dXx](?!\\d)")
     private val factPatterns = listOf(
@@ -103,6 +103,12 @@ object ChatMemoryPolicy {
         val actualOwner = ReplyIdentity.normalizeChat(owner)
         return chat.takeIf { actualOwner.isBlank() || actualOwner == chat.name }
     }
+
+    /** Existing choices and explicit removal always take precedence over defaults. */
+    fun discoveredGroup(conversation: ChatMemoryConversation, existing: ChatMemoryProfile?,
+                        masterEnabled: Boolean, paused: Boolean, excluded: Boolean, profileCount: Int): ChatMemoryProfile? =
+        if (existing == null && conversation.isGroup && masterEnabled && !paused && !excluded && profileCount < MAX_CHATS)
+            ChatMemoryProfile(conversation, enabled = true) else null
 
     /** 配置导入只改开关和容量，不能用备份里的数据覆盖手机上已保存的正文。 */
     fun restoreSettings(existing: ChatMemoryProfile, enabled: Boolean, maxMessages: Int): ChatMemoryProfile =
@@ -178,9 +184,9 @@ object ChatMemoryPolicy {
         }
     }
 
-    /** 最近六轮必带；更早的往来只挑和当前正文相关的四轮，保持角色顺序且限制请求体积。 */
+    /** 最近六轮必带；更早的往来按话题检索，总计最多三十条消息。 */
     fun relevantMessages(messages: List<ChatMemoryMessage>, incoming: String): List<ChatMemoryMessage> {
-        if (messages.size <= MAX_CONTEXT_MESSAGES) return messages
+        if (messages.size <= 12) return messages
         // 存储正常情况下是成对消息；残缺的旧存档保守地只取末尾。
         if (messages.size % 2 != 0 || messages.chunked(2).any { it[0].role != "user" || it[1].role != "assistant" }) {
             return messages.takeLast(MAX_CONTEXT_MESSAGES)
@@ -192,7 +198,7 @@ object ChatMemoryPolicy {
             // 检索依据是对方实际说过的话，不能让 AI 自己反复提的话题抬高权重。
             index to searchTerms(turn.first().text).intersect(terms).size
         }.filter { it.second >= 1 }.sortedWith(compareByDescending<Pair<Int, Int>> { it.second }.thenByDescending { it.first })
-            .take(4).map { it.first }
+            .take((MAX_CONTEXT_MESSAGES - 12) / 2).map { it.first }
         val indices = (relevant + (recentStart until turns.size)).distinct().sorted()
         return indices.flatMap { turns[it] }.takeLast(MAX_CONTEXT_MESSAGES)
     }

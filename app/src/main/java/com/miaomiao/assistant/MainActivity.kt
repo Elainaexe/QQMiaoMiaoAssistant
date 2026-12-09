@@ -1126,7 +1126,7 @@ class MainActivity : Activity() {
         p = memoryPage
         p.addView(sectionTitle("聊天记忆（本地，可选）"))
         p.addView(checkBox("启用聊天记忆总开关").also { cbAiMemory = it })
-        p.addView(hint("每个私聊和群聊可以单独开启，默认都不记忆。私聊保存近期往来，并整理明确的个人事实、学习、项目和计划；群聊只保存助手实际回复过的近期对话，不建立成员个人档案。未知类型、敏感消息、演示模式和紧急停止不会写入。\n记忆保存在本机；回复时相关上下文会发送给你配置的 AI 服务，配置导出不含聊天正文。"))
+        p.addView(hint("新群默认开启，每个群可单独关闭或清空；私聊需手动选择。新档案默认保存 300 条，已有档案的开关和容量保持原值。私聊保存近期往来，并整理明确的个人事实、学习、项目和计划；群聊只保存助手实际回复过的近期对话，不建立成员个人档案。未知类型、敏感消息、演示模式和紧急停止不会写入。\n记忆保存在本机；回复时相关上下文会发送给你配置的 AI 服务，配置导出不含聊天正文。"))
         p.addView(Button(this).apply {
             text = "管理各聊天记忆（逐个开关）"
             setOnClickListener {
@@ -2231,10 +2231,10 @@ class MainActivity : Activity() {
     // COMMON-END: ui.group-startup
         val memoryProfiles = ChatMemoryStore.allProfiles(cfg)
         HistoryLog.add("聊天记忆启动状态：总开关=${if (cfg.aiMemoryEnabled) "开" else "关"}；" +
-            "已选择 ${memoryProfiles.count { it.enabled }} 个聊天；保存 ${memoryProfiles.sumOf { it.messages.size }} 条往来。" +
+            "已选择 ${memoryProfiles.count { it.enabled && it.conversation.isGroup }} 个群聊、${memoryProfiles.count { it.enabled && !it.conversation.isGroup }} 个私聊；保存 ${memoryProfiles.sumOf { it.messages.size }} 条往来。" +
             "记忆开关不改变回复范围和群聊 @ 策略")
         if (cfg.aiMemoryEnabled && memoryProfiles.none { it.enabled }) {
-            HistoryLog.add("聊天记忆提醒：总开关已开，但尚未选择任何聊天。现在仅参考进程内临时上下文，重启后不会保留；请在「管理各聊天记忆」里单独勾选。")
+            HistoryLog.add("聊天记忆提醒：尚无已启用档案；遇到新群时默认建立本地记忆，已有关闭或移除设置保留；私聊请在「管理各聊天记忆」里手动勾选。")
         }
         val startMessage = if (svc == null) {
             "正在连接无障碍服务，连上后会自动接管"
@@ -2606,10 +2606,10 @@ class MainActivity : Activity() {
         body.addView(com.miaomiao.assistant.ui.UiAnnotations.label(infoText("最多保存消息条数（4～1000，偶数；来信和回复各算一条）")))
         body.addView(capacity)
         body.addView(Button(this).apply {
-            text = "扩容到 200 条"
+            text = "设为默认 300 条"
             setOnClickListener { capacity.setText(ChatMemoryPolicy.DEFAULT_MESSAGES.toString()) }
         })
-        body.addView(hint("新聊天默认保存 200 条，旧聊天容量保留；最多 1000 条往来、128 条长期信息。每次回复最多参考 20 条往来和 12 条长期信息。"))
+        body.addView(hint("新聊天默认保存 300 条，旧聊天容量保留；最多 1000 条往来、128 条长期信息。每次回复最多参考 30 条往来和 12 条长期信息。"))
         val status = infoText(ChatMemoryStore.updatedLabel(profile))
         body.addView(status)
         body.addView(Button(this).apply {

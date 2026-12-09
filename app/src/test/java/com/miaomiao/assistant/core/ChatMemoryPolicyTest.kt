@@ -4,6 +4,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ChatMemoryPolicyTest {
+    @Test fun newGroupDefaultsRespectPrivateChoicePauseRemovalAndCapacity() {
+        val group = ChatMemoryConversation("群", true)
+        fun discover(existing: ChatMemoryProfile? = null, master: Boolean = true, paused: Boolean = false,
+                     excluded: Boolean = false, count: Int = 0) =
+            ChatMemoryPolicy.discoveredGroup(group, existing, master, paused, excluded, count)
+        val created = discover()!!
+        assertTrue(created.enabled)
+        assertEquals(300, created.maxMessages)
+        assertNull(discover(ChatMemoryProfile(group, enabled = false, maxMessages = 40)))
+        assertNull(discover(master = false))
+        assertNull(discover(paused = true))
+        assertNull(discover(excluded = true))
+        assertNull(discover(count = ChatMemoryPolicy.MAX_CHATS))
+        assertNull(ChatMemoryPolicy.discoveredGroup(group.copy(isGroup = false), null, true, false, false, 0))
+    }
     @Test fun assistantOnlyTopicsCannotPullOldMessagesBackIntoContext() {
         val old = listOf(ChatMemoryMessage("user", "你好呀", 1L),
             ChatMemoryMessage("assistant", "还在想那个文件", 1L))
