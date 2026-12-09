@@ -87,6 +87,11 @@ object GroupReplyRuntime {
                sender: String? = null): GroupParticipationPolicy.Decision {
         load(cfg)
         val now = System.currentTimeMillis()
+        val nickname = MentionDetector.nicknameForChat(chat, cfg.myNickname)
+        if (GroupReplyPolicy.addressedElsewhere(text, mentioned, nickname)) {
+            HistoryLog.add("AI 群对象[$chat]：@对象=${StructuredJson.encode(MentionDetector.singleRecipient(text))}；没有叫本账号的证据，旁观")
+            return GroupParticipationPolicy.Decision(GroupParticipationPolicy.Action.SKIP, "正文 @ 了其他或尚未确认的对象，不冒认对方在叫自己")
+        }
         if (cfg.aiGroupMode == GroupReplyPolicy.UNRESTRICTED) return GroupReplyPolicy.unrestrictedTurn(text, mentioned)
         // AI/rule gates recheck membership independently; a participation SKIP must not
         // turn an AI-only blacklist into a veto of explicitly independent local rules.
@@ -95,7 +100,6 @@ object GroupReplyRuntime {
         val quiet = persona.serious || GroupParticipationPolicy.quietScene(text) ||
             recent.takeLast(10).any { GroupParticipationPolicy.quietScene(it.text) }
         val formation = samples.formation(chat, text, now)?.takeIf { formationBlock(identity, it, now) == null }
-        val nickname = MentionDetector.nicknameForChat(chat, cfg.myNickname)
         val address = GroupParticipationPolicy.address(text, nickname, persona, cfg.aiGroupAliases)
         val confirmedSender = GroupSpeakerPolicy.cleanName(sender) ?: recent.filter { GroupSpeakerPolicy.sameBody(it.text, text) }
             .map { it.sender }.distinct().singleOrNull()

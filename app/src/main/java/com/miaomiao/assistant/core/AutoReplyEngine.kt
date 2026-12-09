@@ -46,7 +46,10 @@ object AutoReplyEngine {
     fun isAiPending(): Boolean = aiPending
 
     fun onBurst(svc: QQAccessibilityService, cfg: AppConfig, observed: IncomingBurst, chatName: String, isGroup: Boolean?, mentionEvidence: Boolean = false) {
-        val burst = observed.excluding { AssistantSentMessageCache.isLikelyAssistantMessage(it, chatName) }
+    // COMMON-BEGIN: engine.media-burst
+        val readable = if (ReplyModePolicy.usesAi(cfg.replyMode)) observed.textTurn() else observed
+    // COMMON-END: engine.media-burst
+        val burst = readable.excluding { AssistantSentMessageCache.isLikelyAssistantMessage(it, chatName) }
         if (burst == null) {
             HistoryLog.add("自动回复跳过：这批内容都是助手自己的消息")
             return

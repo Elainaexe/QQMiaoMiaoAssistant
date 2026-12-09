@@ -154,8 +154,16 @@ object AiReply {
                     .orEmpty()
             }
         }
-        val context = AiConversationPolicy.context(incoming, availableHistory, memoryContext.enabled, now, chat.takeIf { isGroup == false }.orEmpty())
-        val activeHistory = availableHistory.filter { now - it.at in 0..AiConversationPolicy.SESSION_GAP_MS }
+    // COMMON-BEGIN: reply.context-selection
+        val contextNow = System.currentTimeMillis()
+        val groupContext = if (!preview && isGroup == true) GroupObservedContext.snapshot(
+            GroupReplyRuntime.samples.context(chat, contextNow), incoming, burst?.senders?.lastOrNull(),
+            contextNow, cfg.groupIgnoredSenders) else null
+        val scopedHistory = if (groupContext != null) GroupObservedContext.history(availableHistory, incoming,
+            burst?.senders?.lastOrNull(), groupContext.takeIf { it.hasLaterMessages }, now) else availableHistory
+        val context = AiConversationPolicy.context(incoming, scopedHistory, memoryContext.enabled, now, chat.takeIf { isGroup == false }.orEmpty())
+        val activeHistory = scopedHistory.filter { now - it.at in 0..AiConversationPolicy.SESSION_GAP_MS }
+    // COMMON-END: reply.context-selection
         val persona = AiPersonaCatalog.forIncoming(selectedPersona, incoming, AiChatStylePolicy.banterPaused(incoming, activeHistory))
         val baseLength = AiConversationPolicy.lengthPlan(cfg.aiReplyLength, persona = persona, incoming = incoming, history = context.messages)
         val bubblePlan = replyPlan ?: AiBubblePolicy.plan(!preview && cfg.aiMultiBubble, burst?.texts?.size ?: 1, maxBubbles = cfg.aiMaxBubbles)
@@ -165,7 +173,10 @@ object AiReply {
         ) else baseLength
         val groupRhythm = if (!preview && isGroup == true && !persona.customized && !persona.serious) groupRhythms.get(chat, now) else null
         val register = AiRegisterPolicy.plan(persona, incoming, activeHistory, isGroup, length.mode, now, groupRhythm, cfg.aiBanterLevel)
-        val shortHistory = context.messages.map { it.role to it.text }
+    // COMMON-BEGIN: reply.group-history
+        val shortHistory = (if (groupContext != null) GroupObservedContext.history(context.messages, incoming,
+            burst?.senders?.lastOrNull(), groupContext, now) else context.messages).map { it.role to it.text }
+    // COMMON-END: reply.group-history
         val facts = if (context.currentOnly) emptyList() else ChatMemoryPolicy.relevantFacts(memoryContext.facts, incoming)
         val origin = if (preview) "试聊窗口上下文（不读取真实聊天）" else if (memoryContext.enabled) "本地聊天记忆" else "临时上下文（不跨重启）"
         HistoryLog.add("AI 上下文[${if (isGroup == true) "群聊" else "私聊"} · ${chat.take(24)}]：$origin；参考 ${shortHistory.size} 条往来、${facts.size} 条长期信息；${context.reason}")
@@ -186,11 +197,12 @@ object AiReply {
             serious = persona.serious || AiChatStylePolicy.seriousRequest(user) ||
                 AiChatStylePolicy.banterPaused(user, activeHistory) ||
                 Regex("正式|工作汇报|商务|悼念|讣告|停止|别玩梗|不要玩梗|别用梗|正常说话").containsMatchIn(user),
-            limit = cfg.aiMemeMax, scope = cfg.aiMemeScope, conversation = memeConversation, preview = preview, nowMs = now, groupName = chat.takeIf { isGroup == true })
+            limit = cfg.aiMemeMax, scope = cfg.aiMemeScope, conversation = memeConversation, preview = preview, nowMs = now, groupName = chat.takeIf { isGroup == true },
+            window = groupContext?.messages.orEmpty())
             else com.miaomiao.assistant.core.meme.MemeLibrary.Reference("", emptyList(), emptyList(), emptyList())
         HistoryLog.add("AI 梗库[${if (preview) "试聊" else if (isGroup == true) "群聊" else "私聊"} · $logChat]：" +
             "群名命中=${memeReference.groupTopic ?: "无"}；模式=${if (memeReference.listing) "举例" else "来信匹配"}；" +
-            "命中=${memeReference.hits.size}(${memeReference.hits.joinToString { it.entry.id + "@" + it.at }})；" +
+            "命中=${memeReference.hits.size}(${memeReference.hits.joinToString { it.entry.id + if (it.entry.id in memeReference.windowIds) "@上文" else "@来信" }})；" +
             "注入=${memeReference.selected.size} 条 ${memeReference.text.length} 字；跳过=${memeReference.skipped.joinToString().ifEmpty { if (cfg.aiMemeEnabled) "无" else "已关闭" }}")
         val tsundereScene = TsundereVoice.scene(user)
         val tsundereActions = if (TsundereVoice.applies(persona, cfg.aiTsundere)) TsundereVoice.recentActions(recentSelf) else emptyList()
@@ -234,14 +246,9 @@ object AiReply {
         val unsentDraft = if (preview) null else interruptedReplies.peek(chat, isGroup, AssistantRuntime.generation, selectedPersona, now)
         if (unsentDraft != null) HistoryLog.add("AI 续接[$logChat]：参考上一轮未发送草稿，按新来信重写，不原样补发")
     // COMMON-BEGIN: reply.observed-context
-        val contextNow = System.currentTimeMillis()
-        val groupContext = if (!preview && isGroup == true) {
-            if (context.currentOnly) GroupObservedContext.Snapshot(emptyList(), reason = context.reason)
-            else GroupObservedContext.snapshot(GroupReplyRuntime.samples.context(chat, contextNow),
-                incoming, burst?.senders?.lastOrNull(), contextNow, cfg.groupIgnoredSenders)
-        } else null
         groupContext?.let {
-            HistoryLog.add("AI 群上下文[$logChat]：观察窗 ${it.messages.size} 条（${it.speakers} 人）；尝试=${it.attempted} 条；${it.reason}；最多12条/900字/120秒；临时资料，不写入记忆")
+            HistoryLog.add("AI 群上下文[$logChat]：观察窗 ${it.messages.size} 条（${it.speakers} 人）；尝试=${it.attempted} 条；${it.reason}；${it.diagnostic}；最多${GroupObservedContext.MAX_MESSAGES}条/${GroupObservedContext.MAX_CHARS}字/120秒；临时资料，不写入记忆")
+            HistoryLog.add("AI 群记忆[$logChat]：近期或同成员明确追忆=${context.messages.size}条；观察去重后=${shortHistory.size}条；群友旧话不作为当前成员的话")
         }
         val originalMessages = AiPromptBuilder.messages(prompt, shortHistory, user, brief, burst, bubblePlan, unsentDraft, groupContext)
     // COMMON-END: reply.observed-context
@@ -307,6 +314,7 @@ object AiReply {
     // COMMON-BEGIN: reply.style-issues
         fun issues(value: String) = AiChatStylePolicy.issues(value, user, persona, context.messages, recentSelf, cfg.aiBanterEnabled, cfg.aiBanterLevel, cfg.aiTsundere,
             gentleAddress = playfulAddress) +
+            (if (groupContext != null) GroupObservedContext.replyIssues(user, value) else emptyList()) +
     // COMMON-END: reply.style-issues
             // Basic has no autonomous execution path; the capability instruction already keeps proposals honest.
             emptyList<AiChatStylePolicy.Issue>() +
@@ -365,7 +373,7 @@ object AiReply {
             HistoryLog.add("AI 梗库采用[$label]：参考=${memeReference.selected.joinToString { it.entry.id }}；" +
                 "字面采用=${literalUsed.joinToString { it.entry.id }.ifEmpty { "未检出" }}；未检出可能为意译，不据此强制重写")
         }
-        if (!preview && answer.isNotBlank()) memeLibrary.markUsed(memeReference, memeConversation, now)
+        if (!preview && answer.isNotBlank()) memeLibrary.markUsed(memeReference, memeConversation, now, answer)
     // COMMON-END: reply.final-repair
         if (cfg.aiBanterEnabled) {
             val acts = BanterPolicy.actionCodes(answer)

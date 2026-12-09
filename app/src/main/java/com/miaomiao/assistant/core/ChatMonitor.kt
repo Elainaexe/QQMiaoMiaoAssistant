@@ -1296,9 +1296,13 @@ class ChatMonitor {
         // 服务可能在聊天页中途连上（还没收到窗口切换事件）：把第一次扫描当成建立基线
         if (windowOpenedAt == null) windowOpenedAt = now
 
+    // COMMON-BEGIN: monitor.foreground-media
+        val foregroundText = if (ReplyModePolicy.usesAi(cfg.replyMode))
+            UnreadMessageSelector.textBeforeTrailingMedia(r.visibleBubbles, r.screenWidth, r.screenHeight, 5)
+                ?.takeUnless { hasSeen(it) || ReplyWatermark.hasReplied(r.chatName, it) } ?: r.latestText else r.latestText
         // 关键顺序：先判断 latest 是否"没见过"，再把这轮扫描到的文本全部记入 seen，
         // 否则刚扫描到的内容会被自己"记住"从而漏掉真正的新消息。
-        val isNew = !hasSeen(r.latestText)
+        val isNew = !hasSeen(foregroundText)
         r.allTexts.forEach { remember(it) }
 
         // 宽限期：只吸收基线，不回复（历史消息正在分屏/分批加载）
@@ -1307,20 +1311,21 @@ class ChatMonitor {
 
         // 自己刚发的消息不触发自动回复。QQ 列表/气泡可能截断正文，必须用最近多条
         // 成功发送记录做前缀判断，不能只和最后一次写入的完整文本做完全相等比较。
-        if (svc.isRecentAssistantMessage(r.latestText, r.chatName) || r.latestText == svc.lastWrittenText()) return
+        if (svc.isRecentAssistantMessage(foregroundText, r.chatName) || foregroundText == svc.lastWrittenText()) return
         if (!isNew) return
 
         // 跨重启水位线：这条文本在「当前聊天」里已经回复过，跳过
-        if (ReplyWatermark.hasReplied(r.chatName, r.latestText)) return
+        if (ReplyWatermark.hasReplied(r.chatName, foregroundText)) return
 
-        HistoryLog.add("检测到新消息: ${r.latestText.take(20)}")
+        HistoryLog.add("检测到新消息: ${foregroundText.take(20)}")
         // 普通前台模式没有 sleepTick 心跳；未知类型也必须先走同一套
         // 设置页核实，否则会直接落到 AutoReplyEngine 再次被“未知类型”拦截。
         if (needsTypeProbe(cfg, r) &&
             startTypeProbe(svc, r, now)
         ) return
-        AutoReplyEngine.onNewMessage(svc, cfg, r.latestText, r.chatName, r.isGroup,
-            sender = GroupSpeakerPolicy.resolveIncoming(r.latestText, r.isGroup, r.visibleBubbles, r.screenWidth, r.screenHeight))
+    // COMMON-END: monitor.foreground-media
+        AutoReplyEngine.onNewMessage(svc, cfg, foregroundText, r.chatName, r.isGroup,
+            sender = GroupSpeakerPolicy.resolveIncoming(foregroundText, r.isGroup, r.visibleBubbles, r.screenWidth, r.screenHeight))
     }
 
     /** 扫描：输入栏以上、屏幕最靠下的文本节点 = 最新消息；第一个文本节点 = 标题；同时返回全部候选消息文本 */
@@ -2380,7 +2385,11 @@ class ChatMonitor {
                 hasIncomingEvidence = openedListUnreadCount > 0 || QqPendingMessages.matches(r.chatName)
             )
             val notificationTexts = QqPendingMessages.peekTexts(r.chatName)
-            val notificationText = notificationTexts.lastOrNull()
+    // COMMON-BEGIN: monitor.notification-media
+            val notificationText = if (ReplyModePolicy.usesAi(cfg.replyMode))
+                notificationTexts.lastOrNull { !UnreadMessageSelector.trailingMedia(it) } ?: notificationTexts.lastOrNull()
+                else notificationTexts.lastOrNull()
+    // COMMON-END: monitor.notification-media
             val batchReadable = UnreadMessageSelector.batchReadable(r.isGroup, cfg.autoReplyScope)
     // COMMON-BEGIN: monitor.page-incoming
             val pageIncoming = if (batchReadable || r.isGroup == true) {
@@ -2388,7 +2397,11 @@ class ChatMonitor {
             } else null
     // COMMON-END: monitor.page-incoming
     // COMMON-BEGIN: monitor.source-selection
-            val selected = IncomingTextSelector.select(notificationText, pageIncoming, r.latestText, preview)
+            val textBeforeMedia = if (ReplyModePolicy.usesAi(cfg.replyMode))
+                UnreadMessageSelector.textBeforeTrailingMedia(r.visibleBubbles, r.screenWidth, r.screenHeight, openedListUnreadCount) else null
+            val selected = IncomingTextSelector.select(notificationText, pageIncoming, r.latestText, preview, textBeforeMedia)
+            if (selected?.source == "unread_text_before_media")
+                HistoryLog.add("自动回复：末尾是图片/表情，保留同一未读窗口内的文字，不把媒体当成文字替代")
     // COMMON-END: monitor.source-selection
             // QQ 某些版本只暴露标题栏文字，页面扫描会把聊天名误当成最新消息。
             // 这种值没有任何来信证据，不能交给 AI，否则会出现“回复聊天名称”的假消息。
@@ -2487,8 +2500,9 @@ class ChatMonitor {
                 incomingText == svc.lastWrittenText()
             val occurrenceId = if (openedListUnreadCount > 0) "unread:$openedListAt:latest" else null
             val incomingBaseline = UnreadMessageSelector.visibleIncomingTexts(r.visibleBubbles, r.screenWidth, r.screenHeight)
-            incomingTimeline.reset(r.chatName,
-                if (incomingText.isNotBlank() && incomingBaseline.lastOrNull() != incomingText) incomingBaseline + incomingText else incomingBaseline)
+    // COMMON-BEGIN: monitor.timeline-baseline
+            incomingTimeline.reset(r.chatName, incomingBaseline, incomingText)
+    // COMMON-END: monitor.timeline-baseline
             val already = ReplyWatermark.hasReplied(r.chatName, incomingText, occurrenceId)
             // A list row can briefly expose the assistant's own just-sent text
             // together with a stale unread badge. Enter the page to verify it,
@@ -2617,7 +2631,12 @@ class ChatMonitor {
                 .filter { !svc.isRecentAssistantMessage(it, r.chatName) && !ReplyWatermark.hasReplied(r.chatName, it) }
                 .forEach { deferredIncoming.offerChat(r.chatName, r.isGroup, it, now, activeIncomingText) }
         }
-        val deferred = if (!busy) deferredIncoming.peekBatch(r.chatName, r.isGroup, now) else null
+    // COMMON-BEGIN: monitor.media-deferred
+        val queued = if (!busy) deferredIncoming.peekBatch(r.chatName, r.isGroup, now) else null
+        val deferred = if (ReplyModePolicy.usesAi(cfg.replyMode)) queued?.textTurn() else queued
+        if (deferred != null && deferred != queued)
+            HistoryLog.add("自动回复：新来信文字后跟了图片/表情，继续处理已观察文字；媒体不覆盖待回复正文")
+    // COMMON-END: monitor.media-deferred
         val notifications = QqPendingMessages.peekTexts(r.chatName)
         val hasPending = notifications.isNotEmpty() || deferred != null
         val incomingText = deferred?.latest ?: QqPendingMessages.peekText(r.chatName) ?: r.latestText
@@ -2924,7 +2943,11 @@ class ChatMonitor {
         val mediaMention = descs.any { MentionDetector.hasEvidence(it, myNicknameCache) } || preview.contains('@') ||
             pendingGroupMentions.ready(name, System.currentTimeMillis()) != null ||
             QqPendingMessages.peekTexts(name).any { MessageDescriptionParser.pureMediaPreview(it) == null || it.contains('@') }
-        if (MessageDescriptionParser.skipPureGroupMedia(preview, manualVerdict(name) ?: rememberedVerdict(name),
+        // Multiple unread bubbles can be text followed by a picture; the preview
+        // alone cannot establish that the entire unread interval is media-only.
+        val probeUnreadText = unread > 1 && UnreadMessageSelector.trailingMedia(preview) &&
+            ReplyModePolicy.usesAi(replyModeCache)
+        if (!probeUnreadText && MessageDescriptionParser.skipPureGroupMedia(preview, manualVerdict(name) ?: rememberedVerdict(name),
                 mediaMention, replyModeCache == ReplyModePolicy.AI_ONLY)) {
             lastSkippedNoReplyRows++
             noteSkip(name, "纯 AI 群媒体占位，等待文字或 @")
@@ -2932,7 +2955,7 @@ class ChatMonitor {
                 HistoryLog.add("自动回复：群「${name.take(24)}」纯媒体预览，等待文字或 @；不进入会话、不请求 AI")
             return null
         }
-        val previewSkipReason = nonTextReason
+        val previewSkipReason = nonTextReason.takeUnless { probeUnreadText }
             ?: MessageDescriptionParser.robotCommandReason(preview, manualVerdict(name) ?: rememberedVerdict(name))
             ?: descs.asSequence().mapNotNull { desc ->
                 MessageDescriptionParser.robotCommandReasonFromDescription(desc, manualVerdict(name) ?: rememberedVerdict(name))

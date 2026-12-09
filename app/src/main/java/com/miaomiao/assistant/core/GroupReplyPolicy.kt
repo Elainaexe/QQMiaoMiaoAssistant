@@ -2,6 +2,10 @@ package com.miaomiao.assistant.core
 
 /** 群聊规则和固定备用话术共用的名单／@ 闸门。 */
 object GroupReplyPolicy {
+    /** A positive QQ/account mention wins; an unverified @ must not become a call to us. */
+    fun addressedElsewhere(text: String, mentioned: Boolean, nickname: String): Boolean =
+        !mentioned && !MentionDetector.mentionsMe(text, nickname) && MentionDetector.singleRecipient(text) != null
+
     const val UNRESTRICTED = 3
     fun restrictToWhitelist(mode: Int, configured: Boolean): Boolean = configured && mode != UNRESTRICTED
     fun modeLabel(mode: Int): String = when (mode) {

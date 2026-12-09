@@ -148,7 +148,9 @@
       "reply.final-repair",
       "reply.direct-transport",
       "reply.log-chat",
-      "reply.address-diagnostics"
+      "reply.address-diagnostics",
+      "reply.context-selection",
+      "reply.group-history"
     ],
     "core/AutoReplyEngine.kt": [
       "engine.group-speaker",
@@ -170,7 +172,8 @@
       "engine.mode-send-check",
       "engine.delayed-mode-snapshot",
       "engine.delayed-mode-check",
-      "engine.mode-dry-run"
+      "engine.mode-dry-run",
+      "engine.media-burst"
     ],
     "core/ChatMonitor.kt": [
       "monitor.mention-open",
@@ -196,7 +199,11 @@
       "monitor.announcement-recovery",
       "monitor.group-preview-filter",
       "monitor.scan-group-context",
-      "monitor.source-selection"
+      "monitor.source-selection",
+      "monitor.foreground-media",
+      "monitor.media-deferred",
+      "monitor.notification-media",
+      "monitor.timeline-baseline"
     ],
     "service/QQAccessibilityService.kt": [
       "service.announcement-classification",

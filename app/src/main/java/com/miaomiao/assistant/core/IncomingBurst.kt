@@ -10,6 +10,13 @@ data class IncomingBurst(val texts: List<String>, val occurrenceIds: List<String
         require(senders.isEmpty() || senders.size == texts.size)
     }
     val latest: String get() = texts.last()
+    /** Media appended to an observed text batch must not swallow its last text. */
+    fun textTurn(): IncomingBurst {
+        val end = texts.indexOfLast { !UnreadMessageSelector.trailingMedia(it) }
+        if (end < 0 || end == texts.lastIndex) return this
+        return copy(texts = texts.take(end + 1), occurrenceIds = occurrenceIds.take(end + 1),
+            senders = if (senders.isEmpty()) emptyList() else senders.take(end + 1), complete = false, missing = null)
+    }
     fun excluding(excluded: (String) -> Boolean): IncomingBurst? {
         val kept = texts.indices.filterNot { excluded(texts[it]) }
         if (kept.isEmpty()) return null

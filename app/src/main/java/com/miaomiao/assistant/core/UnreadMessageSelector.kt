@@ -17,7 +17,13 @@ object UnreadMessageSelector {
                       isAssistantMessage: (String) -> Boolean): ReplyEvidence {
         if (screenWidth <= 0 || screenHeight <= 0) return ReplyEvidence(null, emptyList())
         val visible = bubbles.filter { it.top in 0 until screenHeight }
-        val latest = incomingBubbles(visible, screenWidth).lastOrNull { !isAssistantMessage(it.text) }
+        val incoming = incomingBubbles(visible, screenWidth).filterNot { isAssistantMessage(it.text) }
+        val tail = incoming.lastOrNull()
+        // An image/sticker is not a replacement for a still-visible text turn. A
+        // newer TEXT still cancels immediately; never recover a hidden old anchor.
+        val latest = if (tail != null && trailingMedia(tail.text) && expectedIncoming != null)
+            incoming.lastOrNull { !trailingMedia(it.text) }?.takeIf { sameText(it.text, expectedIncoming) } ?: tail
+            else tail
         val previousTop = visible.filter { previousReply.isNotEmpty() && sameText(it.text, previousReply) &&
             (it.left > screenWidth * 0.55f || isAssistantMessage(it.text)) }.maxOfOrNull { it.top }
         // Keyboard/scrolling can expose an older incoming bubble above our previous reply.
@@ -73,6 +79,21 @@ object UnreadMessageSelector {
         if (screenWidth <= 0 || screenHeight <= 0) return null
         return incomingBubbles(bubbles, screenWidth)
             .lastOrNull { it.top in 0 until screenHeight }?.text
+    }
+
+    fun trailingMedia(text: String): Boolean = MessageDescriptionParser.pureMediaPreview(text) in
+        setOf(MessageDescriptionParser.MediaPreview.IMAGE, MessageDescriptionParser.MediaPreview.STICKER)
+
+    /** Only recover text inside a proven unread suffix, never from a stale list preview. */
+    fun textBeforeTrailingMedia(bubbles: List<Bubble>, width: Int, height: Int, unreadCount: Int): String? {
+        if (width <= 0 || height <= 0 || unreadCount <= 1) return null
+        val incoming = incomingBubbles(bubbles, width).filter { it.top in 0 until height }
+        if (incoming.lastOrNull()?.text?.let(::trailingMedia) != true) return null
+        val suffix = incoming.takeLast(unreadCount.coerceAtMost(5))
+        val text = suffix.lastOrNull { !trailingMedia(it.text) } ?: return null
+        if (MessageDescriptionParser.pureMediaPreview(text.text) != null ||
+            bubbles.any { it.left > width * .55f && it.top in text.top until height }) return null
+        return text.text
     }
 
     /** 同一屏的来信样本，沿用正文选源的左右侧及节点去重规则；不推断发送者。 */

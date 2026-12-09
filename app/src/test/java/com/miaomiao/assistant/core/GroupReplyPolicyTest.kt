@@ -4,6 +4,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class GroupReplyPolicyTest {
+    @org.junit.Test fun explicitOtherMentionDoesNotBecomeACallToTheAssistant() {
+        org.junit.Assert.assertTrue(GroupReplyPolicy.addressedElsewhere("@小鸟游星野 来看一下", false, "肥肥的鱼"))
+        org.junit.Assert.assertTrue(GroupReplyPolicy.addressedElsewhere("@塚野 又做了什么坏事呀？", false, ""))
+        org.junit.Assert.assertFalse(GroupReplyPolicy.addressedElsewhere("@肥肥的鱼 你好", false, "肥肥的鱼"))
+        org.junit.Assert.assertFalse(GroupReplyPolicy.addressedElsewhere("@肥肥的鱼 你好", true, ""))
+        org.junit.Assert.assertFalse(GroupReplyPolicy.addressedElsewhere("大家晚上好", false, ""))
+        org.junit.Assert.assertFalse(GroupReplyPolicy.addressedElsewhere("他说「@塚野 你好」", false, ""))
+    }
     private fun check(chat: String = "名单外的群", isGroup: Boolean? = true, mode: Int = 1,
                       only: Boolean = true, whitelist: List<String> = listOf("测试群"),
                       blacklist: List<String> = emptyList(), mentioned: Boolean = false) =

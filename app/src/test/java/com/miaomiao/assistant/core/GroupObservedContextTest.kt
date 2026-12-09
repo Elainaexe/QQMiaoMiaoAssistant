@@ -4,6 +4,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class GroupObservedContextTest {
+    @Test fun unsolicitedTokenSelfTalkIsReviewedButTechnicalAndIdentityQuestionsRemainAllowed() {
+        assertEquals("group_meta_self", GroupObservedContext.replyIssues("两块钱请你画", "两块钱连一口 token 都不够").single().code)
+        assertTrue(GroupObservedContext.replyIssues("什么是 token", "token 是计量单位").isEmpty())
+        assertTrue(GroupObservedContext.replyIssues("你是自动回复吗", "我是自动回复").isEmpty())
+        assertTrue(GroupObservedContext.replyIssues("这个模型好看吗", "这个模型的配色挺好").isEmpty())
+        assertTrue(GroupObservedContext.replyIssues("太贪吃了", "早饭总得管够吧").isEmpty())
+    }
     @Test fun scanFollowedByOlderHeartbeatCannotDeleteContextOrParticipationSamples() {
         val samples = GroupConversationSamples()
         val page = listOf(bubble("前文"), bubble("当前", "乙", 700))
@@ -31,7 +38,8 @@ class GroupObservedContextTest {
         assertEquals(5, result.bubbles)
         assertEquals(1, result.visible)
         assertEquals(4, result.rejected.values.sum())
-        assertEquals(listOf("你好"), samples.context("群", 1000).map { it.text })
+        assertEquals(listOf("自己", "右侧", "你好"), samples.context("群", 1000).map { it.text })
+        assertTrue(samples.context("群", 1000).take(2).all { it.outgoing })
     }
 
     @Test fun emptyContextExplainsAnchorFailures() {
@@ -98,6 +106,9 @@ class GroupObservedContextTest {
         val context = GroupObservedContext.snapshot(listOf(message("前文"), message("@我 问题", "乙"),
             message("以后才发的答案", "丙")), "@我 问题", "乙", 1000)
         assertEquals(listOf("前文"), context.messages.map { it.text })
+        assertTrue(context.hasLaterMessages)
+        assertTrue(GroupObservedContext.history(listOf(ChatMemoryMessage("user", "以后说的", 1000),
+            ChatMemoryMessage("assistant", "以后答的", 1000)), "@我 问题", "乙", context, 1000).isEmpty())
     }
 
     @Test fun absentOrWrongSpeakerAnchorDoesNotUseBottomOfPage() {
@@ -115,7 +126,7 @@ class GroupObservedContextTest {
         val context = GroupObservedContext.snapshot(messages, "第11条", "成员11", 1000)
         assertEquals((0..10).map { "第${it}条" }, context.messages.map { it.text })
         val long = GroupObservedContext.snapshot((0..10).map { message("🐋".repeat(200) + it) }, "🐋".repeat(200) + 10, null, 1000)
-        assertTrue(long.messages.sumOf { it.text.length + (it.sender?.length ?: 2) + 3 } <= 900)
+        assertTrue(long.messages.sumOf { it.text.length + (it.sender?.length ?: 2) + 3 } <= GroupObservedContext.MAX_CHARS)
         assertTrue(long.messages.none { it.text.lastOrNull()?.isHighSurrogate() == true })
     }
 
@@ -159,5 +170,58 @@ class GroupObservedContextTest {
     @Test fun captionsMentionsAndTextAreNeverClassifiedAsPureMedia() {
         for (text in listOf("[图片]这是什么", "甲: [图片] @我", "@我 [动画表情]", "图片质量怎么样", "这是什么", ""))
             assertNull(text, MessageDescriptionParser.pureMediaPreview(text))
+    }
+
+    @Test fun reactionCanSeeWhatOurAccountActuallySaidAndOtherPeoplesAddressees() {
+        val samples = GroupConversationSamples()
+        samples.observe("群", listOf(bubble("两块钱请你帮忙画", "甲"),
+            bubble("还不够一顿早饭", top = 800, left = 700), bubble("@甲 太贪吃了", "乙", 1100)),
+            1080, 2344, 2000)
+        val snapshot = GroupObservedContext.snapshot(samples.context("群", 2000), "@甲 太贪吃了", "乙", 2000)
+        assertEquals(listOf("两块钱请你帮忙画", "还不够一顿早饭"), snapshot.messages.map { it.text })
+        assertTrue(snapshot.messages.last().outgoing)
+        assertEquals("乙", snapshot.sender)
+        assertEquals("甲", snapshot.recipient)
+        val rows = StructuredJson.parse(GroupObservedContext.data(snapshot)) as List<*>
+        assertEquals(true, (rows[1] as Map<*, *>)["self"])
+        assertEquals(2L, (rows[1] as Map<*, *>)["i"])
+        assertTrue(GroupObservedContext.task(snapshot).contains("不重答旧问题"))
+        assertTrue(samples.recent("群", 2000).isEmpty())
+    }
+
+    @Test fun currentSpeakerDisambiguatesOneKnownAnchorFromUnknownDuplicate() {
+        val snapshot = GroupObservedContext.snapshot(listOf(message("前文"), message("什么", null),
+            message("刚才的问题", "乙"), message("什么", "乙"), message("后文")), "什么", "乙", 1000)
+        assertEquals(listOf("前文", "什么", "刚才的问题"), snapshot.messages.map { it.text })
+    }
+
+    @Test fun groupMemoryDoesNotRetrieveOldOtherMembersTopics() {
+        fun turn(name: String, at: Long) = listOf(ChatMemoryMessage("user", GroupSpeakerPolicy.memoryText("上次的画", name), at),
+            ChatMemoryMessage("assistant", "旧回复$name", at))
+        val history = turn("甲", 1000) + turn("乙", 2000) + turn("丙", 190000)
+        assertEquals(2, GroupObservedContext.history(history, "太贪吃了", "乙", null, 200000).size)
+        val recalled = GroupObservedContext.history(history, "还记得上次的画吗", "乙", null, 200000)
+        assertEquals(listOf("乙", "丙"), recalled.filter { it.role == "user" }.map { GroupObservedContext.memorySpeaker(it.text) })
+        assertEquals(2, GroupObservedContext.history(history, "还记得上次的画吗", null, null, 200000).size)
+    }
+
+    @Test fun groupMemoryDeduplicatesAttributedUsersAndOurVisibleReplies() {
+        val history = listOf(ChatMemoryMessage("user", GroupSpeakerPolicy.memoryText("请你画", "甲"), 1000),
+            ChatMemoryMessage("assistant", "两块不够早饭", 1000))
+        val snapshot = GroupObservedContext.Snapshot(listOf(message("请你画", "甲"),
+            message("两块不够早饭", null).copy(outgoing = true)), observedAt = 2000)
+        assertTrue(GroupObservedContext.history(history, "太贪吃了", "乙", snapshot, 2000).isEmpty())
+        val other = history.map { if (it.role == "user") it.copy(text = GroupSpeakerPolicy.memoryText("请你画", "丙")) else it }
+        assertEquals(1, GroupObservedContext.history(other, "什么", "乙", snapshot, 2000).size)
+    }
+
+    @Test fun groupPromptKeepsUnknownHistoryAsDataAndDropsCanceledDraft() {
+        val snapshot = GroupObservedContext.Snapshot(listOf(message("群友的话")), sender = "乙")
+        val prompt = AiPromptBuilder.messages("system", listOf("user" to "旧成员的话", "assistant" to "旧话题回复"),
+            "太贪吃了", unsentDraft = "已经取消的旧答案", groupContext = snapshot)
+        assertEquals("user" to "太贪吃了", prompt.last())
+        assertTrue(prompt.none { it.first == "assistant" })
+        assertTrue(prompt.none { it.second.contains("已经取消的旧答案") })
+        assertTrue(prompt.any { it.first == "user" && it.second.contains("旧话题回复") && it.second.contains("self") })
     }
 }

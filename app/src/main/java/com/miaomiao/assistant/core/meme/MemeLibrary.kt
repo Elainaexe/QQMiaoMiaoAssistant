@@ -3,6 +3,7 @@ package com.miaomiao.assistant.core.meme
 import android.content.Context
 import java.io.File
 import com.miaomiao.assistant.core.StructuredJson
+import com.miaomiao.assistant.core.GroupConversationSamples
 
 interface MemeSource {
     val version: String
@@ -61,14 +62,22 @@ class MemeLibrary(private val sources: List<MemeSource>, private val nowProvider
     }
 
     data class Reference(val text: String, val hits: List<MemeHit>, val selected: List<MemeHit>, val skipped: List<String>, val listing: Boolean = false,
-                         val groupTopic: String? = null)
+                         val groupTopic: String? = null, val windowIds: Set<String> = emptySet())
 
     fun reference(incoming: String, serious: Boolean = false, limit: Int = 2, scope: String = "all",
-                  conversation: String = "", preview: Boolean = false, nowMs: Long = nowProvider(), groupName: String? = null): Reference {
+                  conversation: String = "", preview: Boolean = false, nowMs: Long = nowProvider(), groupName: String? = null,
+                  window: List<GroupConversationSamples.Message> = emptyList()): Reference {
         val snapshot = loaded
         val listing = Regex("你会什么梗|会什么梗|懂什么梗|会玩梗吗|有什么梗|你懂梗吗").containsMatchIn(incoming)
-        val matches = if (listing) snapshot.catalog.shuffled(java.util.Random(nowMs)).map { MemeHit(it, it.title, 0, it.title.length) }
+        val direct = if (listing) snapshot.catalog.shuffled(java.util.Random(nowMs)).map { MemeHit(it, it.title, 0, it.title.length) }
             else snapshot.matcher.match(incoming.take(2000), snapshot.catalog.size)
+        val fromWindow = if (listing || groupName == null) emptyList() else window.takeLast(3)
+            .filter { !it.outgoing && nowMs - it.at in 0..60_000 }
+            .asReversed().flatMap { snapshot.matcher.match(it.text.take(300), snapshot.catalog.size) }
+        val windowIds = fromWindow.map { it.entry.id }.toSet() - direct.map { it.entry.id }.toSet()
+        // A current explicit term has priority. Only use nearby background terms
+        // when this turn has no term of its own; never force a stale topic onto it.
+        val matches = if (direct.isNotEmpty()) direct else fromWindow.distinctBy { it.entry.id }
         val skipped = ArrayList<String>()
         val asked = listing || MemePrompt.asked(incoming)
         val formal = serious || Regex("正式|工作汇报|商务|悼念|讣告|停止|别玩梗|不要玩梗|别用梗|正常说话|^打住[。！! ]*$").containsMatchIn(incoming)
@@ -102,12 +111,14 @@ class MemeLibrary(private val sources: List<MemeSource>, private val nowProvider
         }
         val result = MemePrompt.render(usable, nowMs, serious, asked, limit, listing)
         if (!listing) usable.filter { it !in result.hits }.forEach { skipped += "${it.entry.id}(条数或字数上限)" }
-        return Reference(result.text, if (listing) emptyList() else matches, result.hits, skipped, listing)
+        return Reference(result.text, if (listing) emptyList() else matches, result.hits, skipped, listing,
+            windowIds = windowIds)
     }
 
-    fun markUsed(reference: Reference, conversation: String, nowMs: Long = nowProvider()) {
+    fun markUsed(reference: Reference, conversation: String, nowMs: Long = nowProvider(), reply: String? = null) {
         if (reference.listing || reference.groupTopic != null) return // Topic hints and examples don't spend ordinary-chat cooldown.
-        reference.selected.forEach { MemeUsage.mark(it.entry.id, nowMs, conversation) }
+        reference.selected.filter { hit -> reply == null || hit.entry.keys.any { reply.contains(it, ignoreCase = true) } }
+            .forEach { MemeUsage.mark(it.entry.id, nowMs, conversation) }
     }
 
     fun explainFor(incoming: String, serious: Boolean = false, limit: Int = 2): String {

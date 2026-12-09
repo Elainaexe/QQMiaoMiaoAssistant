@@ -6,6 +6,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChatIncomingTimelineTest {
+    @Test fun selectedTextBeforePictureDoesNotGetDuplicatedAtTheEndOfBaseline() {
+        val timeline = ChatIncomingTimeline("media")
+        timeline.reset("群", listOf("问题", "[图片]"), "问题")
+        assertTrue(timeline.capture("群", listOf("问题", "[图片]")).isEmpty())
+        assertEquals(listOf("补充文字"), timeline.capture("群", listOf("问题", "[图片]", "补充文字")).map { it.text })
+        timeline.reset("群", listOf("旧文"), "通知的新文")
+        assertTrue(timeline.capture("群", listOf("旧文", "通知的新文")).isEmpty())
+        assertEquals(listOf("又一条"), timeline.capture("群", listOf("通知的新文", "又一条")).map { it.text })
+    }
     @Test fun onlyNewSuffixMessagesAreCapturedAcrossRepeatedPageReads() {
         val timeline = ChatIncomingTimeline("test")
         timeline.reset("会话", listOf("旧消息", "当前来信"))

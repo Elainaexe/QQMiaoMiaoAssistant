@@ -12,9 +12,13 @@ class ChatIncomingTimeline(private val sessionId: String = UUID.randomUUID().toS
     private var sequence = 0L
 
     @Synchronized
-    fun reset(chat: String, visibleIncoming: List<String>) {
+    fun reset(chat: String, visibleIncoming: List<String>, selectedIncoming: String = "") {
         chatKey = ReplyIdentity.normalizeChat(chat)
-        previous = normalize(visibleIncoming)
+        val visible = normalize(visibleIncoming)
+        val selected = selectedIncoming.trim()
+        // The selected text may precede a trailing picture (or be an older @).
+        // Preserve its actual position; appending a second copy breaks the next overlap.
+        previous = if (selected.isNotEmpty() && selected !in visible) visible + selected else visible
     }
 
     @Synchronized

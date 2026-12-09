@@ -137,9 +137,10 @@ object GroupParticipationPolicy {
 
 /** A viewport is observed once. Only an overlapping append or explicit unread suffix supplies new events. */
 class GroupConversationSamples {
-    data class Message(val text: String, val sender: String?, val at: Long, val liveAppend: Boolean = true)
+    data class Message(val text: String, val sender: String?, val at: Long, val liveAppend: Boolean = true, val outgoing: Boolean = false)
     private data class Entry(var viewport: List<Pair<String?, String>>, val messages: ArrayDeque<Message>,
-                             val context: ArrayDeque<Message> = ArrayDeque(), var observedAt: Long = 0L)
+                             val context: ArrayDeque<Message> = ArrayDeque(), var observedAt: Long = 0L,
+                             var contextViewport: List<Triple<String?, String, Boolean>> = emptyList())
     private val entries = LinkedHashMap<String, Entry>()
     data class Observation(val bubbles: Int, val visible: Int, val rejected: Map<String, Int>, val cached: Int) {
         val summary: String get() = "气泡=$bubbles；有效=$visible；过滤=" +
@@ -167,7 +168,19 @@ class GroupConversationSamples {
         }.sortedWith(compareBy<UnreadMessageSelector.Bubble> { it.top }.thenBy { it.left })
             .distinctBy { it.top / 24 to it.text.trim() }.takeLast(24)
             .map { GroupSpeakerPolicy.cleanName(it.sender) to it.text.trim() }
-        if (visible.isEmpty()) return Observation(bubbles.size, 0, rejected, context(chat, now).size)
+        // Context includes our own visible turns: otherwise a reaction such as
+        // '太贪吃了' loses the very reply it reacts to. These NEVER count as incoming traffic.
+        val contextVisible = bubbles.filter {
+            it.top in 0 until height && it.left >= 0 && it.right > it.left && it.right <= width * 1.08f &&
+                (it.left < width * .45f || it.left > width * .55f || isAssistant(it)) &&
+                it.text.isNotBlank() && ChatMemoryPolicy.safeText(it.text) &&
+                !MessageDescriptionParser.isChatUiText(it.text) && !MessageDescriptionParser.isAutomaticReceipt(it.text) &&
+                GroupAutomationPolicy.reason(it.text, it.sender, ignoredSenders) == null
+        }.sortedBy { it.top }.distinctBy { it.top / 24 to it.text.trim() }.takeLast(32).map {
+            val outgoing = it.left > width * .55f || isAssistant(it)
+            Triple(if (outgoing) null else GroupSpeakerPolicy.cleanName(it.sender), it.text.trim(), outgoing)
+        }
+        if (contextVisible.isEmpty()) return Observation(bubbles.size, 0, rejected, context(chat, now).size)
         val old = entries[chat]
         // scanMessages may already have observed this page after the heartbeat's
         // start timestamp. A second observe must not delete that newer sample as
@@ -184,14 +197,18 @@ class GroupConversationSamples {
         val entry = old ?: Entry(visible, ArrayDeque()).also { entries[chat] = it }
         // A first viewport supplies context even without a numeric unread badge, but
         // must not count as live traffic or satisfy participation/formation thresholds.
+        val prior = entry.contextViewport
+        val contextOverlap = (minOf(prior.size, contextVisible.size) downTo 1)
+            .firstOrNull { prior.takeLast(it) == contextVisible.take(it) } ?: 0
         val contextFresh = when {
-            old == null -> visible
-            old.viewport == visible -> emptyList()
-            overlap > 0 -> visible.drop(overlap)
-            unread > 0 -> visible.takeLast(unread.coerceAtMost(visible.size))
+            old == null -> contextVisible
+            prior == contextVisible -> emptyList()
+            contextOverlap > 0 -> contextVisible.drop(contextOverlap)
+            unread > 0 -> contextVisible.takeLast(unread.coerceAtMost(contextVisible.size))
             else -> emptyList() // Disjoint history/mention-search pages are not new context.
         }
-        contextFresh.forEach { (sender, text) -> entry.context.addLast(Message(text, sender, observedAt, false)) }
+        contextFresh.forEach { (sender, text, outgoing) -> entry.context.addLast(Message(text, sender, observedAt, false, outgoing)) }
+        entry.contextViewport = contextVisible
         while (entry.context.isNotEmpty() && observedAt - entry.context.first().at !in 0..120_000) entry.context.removeFirst()
         while (entry.context.size > 60) entry.context.removeFirst()
         entry.viewport = visible

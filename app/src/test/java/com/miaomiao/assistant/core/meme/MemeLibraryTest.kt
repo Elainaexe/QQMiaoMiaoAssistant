@@ -6,6 +6,27 @@ import org.junit.Test
 import java.util.Calendar
 
 class MemeLibraryTest {
+    @Test fun nearbyGroupTermCanSupportAFragmentButOldOrOwnTermsCannot() {
+        val lib = library(entry("huoying", "火影"), entry("pofang", "破防"))
+        fun seen(text: String, age: Long = 1000, self: Boolean = false) =
+            com.miaomiao.assistant.core.GroupConversationSamples.Message(text, "甲", nowMs - age, outgoing = self)
+        val ref = lib.reference("确实是", groupName = "闲聊群", window = listOf(seen("火影")))
+        assertEquals(setOf("huoying"), ref.windowIds)
+        assertEquals(listOf("huoying"), ref.selected.map { it.entry.id })
+        assertTrue(lib.reference("确实是", groupName = "闲聊群", window = listOf(seen("火影", 61000))).selected.isEmpty())
+        assertTrue(lib.reference("确实是", groupName = "闲聊群", window = listOf(seen("火影", self = true))).selected.isEmpty())
+        assertTrue(lib.reference("确实是", window = listOf(seen("火影"))).selected.isEmpty())
+        assertEquals(listOf("pofang"), lib.reference("破防", groupName = "闲聊群", window = listOf(seen("火影"))).selected.map { it.entry.id })
+    }
+
+    @Test fun unusedReferenceDoesNotSpendCooldown() {
+        val lib = library(entry("pofang", "破防"))
+        val ref = lib.reference("破防", conversation = "group:A")
+        lib.markUsed(ref, "group:A", nowMs, "这个确实离谱")
+        assertTrue(lib.reference("破防", conversation = "group:A").selected.isNotEmpty())
+        lib.markUsed(ref, "group:A", nowMs, "这就破防了")
+        assertTrue(lib.reference("破防", conversation = "group:A").selected.isEmpty())
+    }
     private val nowMs: Long = Calendar.getInstance().apply {
         clear(); set(2026, Calendar.DECEMBER, 5, 12, 0, 0)
     }.timeInMillis
