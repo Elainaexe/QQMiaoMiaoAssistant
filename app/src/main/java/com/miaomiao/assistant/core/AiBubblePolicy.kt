@@ -48,7 +48,10 @@ object AiBubblePolicy {
     data class Continuation(
         val incoming: String,
         val previousReply: String,
-        val requiresMultiBubble: Boolean = true
+        val requiresMultiBubble: Boolean = true,
+        val addressedToMe: Boolean = false,
+        val sender: String? = null,
+        val group: Boolean = false
     ) {
         /** Written only by the pre-click evidence check; never implies that a send was retried. */
         @Volatile var blockReason: String? = null

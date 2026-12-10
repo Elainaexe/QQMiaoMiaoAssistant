@@ -4,7 +4,10 @@ package com.miaomiao.assistant.core
 object GroupReplyPolicy {
     /** A positive QQ/account mention wins; an unverified @ must not become a call to us. */
     fun addressedElsewhere(text: String, mentioned: Boolean, nickname: String): Boolean =
-        !mentioned && !MentionDetector.mentionsMe(text, nickname) && MentionDetector.singleRecipient(text) != null
+        !mentioned && !MentionDetector.mentionsMe(text, nickname) && MentionDetector.recipients(text).isNotEmpty()
+
+    fun addressedElsewhere(text: String, mentioned: Boolean, selfNames: List<String>): Boolean =
+        !mentioned && !SelfIdentity.isMe(text, selfNames) && MentionDetector.recipients(text).isNotEmpty()
 
     const val UNRESTRICTED = 3
     fun restrictToWhitelist(mode: Int, configured: Boolean): Boolean = configured && mode != UNRESTRICTED

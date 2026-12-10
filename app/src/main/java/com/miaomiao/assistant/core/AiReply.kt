@@ -158,7 +158,7 @@ object AiReply {
         val contextNow = System.currentTimeMillis()
         val groupContext = if (!preview && isGroup == true) GroupObservedContext.snapshot(
             GroupReplyRuntime.samples.context(chat, contextNow), incoming, burst?.senders?.lastOrNull(),
-            contextNow, cfg.groupIgnoredSenders) else null
+            contextNow, cfg.groupIgnoredSenders, rebuilt = GroupReplyRuntime.samples.isRebuilt(chat)) else null
         val scopedHistory = if (groupContext != null) GroupObservedContext.history(availableHistory, incoming,
             burst?.senders?.lastOrNull(), groupContext.takeIf { it.hasLaterMessages }, now) else availableHistory
         val context = AiConversationPolicy.context(incoming, scopedHistory, memoryContext.enabled, now, chat.takeIf { isGroup == false }.orEmpty())
@@ -222,13 +222,16 @@ object AiReply {
             if (MessageDescriptionParser.mediaPreview(user) == MessageDescriptionParser.MediaPreview.STICKER) "\n本条是表情消息，方括号内只是表情名称，不是对方报告的事实。看不到图片，不把感冒了之类的表情名当成对方真的生病；根据当下语境接一个反应。" else ""
     // COMMON-BEGIN: reply.group-brief
         val interjecting = participation?.action == GroupParticipationPolicy.Action.INTERJECT
-        val accountNickname = MentionDetector.nicknameForChat(chat, cfg.myNickname)
-        val accountMention = isGroup == true && MentionDetector.mentionsMe(user, accountNickname)
+        val self = GroupReplyRuntime.selfIdentity(cfg, chat)
+        val accountNickname = self.allNames.firstOrNull { MentionDetector.mentionsMe(user, it) } ?: self.primaryName
+        val accountMention = isGroup == true && SelfIdentity.isMe(user, self.allNames)
         val playfulAddress = isGroup == true && GroupParticipationPolicy.playfulAddress(user,
             accountNickname, persona, cfg.aiGroupAliases)
         if (isGroup == true) {
             val source = when {
-                accountMention -> "账号昵称"
+                accountMention && accountNickname == SelfIdentity.normalizeName(cfg.myNickname) -> "配置昵称"
+                accountMention && accountNickname == MentionDetector.nicknameForChat(chat, "") -> "QQ@证据（本群）"
+                accountMention -> "人格或设置别名"
                 GroupParticipationPolicy.address(user, accountNickname, persona, cfg.aiGroupAliases) != null -> "正文外号或别名"
                 else -> "普通正文／昵称未匹配"
             }

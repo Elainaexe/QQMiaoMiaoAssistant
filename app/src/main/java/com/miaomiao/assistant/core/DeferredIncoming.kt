@@ -51,6 +51,15 @@ class DeferredIncoming {
         return burst
     }
 
+    /** A priority @ consumes only its own occurrence; later chat/media remain queued. */
+    fun consumeSelected(chat: String, isGroup: Boolean?, selected: IncomingBurst, now: Long) {
+        val expected = ChatMemoryConversation.of(chat, isGroup)?.key ?: "unknown:" + chat.trim()
+        if (expected != chatKey) return
+        val ids = selected.occurrenceIds.toSet()
+        pending.removeAll { it.occurrenceId in ids || now - it.at !in 0L..60_000L }
+        unknown.removeAll { it.occurrenceId in ids || now - it.at !in 0L..60_000L }
+    }
+
     /** Remove echoes that were captured before the successful send was recorded. */
     fun discard(chat: String, isGroup: Boolean?, excluded: (String) -> Boolean) {
         val expected = ChatMemoryConversation.of(chat, isGroup)?.key ?: "unknown:" + chat.trim()

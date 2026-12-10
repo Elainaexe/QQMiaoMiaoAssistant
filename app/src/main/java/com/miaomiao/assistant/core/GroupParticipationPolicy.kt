@@ -137,19 +137,23 @@ object GroupParticipationPolicy {
 
 /** A viewport is observed once. Only an overlapping append or explicit unread suffix supplies new events. */
 class GroupConversationSamples {
-    data class Message(val text: String, val sender: String?, val at: Long, val liveAppend: Boolean = true, val outgoing: Boolean = false)
+    data class Message(val text: String, val sender: String?, val at: Long, val liveAppend: Boolean = true,
+                       val outgoing: Boolean = false, val isNew: Boolean = true)
     private data class Entry(var viewport: List<Pair<String?, String>>, val messages: ArrayDeque<Message>,
                              val context: ArrayDeque<Message> = ArrayDeque(), var observedAt: Long = 0L,
-                             var contextViewport: List<Triple<String?, String, Boolean>> = emptyList())
+                             var contextViewport: List<Triple<String?, String, Boolean>> = emptyList(),
+                             var rebuilt: Boolean = false)
     private val entries = LinkedHashMap<String, Entry>()
-    data class Observation(val bubbles: Int, val visible: Int, val rejected: Map<String, Int>, val cached: Int) {
+    data class Observation(val bubbles: Int, val visible: Int, val rejected: Map<String, Int>,
+                           val cached: Int, val rebuilt: Boolean = false) {
         val summary: String get() = "气泡=$bubbles；有效=$visible；过滤=" +
-            rejected.entries.joinToString("/") { "${it.key}${it.value}" }.ifEmpty { "无" } + "；缓存=$cached"
+            rejected.entries.joinToString("/") { "${it.key}${it.value}" }.ifEmpty { "无" } +
+            "；缓存=$cached" + if (rebuilt) "；观察窗重建=屏内快照" else ""
     }
 
     @Synchronized fun observe(chat: String, bubbles: List<UnreadMessageSelector.Bubble>, width: Int,
                               height: Int, now: Long, unread: Int = 0,
-                              ignoredSenders: List<String> = emptyList(),
+                              ignoredSenders: List<String> = emptyList(), contextOnly: Boolean = false,
                               isAssistant: (UnreadMessageSelector.Bubble) -> Boolean = { false }): Observation {
         if (width <= 0 || height <= 0) return Observation(bubbles.size, 0, mapOf("屏幕尺寸无效" to bubbles.size), 0)
         val rejected = linkedMapOf<String, Int>()
@@ -181,54 +185,70 @@ class GroupConversationSamples {
             Triple(if (outgoing) null else GroupSpeakerPolicy.cleanName(it.sender), it.text.trim(), outgoing)
         }
         if (contextVisible.isEmpty()) return Observation(bubbles.size, 0, rejected, context(chat, now).size)
-        val old = entries[chat]
+        val key = com.miaomiao.assistant.util.ReplyIdentity.normalizeChat(chat)
+        val old = entries[key]
         // scanMessages may already have observed this page after the heartbeat's
         // start timestamp. A second observe must not delete that newer sample as
         // future data or give appended messages an earlier timestamp.
         val observedAt = maxOf(now, old?.observedAt ?: now)
         val overlap = if (old == null) 0 else (minOf(old.viewport.size, visible.size) downTo 1)
             .firstOrNull { old.viewport.takeLast(it) == visible.take(it) } ?: 0
-        val fresh = when {
+        val fresh = if (contextOnly) emptyList() else when {
             old == null -> visible.takeLast(unread.coerceIn(0, visible.size))
             old.viewport == visible -> emptyList()
             overlap > 0 -> visible.drop(overlap)
             else -> visible.takeLast(unread.coerceIn(0, visible.size)) // A disjoint page may be old history.
         }
-        val entry = old ?: Entry(visible, ArrayDeque()).also { entries[chat] = it }
+        val entry = old ?: Entry(visible, ArrayDeque()).also { entries[key] = it }
         // A first viewport supplies context even without a numeric unread badge, but
         // must not count as live traffic or satisfy participation/formation thresholds.
         val prior = entry.contextViewport
         val contextOverlap = (minOf(prior.size, contextVisible.size) downTo 1)
             .firstOrNull { prior.takeLast(it) == contextVisible.take(it) } ?: 0
+        val shouldRebuild = old != null && contextOverlap == 0 && prior != contextVisible &&
+            (contextVisible.size >= 3 || contextOnly && contextVisible.isNotEmpty())
         val contextFresh = when {
             old == null -> contextVisible
             prior == contextVisible -> emptyList()
             contextOverlap > 0 -> contextVisible.drop(contextOverlap)
-            unread > 0 -> contextVisible.takeLast(unread.coerceAtMost(contextVisible.size))
-            else -> emptyList() // Disjoint history/mention-search pages are not new context.
+            shouldRebuild -> contextVisible
+            else -> emptyList() // A partial disjoint page cannot replace the known context.
         }
-        contextFresh.forEach { (sender, text, outgoing) -> entry.context.addLast(Message(text, sender, observedAt, false, outgoing)) }
+        val previousContext = entry.context.toList()
+        val aged = previousContext.map { it.copy(isNew = false) }
+        entry.context.clear()
+        if (!shouldRebuild) aged.forEach { entry.context.addLast(it) }
+        entry.rebuilt = shouldRebuild
+        contextFresh.forEach { (sender, text, outgoing) ->
+            val known = if (shouldRebuild) previousContext.filter {
+                it.sender == sender && it.text == text && it.outgoing == outgoing
+            }.singleOrNull() else null
+            entry.context.addLast(known?.copy(isNew = false) ?: Message(text, sender, observedAt, false, outgoing,
+                isNew = !shouldRebuild && (old == null || contextOverlap > 0)))
+        }
         entry.contextViewport = contextVisible
         while (entry.context.isNotEmpty() && observedAt - entry.context.first().at !in 0..120_000) entry.context.removeFirst()
         while (entry.context.size > 60) entry.context.removeFirst()
-        entry.viewport = visible
+        if (!contextOnly) entry.viewport = visible
         entry.observedAt = observedAt
         fresh.forEach { (sender, text) -> entry.messages.addLast(Message(text, sender, observedAt, old != null && overlap > 0)) }
         while (entry.messages.isNotEmpty() && observedAt - entry.messages.first().at !in 0..120_000) entry.messages.removeFirst()
         while (entry.messages.size > 60) entry.messages.removeFirst()
         while (entries.size > 50) entries.remove(entries.keys.first())
-        return Observation(bubbles.size, visible.size, rejected, entry.context.size)
+        return Observation(bubbles.size, visible.size, rejected, entry.context.size, shouldRebuild)
     }
+
+    @Synchronized fun isRebuilt(chat: String): Boolean = entries[com.miaomiao.assistant.util.ReplyIdentity.normalizeChat(chat)]?.rebuilt == true
 
     @Synchronized fun clear() { entries.clear() }
 
     /** Clearing memory also clears its transient observations; the current page may be observed afresh. */
-    @Synchronized fun forget(chat: String) { entries.remove(chat) }
+    @Synchronized fun forget(chat: String) { entries.remove(com.miaomiao.assistant.util.ReplyIdentity.normalizeChat(chat)) }
 
-    @Synchronized fun context(chat: String, now: Long): List<Message> = entries[chat]?.context.orEmpty()
+    @Synchronized fun context(chat: String, now: Long): List<Message> = entries[com.miaomiao.assistant.util.ReplyIdentity.normalizeChat(chat)]?.context.orEmpty()
         .filter { now - it.at in 0..120_000 }
 
-    @Synchronized fun recent(chat: String, now: Long): List<Message> = entries[chat]?.messages.orEmpty()
+    @Synchronized fun recent(chat: String, now: Long): List<Message> = entries[com.miaomiao.assistant.util.ReplyIdentity.normalizeChat(chat)]?.messages.orEmpty()
         .filter { now - it.at in 0..120_000 }
 
     fun formation(chat: String, incoming: String, now: Long): String? {

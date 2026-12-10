@@ -8,6 +8,11 @@ import kotlin.random.Random
 
 /** Send-confirmed quotas survive service/process restarts; samples remain transient. */
 object GroupReplyRuntime {
+    val mentionBacklog = GroupMentionBacklog()
+    fun selfIdentity(cfg: AppConfig, chat: String, visibleSpeakers: Collection<String> = emptyList()): SelfIdentity.Resolution =
+        SelfIdentity.names(cfg.myNickname, chat, PersonaProvider.reply(cfg), cfg.aiGroupAliases,
+            visibleSpeakers.ifEmpty { samples.context(chat, System.currentTimeMillis()).mapNotNull { it.sender } })
+    fun mentionsMe(cfg: AppConfig, chat: String, text: String): Boolean = SelfIdentity.isMe(text, selfIdentity(cfg, chat).allNames)
     private val mentionPriority = LinkedHashSet<String>()
     @Synchronized fun noteMentionPriority(chat: String, pending: Boolean) {
         if (pending) mentionPriority.add(chat) else mentionPriority.remove(chat)
@@ -16,7 +21,7 @@ object GroupReplyRuntime {
     @Synchronized fun participationBlock(chat: String, action: GroupParticipationPolicy.Action?): String? =
         if (chat in mentionPriority && action in setOf(GroupParticipationPolicy.Action.FOLLOW, GroupParticipationPolicy.Action.INTERJECT))
             "尚有 @ 原文待处理，暂停插话和队形" else null
-    @Synchronized fun clearMentionPriority() { mentionPriority.clear() }
+    @Synchronized fun clearMentionPriority() { mentionPriority.clear(); mentionBacklog.clear() }
     val samples = GroupConversationSamples()
     val skipDiagnostics = GroupDiagnosticThrottle()
     val replies = AiGroupGate()
@@ -87,12 +92,16 @@ object GroupReplyRuntime {
                sender: String? = null): GroupParticipationPolicy.Decision {
         load(cfg)
         val now = System.currentTimeMillis()
-        val nickname = MentionDetector.nicknameForChat(chat, cfg.myNickname)
-        if (GroupReplyPolicy.addressedElsewhere(text, mentioned, nickname)) {
+        val self = selfIdentity(cfg, chat)
+        val effectiveMention = mentioned || SelfIdentity.isMe(text, self.allNames)
+        val nickname = self.primaryName
+        if (GroupReplyPolicy.addressedElsewhere(text, effectiveMention, self.allNames)) {
             HistoryLog.add("AI 群对象[$chat]：@对象=${StructuredJson.encode(MentionDetector.singleRecipient(text))}；没有叫本账号的证据，旁观")
             return GroupParticipationPolicy.Decision(GroupParticipationPolicy.Action.SKIP, "正文 @ 了其他或尚未确认的对象，不冒认对方在叫自己")
         }
-        if (cfg.aiGroupMode == GroupReplyPolicy.UNRESTRICTED) return GroupReplyPolicy.unrestrictedTurn(text, mentioned)
+        if (!effectiveMention && chat in mentionPriority)
+            return GroupParticipationPolicy.Decision(GroupParticipationPolicy.Action.SKIP, "尚有 @ 原文待处理，普通消息让位")
+        if (cfg.aiGroupMode == GroupReplyPolicy.UNRESTRICTED) return GroupReplyPolicy.unrestrictedTurn(text, effectiveMention)
         // AI/rule gates recheck membership independently; a participation SKIP must not
         // turn an AI-only blacklist into a veto of explicitly independent local rules.
         val persona = PersonaProvider.reply(cfg)
@@ -104,7 +113,7 @@ object GroupReplyRuntime {
         val confirmedSender = GroupSpeakerPolicy.cleanName(sender) ?: recent.filter { GroupSpeakerPolicy.sameBody(it.text, text) }
             .map { it.sender }.distinct().singleOrNull()
         val meta = GroupParticipationPolicy.metaDirected(text, confirmedSender, recent, now, nickname, persona, cfg.aiGroupAliases)
-        if (!mentioned && meta) {
+        if (!effectiveMention && meta) {
             val turn = GroupParticipationPolicy.Decision(GroupParticipationPolicy.Action.REPLY, "元对话：承接同一成员刚才的呼叫",
                 address = GroupParticipationPolicy.Address.META_COMPLAINT, metaKey = GroupParticipationPolicy.formationKey(text))
             val block = metaBlock(identity, turn, now)
@@ -113,13 +122,13 @@ object GroupReplyRuntime {
         val hot = recent.count { it.liveAppend && now - it.at in 0..90_000 }
         val gap = GroupParticipationPolicy.interjectionReplyGapMs(cfg.aiGroupCooldownSec, cfg.aiGroupFloodGuardSec)
         val quota = interjections.check(chat, emptyList(), emptyList(), false, now, 90, 0, 2, rateKey = identity)
-        val decision = GroupParticipationPolicy.decide(text, cfg.aiGroupParticipation, mentioned,
+        val decision = GroupParticipationPolicy.decide(text, cfg.aiGroupParticipation, effectiveMention,
             address != null, formation,
             cfg.aiGroupFollowEnabled && cfg.aiGroupMode == 2, cfg.aiGroupInterjectEnabled && cfg.aiGroupMode == 2 &&
                 cfg.aiGroupWhitelistOnly && replies.matchEntry(chat, cfg.aiGroupWhitelist) != null,
             quiet, hot, replies.sinceLastSent(identity, now), quota.allowed, Random.nextInt(100), gap,
             interjections.sinceLastSent(identity, now))
-        if (decision.action == GroupParticipationPolicy.Action.REPLY && !mentioned && address != null)
+        if (decision.action == GroupParticipationPolicy.Action.REPLY && !effectiveMention && address != null)
             return decision.copy(address = address, reason = when (address) {
                 GroupParticipationPolicy.Address.CALL -> "独立外号呼叫"
                 GroupParticipationPolicy.Address.STATE -> "外号加状态"

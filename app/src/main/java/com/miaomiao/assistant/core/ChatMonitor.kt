@@ -719,10 +719,11 @@ class ChatMonitor {
 
     private fun locatePriorityMention(svc: QQAccessibilityService, r: ScanResult, cfg: AppConfig,
                                       preview: String, evidence: String, now: Long): MentionSearch {
-        val nickname = MentionDetector.nicknameForChat(r.chatName, cfg.myNickname)
+        val self = GroupReplyRuntime.selfIdentity(cfg, r.chatName, r.visibleBubbles.mapNotNull { it.sender })
+        val nickname = self.primaryName
         if (r.isGroup != true) return MentionSearch()
         val nativePresent = nativeMentionButton(svc, r) != null
-        val inline = GroupMentionPolicy.locateInline(r.visibleBubbles, r.screenWidth, r.screenHeight, nickname) {
+        val inline = GroupMentionPolicy.locateInline(r.visibleBubbles, r.screenWidth, r.screenHeight, self.allNames) {
             ReplyWatermark.hasReplied(r.chatName, it)
         }
         if (inline == null && pendingGroupMentions.searchSuppressed(r.chatName, preview, now)) return MentionSearch(failed = true)
@@ -908,9 +909,9 @@ class ChatMonitor {
     private fun groupPriorityBlock(svc: QQAccessibilityService, r: ScanResult): String? {
         if (pendingGroupMentions.hasPending(r.chatName, System.currentTimeMillis())) return "尚有 @ 原文待定位"
         if (nativeMentionButton(svc, r) != null) return "QQ 仍有待处理的有人 @ 我入口"
-        val nickname = MentionDetector.nicknameForChat(r.chatName, svc.appConfig().myNickname)
+        val names = GroupReplyRuntime.selfIdentity(svc.appConfig(), r.chatName, r.visibleBubbles.mapNotNull { it.sender }).allNames
         if (r.visibleBubbles.any { it.left >= 0 && it.left < r.screenWidth * .45f &&
-            MentionDetector.mentionsMe(it.text, nickname) && !ReplyWatermark.hasReplied(r.chatName, it.text) }) return "屏内尚有未回复的明确 @"
+            SelfIdentity.isMe(it.text, names) && !ReplyWatermark.hasReplied(r.chatName, it.text) }) return "屏内尚有未回复的明确 @"
         return null
     }
 
@@ -1297,7 +1298,11 @@ class ChatMonitor {
         if (windowOpenedAt == null) windowOpenedAt = now
 
     // COMMON-BEGIN: monitor.foreground-media
-        val foregroundText = if (ReplyModePolicy.usesAi(cfg.replyMode))
+        val foregroundMention = if (r.isGroup == true) GroupIncomingScorer.pick(r.visibleBubbles, r.screenWidth,
+            r.screenHeight, GroupReplyRuntime.selfIdentity(cfg, r.chatName, r.visibleBubbles.mapNotNull { it.sender }).allNames) {
+                hasSeen(it) || ReplyWatermark.hasReplied(r.chatName, it)
+            } else null
+        val foregroundText = foregroundMention?.text ?: if (ReplyModePolicy.usesAi(cfg.replyMode))
             UnreadMessageSelector.textBeforeTrailingMedia(r.visibleBubbles, r.screenWidth, r.screenHeight, 5)
                 ?.takeUnless { hasSeen(it) || ReplyWatermark.hasReplied(r.chatName, it) } ?: r.latestText else r.latestText
         // 关键顺序：先判断 latest 是否"没见过"，再把这轮扫描到的文本全部记入 seen，
@@ -1424,6 +1429,8 @@ class ChatMonitor {
                 // Current-page and notification replies can dispatch without tickInChat.
                 // Observe their page too, with the same sender/self/robot filters.
                 val observationTime = System.currentTimeMillis()
+                if (page.filteredBadges > 0 && GroupReplyRuntime.skipDiagnostics.shouldLog("badges:$title", "level-title", observationTime))
+                    HistoryLog.add("AI 群过滤[$title]：等级头衔 ${page.filteredBadges} 处；不当正文，图片仍是未识别的媒体")
                 if (mentionSearchPages == 0 && !mentionJump.attempted) {
                     val observation = GroupReplyRuntime.samples.observe(title, page.bubbles,
                         screenWidth, screenHeight, observationTime, if (openedFromList) lastOpenedUnreadCount else 0,
@@ -2106,7 +2113,17 @@ class ChatMonitor {
             }
         }
     // COMMON-BEGIN: monitor.mention-retry-filter
-        rows.forEach { pendingGroupMentions.observeListSignal(it.name, it.mentionEvidenceText, it.unreadCount, now) }
+        rows.forEach { row ->
+            pendingGroupMentions.observeListSignal(row.name, row.mentionEvidenceText, row.unreadCount, now)
+            val nickname = MentionDetector.nicknameForChat(row.name, myNicknameCache)
+            val addressed = MentionDetector.hasEvidence(row.mentionEvidenceText, nickname) ||
+                GroupReplyRuntime.mentionsMe(svc.appConfig(), row.name, row.preview)
+            if (addressed && rejectReason(row, now) == null &&
+                !pendingGroupMentions.waiting(row.name, row.preview, now)) {
+                pendingGroupMentions.offer(row.name, row.preview, row.mentionEvidenceText, now)
+                GroupReplyRuntime.mentionBacklog.offer(row.name, row.preview, now)
+            } else GroupReplyRuntime.mentionBacklog.noSignal(row.name)
+        }
         fun usable(i: Int): Boolean = rejectReason(rows[i], now) == null && !pendingGroupMentions.waiting(rows[i].name, rows[i].preview, now)
     // COMMON-END: monitor.mention-retry-filter
 
@@ -2124,7 +2141,7 @@ class ChatMonitor {
     // COMMON-BEGIN: monitor.mention-priority
         val mentionIdx = rows.indices.firstOrNull { i -> usable(i) &&
             (pendingGroupMentions.ready(rows[i].name, now) != null ||
-                MentionDetector.hasEvidence(rows[i].mentionEvidenceText, myNicknameCache)) } ?: -1
+                MentionDetector.hasEvidence(rows[i].mentionEvidenceText, MentionDetector.nicknameForChat(rows[i].name, myNicknameCache))) } ?: -1
         val chosenIdx = when { mentionIdx >= 0 -> mentionIdx; pendingIdx >= 0 -> pendingIdx; else -> unreadIdx }
     // COMMON-END: monitor.mention-priority
         if (!descUnreadUseful && !markReadUseful && !badgeUseful && !markReadNoiseLogged) {
@@ -2304,7 +2321,7 @@ class ChatMonitor {
         if (!openedFromList && activeIncomingText.isNotBlank() && !svc.isReplyPending() && !AutoReplyEngine.isAiPending()) {
             val nativePending = r.isGroup == true && nativeMentionButton(svc, r) != null
             val inlinePending = if (r.isGroup == true) GroupMentionPolicy.locateInline(r.visibleBubbles,
-                r.screenWidth, r.screenHeight, MentionDetector.nicknameForChat(r.chatName, cfg.myNickname)) {
+                r.screenWidth, r.screenHeight, GroupReplyRuntime.selfIdentity(cfg, r.chatName, r.visibleBubbles.mapNotNull { it.sender }).allNames) {
                     ReplyWatermark.hasReplied(r.chatName, it)
                 } else null
             if (nativePending || inlinePending != null) {
@@ -2426,15 +2443,28 @@ class ChatMonitor {
                 return
             }
             priority.bubble?.let { incomingText = it.text }
-            if (priority.bubble != null) MentionDetector.confirmForChat(r.chatName, incomingText)?.let {
+            if (priority.bubble != null && (priority.nativeJump ||
+                openedListMentionText.contains("[有人@我]") && GroupMentionPolicy.locate(openedListPreview,
+                    r.visibleBubbles, r.screenWidth, r.screenHeight)?.let { GroupSpeakerPolicy.sameBody(it.text, incomingText) } == true))
+                MentionDetector.confirmForChat(r.chatName, incomingText)?.let {
                 HistoryLog.add("AI 群 @ 证据[${r.chatName}]：${if (priority.nativeJump) "QQ 原生定位" else "列表证据与原气泡匹配"}；本次挂机可识别昵称=${StructuredJson.encode(it)}；不跨群复用")
             }
             val mentionEvidence = priority.bubble != null ||
+                (r.isGroup == true && GroupReplyRuntime.mentionsMe(cfg, r.chatName, incomingText)) ||
                 MentionDetector.forMessage(incomingText, openedListPreview, openedListMentionText,
                     MentionDetector.nicknameForChat(r.chatName, cfg.myNickname))
-            val sender = priority.bubble?.sender ?: if (priority.nativeJump) null else if (priority.bubble != null)
-                GroupSpeakerPolicy.preview(openedListPreview)?.sender else
+            if (r.isGroup == true && mentionEvidence) GroupReplyRuntime.mentionBacklog.offer(r.chatName, incomingText, now)
+            val sender = if (priority.bubble != null)
+                GroupSpeakerPolicy.selectedSender(priority.bubble, priority.nativeJump, openedListPreview) else
                 GroupSpeakerPolicy.resolveIncoming(incomingText, r.isGroup, r.visibleBubbles, r.screenWidth, r.screenHeight, openedListPreview)
+            if (r.isGroup == true && priority.bubble != null) {
+                // Refresh only the actually landed page; history navigation is not live activity.
+                GroupReplyRuntime.samples.observe(r.chatName, r.visibleBubbles, r.screenWidth, r.screenHeight,
+                    System.currentTimeMillis(), ignoredSenders = cfg.groupIgnoredSenders, contextOnly = true) {
+                    svc.isRecentAssistantMessage(it.text, r.chatName) || it.text == svc.lastWrittenText()
+                }
+                HistoryLog.add("AI 群选信[${r.chatName}]：优先已定位 @；发言人=${sender ?: "未知"}；其余可见消息仅作上文资料")
+            }
             if (r.isGroup == true) HistoryLog.add("AI 群发言人[${r.chatName}]：${sender ?: "未知"}；证据=${if (priority.bubble?.sender != null) priority.bubble.senderEvidence else if (sender != null) "页面或一致预览" else r.visibleBubbles.lastOrNull { it.text == incomingText }?.senderEvidence ?: "无可读气泡"}")
     // COMMON-END: monitor.group-attribution
             if (incomingText.isBlank()) {
@@ -2613,6 +2643,14 @@ class ChatMonitor {
             return
         }
         val busy = svc.isReplyPending() || AutoReplyEngine.isAiPending()
+    // COMMON-BEGIN: monitor.cross-chat-mention
+        val priorityChat = if (r.isGroup == true && !busy) GroupReplyRuntime.mentionBacklog.other(r.chatName, now) else null
+        if (priorityChat != null) {
+            HistoryLog.add("AI 群优先级[${r.chatName}]：本轮结束，先回列表处理「$priorityChat」的待办 @")
+            backToList(svc)
+            return
+        }
+    // COMMON-END: monitor.cross-chat-mention
         val timelineMessages = incomingTimeline.capture(
             r.chatName, UnreadMessageSelector.visibleIncomingTexts(r.visibleBubbles, r.screenWidth, r.screenHeight)
         ) { svc.isRecentAssistantMessage(it, r.chatName) || it == svc.lastWrittenText() }
@@ -2633,7 +2671,13 @@ class ChatMonitor {
         }
     // COMMON-BEGIN: monitor.media-deferred
         val queued = if (!busy) deferredIncoming.peekBatch(r.chatName, r.isGroup, now) else null
-        val deferred = if (ReplyModePolicy.usesAi(cfg.replyMode)) queued?.textTurn() else queued
+        val deferredText = if (ReplyModePolicy.usesAi(cfg.replyMode)) queued?.textTurn() else queued
+        val deferred = if (r.isGroup == true && deferredText != null) {
+            val selectedIndex = deferredText.texts.indexOfFirst { GroupReplyRuntime.mentionsMe(cfg, r.chatName, it) }
+            if (selectedIndex >= 0) IncomingBurst(listOf(deferredText.texts[selectedIndex]),
+                listOf(deferredText.occurrenceIds[selectedIndex]), "priority_mention", true, 0,
+                listOf(deferredText.senders.getOrNull(selectedIndex))) else deferredText
+        } else deferredText
         if (deferred != null && deferred != queued)
             HistoryLog.add("自动回复：新来信文字后跟了图片/表情，继续处理已观察文字；媒体不覆盖待回复正文")
     // COMMON-END: monitor.media-deferred
@@ -2668,7 +2712,10 @@ class ChatMonitor {
             noteChatIdle(svc, now, r.chatName, r.isGroup)
             return
         }
-        deferredIncoming.takeBatch(r.chatName, r.isGroup, now)
+    // COMMON-BEGIN: monitor.consume-priority
+        if (deferred?.evidence == "priority_mention") deferredIncoming.consumeSelected(r.chatName, r.isGroup, deferred, now)
+        else deferredIncoming.takeBatch(r.chatName, r.isGroup, now)
+    // COMMON-END: monitor.consume-priority
         QqPendingMessages.takeText(r.chatName)
         if (isSelf || (!isNew && !hasPending) || already) {
             noteChatIdle(svc, now, r.chatName, r.isGroup)

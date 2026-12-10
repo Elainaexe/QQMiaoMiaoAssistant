@@ -972,9 +972,16 @@ class QQAccessibilityService : AccessibilityService() {
                 com.miaomiao.assistant.core.ChatPageReader.normalizeForWindow(chatMonitor.captureChatNodes(root), width), width, height,
                 com.miaomiao.assistant.core.ChatPageReader.Environment(
                     FakeScreenOffService.isAlive(), isQQForeground(), isQQPackage(root.packageName?.toString())))
-            val evidence = com.miaomiao.assistant.core.UnreadMessageSelector.replyEvidence(
-                page?.bubbles.orEmpty(), width, height, continuation.incoming, continuation.previousReply
-            ) { isRecentAssistantMessage(it, expectedChat) }
+    // COMMON-BEGIN: service.mention-send-evidence
+            val evidence = if (continuation.group) com.miaomiao.assistant.core.GroupIncomingScorer.replyEvidence(
+                page?.bubbles.orEmpty(), width, height, continuation,
+                com.miaomiao.assistant.core.GroupReplyRuntime.selfIdentity(cfg, expectedChat,
+                    page?.bubbles.orEmpty().mapNotNull { it.sender }).allNames
+            ) { isRecentAssistantMessage(it, expectedChat) } else
+                com.miaomiao.assistant.core.UnreadMessageSelector.replyEvidence(
+                    page?.bubbles.orEmpty(), width, height, continuation.incoming, continuation.previousReply
+                ) { isRecentAssistantMessage(it, expectedChat) }
+    // COMMON-END: service.mention-send-evidence
             com.miaomiao.assistant.core.AiBubblePolicy.continuationBlockReason(
                 continuation, evidence.latestIncoming, evidence.visibleOutgoing)?.let { continuation.blockReason = it; return it }
         }

@@ -8,6 +8,32 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ChatPageReaderTest {
+    @Test fun loggedLevelTitleIsMetadataAndCannotReplaceItsImageOrPreviousText() {
+        val old = body("旧正文", visible = true).copy(resourceId = "com.tencent.mobileqq:id/mjn")
+        val badge = body("LV10 聚变质子", visible = true).copy(bounds = ChatPageReader.Bounds(155, 1200, 350, 1241))
+        val image = body(desc = "图片", visible = true).copy(bounds = ChatPageReader.Bounds(156, 1263, 794, 1700),
+            resourceId = "com.tencent.mobileqq:id/mkj")
+        val nodes = listOf(header("群", visible = true), input(visible = true), old, badge)
+        val withoutImage = read(nodes)
+        assertEquals(1, withoutImage.filteredBadges)
+        assertTrue(MessageDescriptionParser.isAutomaticReceipt(withoutImage.latestText))
+        assertNull(IncomingTextSelector.select(null, "旧正文", withoutImage.latestText, "旧预览"))
+        assertFalse(withoutImage.allTexts.any { it.contains("聚变质子") })
+        val withImage = read(nodes + image)
+        assertEquals("[图片]", withImage.latestText)
+        assertFalse(withImage.bubbles.any { it.text.contains("聚变质子") })
+    }
+
+    @Test fun authoredLevelTextAndLevelQuestionsRemainMessages() {
+        for (text in listOf("LV10 聚变质子", "LV100 怎么升")) {
+            val authored = body(text, visible = true).copy(resourceId = "com.tencent.mobileqq:id/mjn")
+            val page = read(listOf(header("群", visible = true), input(visible = true), authored))
+            assertEquals(text, page.latestText)
+            assertEquals(text, page.bubbles.single().text)
+            assertEquals(0, page.filteredBadges)
+        }
+    }
+
     @Test fun recordCardTitleNeverRevivesOlderBodyButAuthoredSameTextIsAllowed() {
         val old = body("之前正文", visible = true).copy(resourceId = "com.tencent.mobileqq:id/mjn")
         val card = body("聊天记录", visible = true).copy(bounds = ChatPageReader.Bounds(135, 1400, 700, 1600))

@@ -35,7 +35,8 @@ object ChatPageReader {
         val inputBarTop: Int,
         val usedOverlayBounds: Boolean,
         val visibleContentNodes: Int,
-        val contentNodes: Int
+        val contentNodes: Int,
+        val filteredBadges: Int = 0
     )
 
     private val uiLabels = setOf(
@@ -212,6 +213,7 @@ object ChatPageReader {
                 "[$media]" else raw
         }
         val receipts = bodyNodes.filter { MessageDescriptionParser.isAutomaticReceipt(bodyText(it)) }
+        val badgeCount = bodyNodes.count { it.resourceId != "com.tencent.mobileqq:id/mjn" && GroupBadgePolicy.isBadge(bodyText(it)) }
         for (node in bodyNodes) {
             // Avatar accessibility names identify the speaker; they are never incoming message text.
             if (node.text.isBlank() && node.description.trim().endsWith("的头像")) continue
@@ -228,6 +230,7 @@ object ChatPageReader {
             // to an older human message when a card exposes its buttons or grid cells.
             val text = when {
                 rawText.isEmpty() -> rawText
+                !knownBody && GroupBadgePolicy.isBadge(rawText) -> MessageDescriptionParser.NON_MESSAGE_PREFIX + rawText
                 GroupAutomationPolicy.isCardNode(node, nodes, height) -> GroupAutomationPolicy.CARD_PREFIX + rawText
                 AiGroupParticipation.isMediaOnly(rawText) && node.bounds.left > width * .55f ->
                     MessageDescriptionParser.NON_MESSAGE_PREFIX + rawText
@@ -253,6 +256,6 @@ object ChatPageReader {
             }
         }
         return Result(title, latest, allTexts, bubbles, typeNodes, inputTop,
-            overlayBounds, visibleContent, content.size)
+            overlayBounds, visibleContent, content.size, badgeCount)
     }
 }

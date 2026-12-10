@@ -7,15 +7,15 @@ object GroupObservedContext {
     private val imageQuestion = Regex("图里|图片|照片|这是谁|这是什么|这个是谁|这个是什么")
     data class Snapshot(val messages: List<GroupConversationSamples.Message>, val attempted: Int = 0, val reason: String = "已定位来信",
                         val observedAt: Long = 0L, val sender: String? = null, val recipient: String? = null,
-                        val hasLaterMessages: Boolean = false) {
+                        val hasLaterMessages: Boolean = false, val rebuilt: Boolean = false) {
         val speakers: Int get() = messages.filterNot { it.outgoing }.mapNotNull { it.sender }.distinct().size
-        val diagnostic: String get() = "跨度=${messages.let { if (it.isEmpty()) 0 else ((it.last().at - it.first().at) / 1000).coerceAtLeast(0) }}s；" +
+        val diagnostic: String get() = "锚点=${if (reason == "已定位来信" || reason == "当前来信之前没有可用消息") "精确" else "未确认"}；重建=$rebuilt；新观察=${messages.count { it.isNew }}条；跨度=${messages.let { if (it.isEmpty()) 0 else ((it.last().at - it.first().at) / 1000).coerceAtLeast(0) }}s；" +
             "顺序指纹=" + Integer.toHexString(messages.map { Triple(it.sender, it.text, it.outgoing) }.hashCode()) +
             "；本账号=${messages.count { it.outgoing }}条；对象=${StructuredJson.encode(recipient)}"
     }
 
     fun snapshot(messages: List<GroupConversationSamples.Message>, incoming: String, sender: String?, now: Long,
-                 ignoredSenders: List<String> = emptyList()): Snapshot {
+                 ignoredSenders: List<String> = emptyList(), rebuilt: Boolean = false): Snapshot {
         val recent = messages.filter { now - it.at in 0..120_000 && ChatMemoryPolicy.safeText(it.text) &&
             !MessageDescriptionParser.isChatUiText(it.text) && !MessageDescriptionParser.isAutomaticReceipt(it.text) &&
             GroupAutomationPolicy.reason(it.text, it.sender, ignoredSenders) == null }
@@ -28,7 +28,7 @@ object GroupObservedContext {
             recent.isEmpty() -> "缓存已过期或被过滤"
             anchors.isEmpty() -> "未定位当前来信或发言人不一致"
             else -> "同文来信位置不唯一"
-        }, now, GroupSpeakerPolicy.cleanName(sender), MentionDetector.singleRecipient(incoming))
+        }, now, GroupSpeakerPolicy.cleanName(sender), MentionDetector.singleRecipient(incoming), rebuilt = rebuilt)
         var budget = MAX_CHARS
         val selected = recent.take(anchor).takeLast(MAX_MESSAGES).asReversed().mapNotNull { message ->
             val name = GroupSpeakerPolicy.cleanName(message.sender)
@@ -42,7 +42,7 @@ object GroupObservedContext {
         }.asReversed()
         return Snapshot(selected, messages.size, if (selected.isEmpty()) "当前来信之前没有可用消息" else "已定位来信",
             now, GroupSpeakerPolicy.cleanName(sender) ?: recent[anchor].sender, MentionDetector.singleRecipient(incoming),
-            recent.drop(anchor + 1).any { !it.outgoing && !UnreadMessageSelector.trailingMedia(it.text) })
+            recent.drop(anchor + 1).any { !it.outgoing && !UnreadMessageSelector.trailingMedia(it.text) }, rebuilt)
     }
 
     fun instruction(incoming: String, snapshot: Snapshot): String = buildString {
@@ -54,7 +54,7 @@ object GroupObservedContext {
 
     fun data(snapshot: Snapshot): String = StructuredJson.encode(snapshot.messages.mapIndexed { index, it ->
         linkedMapOf("i" to index + 1, "s" to it.sender, "self" to it.outgoing, "to" to MentionDetector.singleRecipient(it.text),
-            "age" to ((snapshot.observedAt - it.at).coerceIn(0, 120_000) / 1000),
+            "new" to it.isNew, "age" to ((snapshot.observedAt - it.at).coerceIn(0, 120_000) / 1000),
             "t" to if (MessageDescriptionParser.pureMediaPreview(it.text) != null) "[媒体占位：未看到画面]" else it.text)
     })
 

@@ -76,9 +76,11 @@ object GroupMentionPolicy {
     /** Once the account nickname is known, an actual @ body outranks a stale list preview. */
     fun locateInline(bubbles: List<UnreadMessageSelector.Bubble>, width: Int, height: Int,
                      nickname: String, alreadyReplied: (String) -> Boolean): UnreadMessageSelector.Bubble? =
-        bubbles.filter { it.top in 0 until height && it.left >= 0 && it.left < width * .45f && it.right > it.left &&
-            MentionDetector.mentionsMe(it.text, nickname) && !alreadyReplied(it.text) }
-            .distinctBy { it.top / 24 to it.text }.minByOrNull { it.top }
+        GroupIncomingScorer.pick(bubbles, width, height, listOf(nickname), alreadyReplied)
+
+    fun locateInline(bubbles: List<UnreadMessageSelector.Bubble>, width: Int, height: Int,
+                     names: List<String>, alreadyReplied: (String) -> Boolean): UnreadMessageSelector.Bubble? =
+        GroupIncomingScorer.pick(bubbles, width, height, names, alreadyReplied)
 }
 
 /** One retry within a minute, including when entering the page has cleared QQ's unread badge. */

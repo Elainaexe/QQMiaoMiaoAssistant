@@ -173,7 +173,16 @@
       "engine.delayed-mode-snapshot",
       "engine.delayed-mode-check",
       "engine.mode-dry-run",
-      "engine.media-burst"
+      "engine.media-burst",
+      "engine.mention-send-call",
+      "engine.mention-send-args",
+      "engine.mention-send-plan",
+      "engine.mention-send-continuation",
+      "engine.manual-mention-helper",
+      "engine.rule-mention-reply",
+      "engine.fallback-mention-reply",
+      "engine.rule-mention-guard",
+      "engine.fallback-mention-guard"
     ],
     "core/ChatMonitor.kt": [
       "monitor.mention-open",
@@ -203,13 +212,16 @@
       "monitor.foreground-media",
       "monitor.media-deferred",
       "monitor.notification-media",
-      "monitor.timeline-baseline"
+      "monitor.timeline-baseline",
+      "monitor.cross-chat-mention",
+      "monitor.consume-priority"
     ],
     "service/QQAccessibilityService.kt": [
       "service.announcement-classification",
       "service.announcement-evidence",
       "service.manual-send",
-      "service.send-mode-guard"
+      "service.send-mode-guard",
+      "service.mention-send-evidence"
     ]
   },
   "extraExactFiles": [
@@ -255,6 +267,8 @@
     "app/src/test/java/com/miaomiao/assistant/core/GroupLatestLogRegressionTest.kt",
     "app/src/test/java/com/miaomiao/assistant/core/GroupOffscreenMentionRegressionTest.kt",
     "app/src/test/java/com/miaomiao/assistant/core/GroupReleaseLogRegressionTest.kt",
-    "app/src/test/java/com/miaomiao/assistant/core/RepeatedCorrectionTest.kt"
+    "app/src/test/java/com/miaomiao/assistant/core/RepeatedCorrectionTest.kt",
+    "app/src/test/java/com/miaomiao/assistant/core/GroupAddressingRegressionTest.kt",
+    "app/src/test/java/com/miaomiao/assistant/core/ChatPageReaderTest.kt"
   ]
 }

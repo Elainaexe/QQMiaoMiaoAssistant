@@ -53,6 +53,11 @@ object GroupSpeakerPolicy {
                         width: Int, height: Int, listPreview: String = ""): String? =
         resolveLatest(incoming, isGroup, bubbles, width, height) ?: resolve(incoming, isGroup, bubbles, width, height, listPreview)
 
+    /** An older selected @ must never inherit the sender of an unrelated latest preview. */
+    fun selectedSender(bubble: UnreadMessageSelector.Bubble, nativeJump: Boolean, listPreview: String): String? =
+        cleanName(bubble.sender) ?: if (nativeJump) null else
+            preview(listPreview)?.takeIf { GroupMentionPolicy.matches(it.body, bubble.text) }?.sender
+
     data class SenderEvidence(val name: String?, val source: String)
 
     fun pageSender(node: ChatPageReader.Node, body: String, nodes: List<ChatPageReader.Node>,

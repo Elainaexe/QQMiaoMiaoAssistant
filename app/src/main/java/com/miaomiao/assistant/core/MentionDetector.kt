@@ -1,9 +1,14 @@
 package com.miaomiao.assistant.core
 
+import com.miaomiao.assistant.util.ReplyIdentity
+
 object MentionDetector {
     private val confirmedNames = LinkedHashMap<String, String>()
+    private val zeroWidth = Regex("[\\u200B-\\u200D\\uFEFF\\u2060]")
     private val inlineName = Regex("[@＠]([^\\s\\u2005\\u00a0@＠]+)(?=[\\s\\u2005\\u00a0]|$)")
     private val mentionToken = Regex("(?<![A-Za-z0-9._%+\\-])[@＠][\\t \\u2005\\u00a0]*[^\\s\\u2005\\u00a0@＠，。！？、,:：;；!?]+")
+
+    private fun stripZeroWidth(value: String): String = value.replace(zeroWidth, "")
 
     /** Intent analysis only: account/display names are addressing metadata, not teasing or insults. */
     fun withoutInlineMentions(text: String): String = mentionToken.replace(text, " ")
@@ -11,17 +16,22 @@ object MentionDetector {
     /** Only call after QQ's badge/native navigation has identified this actual bubble. */
     @Synchronized fun confirmForChat(chat: String, incoming: String): String? {
         val name = singleRecipient(incoming) ?: return null
-        confirmedNames[chat] = name
+        val key = ReplyIdentity.normalizeChat(chat).ifEmpty { chat }
+        confirmedNames[key] = name
         while (confirmedNames.size > 50) confirmedNames.remove(confirmedNames.keys.first())
         return name
     }
 
-    fun singleRecipient(incoming: String): String? = inlineName.findAll(unquoted(incoming))
-        .map { it.groupValues[1] }.distinct().toList().singleOrNull()
-        ?.takeIf { it != "全体成员" }?.let(GroupSpeakerPolicy::cleanName)
+    fun recipients(incoming: String): List<String> = inlineName.findAll(unquoted(incoming.replace(zeroWidth, " ")))
+        .mapNotNull { GroupSpeakerPolicy.cleanName(it.groupValues[1]) }.filter { it != "全体成员" }.distinct().toList()
+
+    fun singleRecipient(incoming: String): String? = recipients(incoming).singleOrNull()
 
     @Synchronized fun nicknameForChat(chat: String, configured: String): String =
-        configured.trim().ifEmpty { confirmedNames[chat].orEmpty() }
+        stripZeroWidth(configured).trim().ifEmpty {
+            val key = ReplyIdentity.normalizeChat(chat).ifEmpty { chat }
+            confirmedNames[key].orEmpty()
+        }
 
     fun mentionsInChat(text: String, chat: String, configured: String): Boolean =
         mentionsMe(text, nicknameForChat(chat, configured))
@@ -40,10 +50,12 @@ object MentionDetector {
         }
     }
     fun mentionsMe(text: String, nickname: String): Boolean {
-        val name = nickname.trim()
+        val name = stripZeroWidth(nickname).trim()
         if (name.isEmpty() || name == "全体成员") return false
-        return Regex("[@＠][^\\S\\r\\n]*${Regex.escape(name)}(?:[^\\S\\r\\n]|[\\u2005\\u00a0]|$|[，。！？、])", RegexOption.IGNORE_CASE)
-            .containsMatchIn(unquoted(text))
+        val body = unquoted(text.replace(zeroWidth, " "))
+        val suffix = "(?:[^\\S\\r\\n]|[\\u2005\\u00a0]|$|[，。！？、,:：;；!?])"
+        return Regex("[@＠][^\\S\\r\\n]*${Regex.escape(name)}$suffix", RegexOption.IGNORE_CASE)
+            .containsMatchIn(body)
     }
 
     /** QQ's conversation list uses this marker when the current account was mentioned. */
