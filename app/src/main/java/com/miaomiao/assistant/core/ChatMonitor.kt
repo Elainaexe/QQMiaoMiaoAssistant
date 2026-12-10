@@ -724,7 +724,8 @@ class ChatMonitor {
         if (r.isGroup != true) return MentionSearch()
         val nativePresent = nativeMentionButton(svc, r) != null
         val inline = GroupMentionPolicy.locateInline(r.visibleBubbles, r.screenWidth, r.screenHeight, self.allNames) {
-            ReplyWatermark.hasReplied(r.chatName, it)
+            ReplyWatermark.hasReplied(r.chatName, it) || svc.isRecentAssistantMessage(it, r.chatName) ||
+                GroupReplyRuntime.mentionDeferrals.contains(r.chatName, it, now)
         }
         if (inline == null && pendingGroupMentions.searchSuppressed(r.chatName, preview, now)) return MentionSearch(failed = true)
         if (!MentionDetector.hasEvidence(preview + " " + evidence, nickname) && !nativePresent &&
@@ -749,10 +750,21 @@ class ChatMonitor {
             mentionNativeRequired = true
             pendingGroupMentions.requireNative(r.chatName)
         }
-        mentionJumpResolved?.let { return MentionSearch(bubble = it, nativeJump = mentionResolvedNative) }
+        fun unavailable(text: String) = ReplyWatermark.hasReplied(r.chatName, text) ||
+            svc.isRecentAssistantMessage(text, r.chatName) || GroupReplyRuntime.mentionDeferrals.contains(r.chatName, text, now)
+        fun handledFailure(): MentionSearch {
+            pendingGroupMentions.failed(r.chatName, now)
+            HistoryLog.add("AI 群 @ 暂缓[${r.chatName}]：定位到已回复或暂缓的原文，返回列表，等待新消息")
+            return MentionSearch(failed = true)
+        }
+        mentionJumpResolved?.let {
+            if (unavailable(it.text)) return handledFailure()
+            return MentionSearch(bubble = it, nativeJump = mentionResolvedNative)
+        }
         if (mentionJump.attempted) {
             val observation = mentionJump.observe(r.visibleBubbles, r.screenWidth, r.screenHeight, nickname, now)
             val landed = observation.bubble
+            if (landed != null && unavailable(landed.text)) return handledFailure()
             if (landed != null) {
                 mentionJumpResolved = landed
                 mentionResolvedNative = true
@@ -779,7 +791,7 @@ class ChatMonitor {
             } == 1) r.visibleBubbles.filter {
                 it.left >= 0 && it.left < r.screenWidth * .45f && it.right > it.left && it.text == latest
             }.maxByOrNull { it.top }?.copy(sender = directSender, senderEvidence = "list-exact") else null
-        val found = candidate ?: latestCandidate
+        val found = (candidate ?: latestCandidate)?.takeUnless { unavailable(it.text) }
         if (!mentionJump.attempted && !svc.isUserTakeoverActive()) {
             val root = svc.rootInActiveWindow
             var clicked = false
@@ -1300,7 +1312,8 @@ class ChatMonitor {
     // COMMON-BEGIN: monitor.foreground-media
         val foregroundMention = if (r.isGroup == true) GroupIncomingScorer.pick(r.visibleBubbles, r.screenWidth,
             r.screenHeight, GroupReplyRuntime.selfIdentity(cfg, r.chatName, r.visibleBubbles.mapNotNull { it.sender }).allNames) {
-                hasSeen(it) || ReplyWatermark.hasReplied(r.chatName, it)
+                hasSeen(it) || ReplyWatermark.hasReplied(r.chatName, it) || svc.isRecentAssistantMessage(it, r.chatName) ||
+                    GroupReplyRuntime.mentionDeferrals.contains(r.chatName, it, now)
             } else null
         val foregroundText = foregroundMention?.text ?: if (ReplyModePolicy.usesAi(cfg.replyMode))
             UnreadMessageSelector.textBeforeTrailingMedia(r.visibleBubbles, r.screenWidth, r.screenHeight, 5)
@@ -2276,9 +2289,13 @@ class ChatMonitor {
     // COMMON-END: monitor.group-samples
         // Recheck queued messages after dispatch records the successful click.
         // A deferred occurrence must never bypass the self-message guard.
+    // COMMON-BEGIN: monitor.deferred-discard
         deferredIncoming.discard(r.chatName, r.isGroup) {
-            svc.isRecentAssistantMessage(it, r.chatName) || it == svc.lastWrittenText()
+            svc.isRecentAssistantMessage(it, r.chatName) || it == svc.lastWrittenText() ||
+                (r.isGroup == true && (ReplyWatermark.hasReplied(r.chatName, it) ||
+                    GroupReplyRuntime.mentionDeferrals.contains(r.chatName, it, now)))
         }
+    // COMMON-END: monitor.deferred-discard
         if (unreadBatchChat.isNotEmpty()) {
             if (r.chatName != unreadBatchChat) {
                 HistoryLog.add("自动回复：处理多条未读时会话被切换，停止剩下的回复")
@@ -2322,7 +2339,8 @@ class ChatMonitor {
             val nativePending = r.isGroup == true && nativeMentionButton(svc, r) != null
             val inlinePending = if (r.isGroup == true) GroupMentionPolicy.locateInline(r.visibleBubbles,
                 r.screenWidth, r.screenHeight, GroupReplyRuntime.selfIdentity(cfg, r.chatName, r.visibleBubbles.mapNotNull { it.sender }).allNames) {
-                    ReplyWatermark.hasReplied(r.chatName, it)
+                    ReplyWatermark.hasReplied(r.chatName, it) || svc.isRecentAssistantMessage(it, r.chatName) ||
+                        GroupReplyRuntime.mentionDeferrals.contains(r.chatName, it, now)
                 } else null
             if (nativePending || inlinePending != null) {
                 // QQ can retain another off-screen @ even after opening the group cleared its list badge.
@@ -2554,7 +2572,8 @@ class ChatMonitor {
             if (r.isGroup == true && loggedGroupKeys.add(r.chatName)) {
                 HistoryLog.add("自动回复：会话「${r.chatName.take(14)}」判断为群聊（${r.groupReason}）")
             }
-            if (batchReadable && (openedListUnreadCount > 1 || notificationTexts.size > 1)) {
+    // COMMON-BEGIN: monitor.priority-batch-guard
+            if (priority.bubble == null && batchReadable && (openedListUnreadCount > 1 || notificationTexts.size > 1)) {
                 val pageBurst = UnreadMessageSelector.selectBurst(
                     maxOf(openedListUnreadCount, notificationTexts.size), preview ?: incomingText, r.visibleBubbles, r.screenWidth, r.screenHeight
                 )
@@ -2586,6 +2605,7 @@ class ChatMonitor {
                     return
                 }
             }
+    // COMMON-END: monitor.priority-batch-guard
     // COMMON-BEGIN: monitor.background-result
             var backgroundSkipped = false
     // COMMON-END: monitor.background-result
@@ -2651,14 +2671,19 @@ class ChatMonitor {
             return
         }
     // COMMON-END: monitor.cross-chat-mention
+    // COMMON-BEGIN: monitor.timeline-queue
         val timelineMessages = incomingTimeline.capture(
             r.chatName, UnreadMessageSelector.visibleIncomingTexts(r.visibleBubbles, r.screenWidth, r.screenHeight)
         ) { svc.isRecentAssistantMessage(it, r.chatName) || it == svc.lastWrittenText() }
         var newlyQueued = 0
-        timelineMessages.filter { !ReplyWatermark.hasReplied(r.chatName, it.text, it.occurrenceId) }.forEach {
+        timelineMessages.filter { !ReplyWatermark.hasReplied(r.chatName, it.text, it.occurrenceId) &&
+            (r.isGroup != true || !ReplyWatermark.hasReplied(r.chatName, it.text) &&
+                !GroupReplyRuntime.mentionDeferrals.contains(r.chatName, it.text, now)) }.forEach {
             if (deferredIncoming.offerChat(r.chatName, r.isGroup, it.text, now, activeIncomingText, it.occurrenceId,
-                    GroupSpeakerPolicy.resolveIncoming(it.text, r.isGroup, r.visibleBubbles, r.screenWidth, r.screenHeight))) newlyQueued++
+                    GroupSpeakerPolicy.resolveIncoming(it.text, r.isGroup, r.visibleBubbles, r.screenWidth, r.screenHeight),
+                    priority = r.isGroup == true && GroupReplyRuntime.mentionsMe(cfg, r.chatName, it.text))) newlyQueued++
         }
+    // COMMON-END: monitor.timeline-queue
         if (newlyQueued > 0) {
             HistoryLog.add("自动回复：聊天页检测到 $newlyQueued 条新来信（按气泡位置区分），当前回复结束后继续处理")
         }
@@ -2670,7 +2695,9 @@ class ChatMonitor {
                 .forEach { deferredIncoming.offerChat(r.chatName, r.isGroup, it, now, activeIncomingText) }
         }
     // COMMON-BEGIN: monitor.media-deferred
-        val queued = if (!busy) deferredIncoming.peekBatch(r.chatName, r.isGroup, now) else null
+        val queued = if (!busy) deferredIncoming.peekBatch(r.chatName, r.isGroup, now) {
+            r.isGroup == true && GroupReplyRuntime.mentionsMe(cfg, r.chatName, it)
+        } else null
         val deferredText = if (ReplyModePolicy.usesAi(cfg.replyMode)) queued?.textTurn() else queued
         val deferred = if (r.isGroup == true && deferredText != null) {
             val selectedIndex = deferredText.texts.indexOfFirst { GroupReplyRuntime.mentionsMe(cfg, r.chatName, it) }

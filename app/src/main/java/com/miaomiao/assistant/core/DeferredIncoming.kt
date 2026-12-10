@@ -1,22 +1,26 @@
 package com.miaomiao.assistant.core
 
-/** Retains up to five distinct observed messages while a reply is in flight; never crosses chat/type. */
+/** Groups retain a bounded backlog; each model turn still contains at most five messages. */
 class DeferredIncoming {
-    data class Message(val conversation: ChatMemoryConversation, val text: String, val at: Long, val occurrenceId: String, val sender: String? = null)
+    data class Message(val conversation: ChatMemoryConversation, val text: String, val at: Long, val occurrenceId: String, val sender: String? = null, val priority: Boolean = false)
     private data class UnknownMessage(val text: String, val at: Long, val occurrenceId: String)
     private val pending = ArrayDeque<Message>()
     private var chatKey = ""
     private var sequence = 0L
 
-    fun offer(conversation: ChatMemoryConversation?, text: String, now: Long, activeText: String = "", occurrenceId: String = "", sender: String? = null): Boolean {
+    fun offer(conversation: ChatMemoryConversation?, text: String, now: Long, activeText: String = "", occurrenceId: String = "", sender: String? = null, priority: Boolean = false): Boolean {
         val value = text.trim()
         if (conversation == null || value.isBlank() || (occurrenceId.isBlank() && value == activeText.trim())) return false
         if (chatKey != conversation.key) clear()
         chatKey = conversation.key
         if (pending.any { if (occurrenceId.isBlank()) it.text == value else it.occurrenceId == occurrenceId }) return false
         pending.addLast(Message(conversation, value, now, occurrenceId.ifBlank { "deferred:$now:${++sequence}" },
-            sender.takeIf { conversation.isGroup }?.let(GroupSpeakerPolicy::cleanName)))
-        while (pending.size > 5) pending.removeFirst()
+            sender.takeIf { conversation.isGroup }?.let(GroupSpeakerPolicy::cleanName), priority))
+        pending.removeAll { now - it.at !in 0L..60_000L }
+        while (pending.size > if (conversation.isGroup) 64 else 5) {
+            val evicted = pending.firstOrNull { !it.priority } ?: pending.first()
+            pending.remove(evicted)
+        }
         return true
     }
 
@@ -31,9 +35,9 @@ class DeferredIncoming {
         val expected = ChatMemoryConversation.of(chat, isGroup)?.key ?: "unknown:" + chat.trim()
         return expected == chatKey && (pending.any { now - it.at in 0L..60_000L } || unknown.any { now - it.at in 0L..60_000L })
     }
-    fun offerChat(chat: String, isGroup: Boolean?, text: String, now: Long, activeText: String = "", occurrenceId: String? = null, sender: String? = null): Boolean {
+    fun offerChat(chat: String, isGroup: Boolean?, text: String, now: Long, activeText: String = "", occurrenceId: String? = null, sender: String? = null, priority: Boolean = false): Boolean {
         val conversation = ChatMemoryConversation.of(chat, isGroup)
-        if (conversation != null) return offer(conversation, text, now, activeText, occurrenceId.orEmpty(), sender)
+        if (conversation != null) return offer(conversation, text, now, activeText, occurrenceId.orEmpty(), sender, priority)
         val key = "unknown:" + chat.trim()
         if (chat.isBlank() || text.isBlank() || (occurrenceId.isNullOrBlank() && text == activeText)) return false
         if (key != chatKey) clear()
@@ -69,14 +73,17 @@ class DeferredIncoming {
     }
 
     /** Reading a waiting turn must not consume it before the reply cooldown has elapsed. */
-    fun peekBatch(chat: String, isGroup: Boolean?, now: Long): IncomingBurst? {
+    fun peekBatch(chat: String, isGroup: Boolean?, now: Long, prioritized: (String) -> Boolean = { false }): IncomingBurst? {
         val expected = ChatMemoryConversation.of(chat, isGroup)?.key ?: "unknown:" + chat.trim()
-        val messages = if (expected != chatKey) emptyList() else
+        val available = if (expected != chatKey) emptyList() else
             (pending.map { Triple(it.text, it.at, it.occurrenceId) } + unknown.map { Triple(it.text, it.at, it.occurrenceId) })
                 .filter { now - it.second in 0L..60_000L }
-        if (messages.isEmpty()) return null
+        if (available.isEmpty()) return null
+        val priority = available.firstOrNull { prioritized(it.first) }
+        val messages = if (priority != null) listOf(priority) else available.takeLast(5)
         val speakers = pending.associate { it.occurrenceId to it.sender }
-        return IncomingBurst(messages.map { it.first }, messages.map { it.third }, "observed_during_send", false, null,
+        return IncomingBurst(messages.map { it.first }, messages.map { it.third },
+            if (priority != null) "priority_mention" else "observed_during_send", false, null,
             messages.map { speakers[it.third] })
     }
 

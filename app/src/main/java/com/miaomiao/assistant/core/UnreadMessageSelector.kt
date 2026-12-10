@@ -100,7 +100,7 @@ object UnreadMessageSelector {
     fun visibleIncomingTexts(bubbles: List<Bubble>, screenWidth: Int, screenHeight: Int): List<String> {
         if (screenWidth <= 0 || screenHeight <= 0) return emptyList()
         return incomingBubbles(bubbles, screenWidth).filter { it.top in 0 until screenHeight }
-            .takeLast(12).map { it.text }
+            .takeLast(64).map { it.text }
     }
 
     fun select(

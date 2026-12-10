@@ -231,6 +231,7 @@ object ChatPageReader {
             val text = when {
                 rawText.isEmpty() -> rawText
                 !knownBody && GroupBadgePolicy.isBadge(rawText) -> MessageDescriptionParser.NON_MESSAGE_PREFIX + rawText
+                !knownBody && GroupMediaQuestionPolicy.isMetadata(rawText) -> MessageDescriptionParser.NON_MESSAGE_PREFIX + rawText
                 GroupAutomationPolicy.isCardNode(node, nodes, height) -> GroupAutomationPolicy.CARD_PREFIX + rawText
                 AiGroupParticipation.isMediaOnly(rawText) && node.bounds.left > width * .55f ->
                     MessageDescriptionParser.NON_MESSAGE_PREFIX + rawText

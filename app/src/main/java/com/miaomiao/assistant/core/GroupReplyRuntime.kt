@@ -9,6 +9,7 @@ import kotlin.random.Random
 /** Send-confirmed quotas survive service/process restarts; samples remain transient. */
 object GroupReplyRuntime {
     val mentionBacklog = GroupMentionBacklog()
+    val mentionDeferrals = GroupMentionDeferrals()
     fun selfIdentity(cfg: AppConfig, chat: String, visibleSpeakers: Collection<String> = emptyList()): SelfIdentity.Resolution =
         SelfIdentity.names(cfg.myNickname, chat, PersonaProvider.reply(cfg), cfg.aiGroupAliases,
             visibleSpeakers.ifEmpty { samples.context(chat, System.currentTimeMillis()).mapNotNull { it.sender } })
@@ -21,7 +22,7 @@ object GroupReplyRuntime {
     @Synchronized fun participationBlock(chat: String, action: GroupParticipationPolicy.Action?): String? =
         if (chat in mentionPriority && action in setOf(GroupParticipationPolicy.Action.FOLLOW, GroupParticipationPolicy.Action.INTERJECT))
             "尚有 @ 原文待处理，暂停插话和队形" else null
-    @Synchronized fun clearMentionPriority() { mentionPriority.clear(); mentionBacklog.clear() }
+    @Synchronized fun clearMentionPriority() { mentionPriority.clear(); mentionBacklog.clear(); mentionDeferrals.clear() }
     val samples = GroupConversationSamples()
     val skipDiagnostics = GroupDiagnosticThrottle()
     val replies = AiGroupGate()

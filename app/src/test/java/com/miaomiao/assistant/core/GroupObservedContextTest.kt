@@ -142,7 +142,7 @@ class GroupObservedContextTest {
 
     @Test fun mediaAndImageQuestionsCarryNoVisionInstruction() {
         val context = GroupObservedContext.snapshot(listOf(message("[动画表情]"), message("这个呢", "乙")), "这个呢", "乙", 1000)
-        assertTrue(GroupObservedContext.instruction("这个呢", context).contains("没有图片画面"))
+        assertTrue(GroupObservedContext.instruction("这个呢", context).contains("没有图片或视频画面"))
         assertTrue(GroupObservedContext.data(context).contains("未看到画面"))
         assertTrue(GroupObservedContext.instruction("图里是谁", GroupObservedContext.Snapshot(emptyList())).contains("不描述或猜测"))
     }

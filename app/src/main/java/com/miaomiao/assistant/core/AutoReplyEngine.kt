@@ -134,6 +134,17 @@ object AutoReplyEngine {
     ) {
     // COMMON-BEGIN: engine.group-speaker
         val speaker = sender.takeIf { isGroup == true }?.let(GroupSpeakerPolicy::cleanName)
+        val mediaQuestion = GroupMediaQuestionPolicy.reason(text, speaker ?: burst?.senders?.lastOrNull(),
+            if (isGroup == true) GroupReplyRuntime.samples.context(chatName, System.currentTimeMillis()) else emptyList())
+        if (mediaQuestion != null) {
+            HistoryLog.add("自动回复·媒体提问[$chatName]：$mediaQuestion；不请求 AI、不走规则或备用话术")
+            if (isGroup == true) {
+                GroupReplyRuntime.mentionDeferrals.defer(chatName, text, System.currentTimeMillis())
+                GroupReplyRuntime.mentionBacklog.replied(chatName, text)
+            }
+            onBackgroundSkip()
+            return
+        }
         if (isGroup == true) {
             val blocked = GroupAutomationPolicy.reason(text, speaker ?: burst?.senders?.lastOrNull(), cfg.groupIgnoredSenders)
                 ?: burst?.texts?.mapIndexedNotNull { index, item ->
@@ -417,6 +428,7 @@ object AutoReplyEngine {
                 addressedToMe = isGroup == true && (mentionEvidence || GroupReplyRuntime.mentionsMe(cfg, chat, it.latest)),
                 sender = it.senders.lastOrNull(), group = isGroup == true) }, onSent = {
             if (isGroup == true) GroupReplyRuntime.mentionBacklog.replied(chat, normText)
+            if (isGroup == true) ReplyWatermark.markReplied(chat, normText)
     // COMMON-END: engine.rule-mention-guard
             markChatReplyTime(chat)
             ReplyWatermark.markReplied(chat, normText, occurrenceId)
@@ -558,6 +570,7 @@ object AutoReplyEngine {
                             groupTurn ?: GroupParticipationPolicy.Decision(GroupParticipationPolicy.Action.REPLY, "群回复"), System.currentTimeMillis())
                         if (isGroup == true && (mentionEvidence || GroupReplyRuntime.mentionsMe(cfg, chat, text)))
                             GroupReplyRuntime.mentionBacklog.replied(chat, text)
+                        if (isGroup == true) ReplyWatermark.markReplied(chat, text)
     // COMMON-END: engine.sent-quota
                         ReplyWatermark.markReplied(chat, text, occurrenceId)
                         markBurstReplied(chat, burst)
@@ -589,6 +602,11 @@ object AutoReplyEngine {
     ): AiDecision {
         if (!ReplyModePolicy.usesAi(cfg.replyMode)) return AiDecision(false, "回复模式已改变，AI 回复已关闭")
         if (!AiReply.ready(cfg)) return AiDecision(false, "AI 未配置或网络未允许")
+        if (isGroup == true) GroupMediaQuestionPolicy.reason(text, context =
+            GroupReplyRuntime.samples.context(chat, System.currentTimeMillis()))?.let {
+            GroupReplyRuntime.mentionDeferrals.defer(chat, text, System.currentTimeMillis())
+            return AiDecision(false, it)
+        }
         if (isGroup == true) {
             if (cfg.aiGroupMode == 0) return AiDecision(false, "你的设置是不回复群聊")
             GroupReplyRuntime.participationBlock(chat, groupTurn?.action)?.let { return AiDecision(false, it) }
@@ -789,6 +807,7 @@ object AutoReplyEngine {
                 addressedToMe = isGroup == true && (mentionEvidence || GroupReplyRuntime.mentionsMe(cfg, chat, it.latest)),
                 sender = it.senders.lastOrNull(), group = isGroup == true) }, onSent = {
             if (isGroup == true) GroupReplyRuntime.mentionBacklog.replied(chat, text)
+            if (isGroup == true) ReplyWatermark.markReplied(chat, text)
     // COMMON-END: engine.fallback-mention-guard
             markChatReplyTime(chat)
             ReplyWatermark.markReplied(chat, text, occurrenceId)
@@ -964,6 +983,12 @@ object AutoReplyEngine {
         val finished = java.util.concurrent.atomic.AtomicBoolean(false)
         fun finish(reason: String? = null) {
             if (!finished.compareAndSet(false, true)) return
+    // COMMON-BEGIN: engine.mention-deferral
+            if (isGroup == true && addressedToMe && reason?.startsWith("INCOMING_") == true) {
+                GroupReplyRuntime.mentionDeferrals.defer(chat, incoming, System.currentTimeMillis())
+                HistoryLog.add("AI 群 @ 暂缓[$chat]：$reason；同文六十秒内不重复生成，继续其他待办")
+            }
+    // COMMON-END: engine.mention-deferral
             val saved = AiReply.interruptedReplies.remember(chat, isGroup, runId, persona,
                 parts.drop(sent.size), reason, System.currentTimeMillis())
             svc.endReplyBatch(runId)

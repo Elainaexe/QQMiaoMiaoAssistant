@@ -75,7 +75,7 @@ class GroupAddressingRegressionTest {
             1080, 2344, listOf("肥肥的鱼")) { false })
     }
 
-    @Test fun ordinaryAppendDoesNotCancelVisibleMentionButNewMentionDoes() {
+    @Test fun ordinaryAppendAndAnotherMembersMentionDoNotCancelVisibleMention() {
         val target = bubble("@肥肥的鱼 在吗", 500, "沙湖")
         val expected = AiBubblePolicy.Continuation(target.text, "", false, true, "沙湖", true)
         val page = listOf(target, bubble("其他人的话", 700), bubble("[动画表情]", 900))
@@ -84,7 +84,10 @@ class GroupAddressingRegressionTest {
         assertNull(AiBubblePolicy.continuationBlockReason(expected, kept.latestIncoming, kept.visibleOutgoing))
         val newer = GroupIncomingScorer.replyEvidence(page + bubble("@肥肥的鱼 先别回了", 1100, "乙"),
             1080, 2344, expected, listOf("肥肥的鱼")) { false }
-        assertTrue(AiBubblePolicy.continuationBlockReason(expected, newer.latestIncoming, newer.visibleOutgoing)!!.startsWith("INCOMING_CHANGED"))
+        assertNull(AiBubblePolicy.continuationBlockReason(expected, newer.latestIncoming, newer.visibleOutgoing))
+        val cancelled = GroupIncomingScorer.replyEvidence(page + bubble("先别回了", 1100, "沙湖"),
+            1080, 2344, expected, listOf("肥肥的鱼")) { false }
+        assertTrue(AiBubblePolicy.continuationBlockReason(expected, cancelled.latestIncoming, cancelled.visibleOutgoing)!!.startsWith("INCOMING_CHANGED"))
     }
 
     @Test fun missingOrWrongSpeakerTargetCannotReceiveMentionCancellationExemption() {

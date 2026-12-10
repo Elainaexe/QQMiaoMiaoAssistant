@@ -48,7 +48,7 @@ class ChatIncomingTimeline(private val sessionId: String = UUID.randomUUID().toS
         previous = if (overlap > 0) (previous + additions).takeLast(64) else current
         // A whole-row QQ node can look left-aligned even for our own message.
         // An occurrence ID proves novelty, never the identity of its sender.
-        return additions.filterNot(isAssistantMessage).takeLast(5).map { text ->
+        return additions.filterNot(isAssistantMessage).takeLast(64).map { text ->
             Message(text, "chat:$sessionId:${++sequence}")
         }
     }

@@ -182,7 +182,8 @@
       "engine.rule-mention-reply",
       "engine.fallback-mention-reply",
       "engine.rule-mention-guard",
-      "engine.fallback-mention-guard"
+      "engine.fallback-mention-guard",
+      "engine.mention-deferral"
     ],
     "core/ChatMonitor.kt": [
       "monitor.mention-open",
@@ -214,7 +215,10 @@
       "monitor.notification-media",
       "monitor.timeline-baseline",
       "monitor.cross-chat-mention",
-      "monitor.consume-priority"
+      "monitor.consume-priority",
+      "monitor.deferred-discard",
+      "monitor.timeline-queue",
+      "monitor.priority-batch-guard"
     ],
     "service/QQAccessibilityService.kt": [
       "service.announcement-classification",

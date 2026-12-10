@@ -203,19 +203,29 @@ class GroupConversationSamples {
         // A first viewport supplies context even without a numeric unread badge, but
         // must not count as live traffic or satisfy participation/formation thresholds.
         val prior = entry.contextViewport
+        fun compatible(a: Triple<String?, String, Boolean>, b: Triple<String?, String, Boolean>): Boolean =
+            a.second == b.second && a.third == b.third && (a.first == b.first || a.first == null || b.first == null)
+        // QQ can hide a row's avatar while typing. A missing sender is not a second copy of the message.
+        val sameContext = prior.size == contextVisible.size && prior.zip(contextVisible).all { compatible(it.first, it.second) }
         val contextOverlap = (minOf(prior.size, contextVisible.size) downTo 1)
-            .firstOrNull { prior.takeLast(it) == contextVisible.take(it) } ?: 0
+            .firstOrNull { count -> prior.takeLast(count).zip(contextVisible.take(count)).all { compatible(it.first, it.second) } } ?: 0
         val shouldRebuild = old != null && contextOverlap == 0 && prior != contextVisible &&
             (contextVisible.size >= 3 || contextOnly && contextVisible.isNotEmpty())
         val contextFresh = when {
             old == null -> contextVisible
-            prior == contextVisible -> emptyList()
+            sameContext -> emptyList()
             contextOverlap > 0 -> contextVisible.drop(contextOverlap)
             shouldRebuild -> contextVisible
             else -> emptyList() // A partial disjoint page cannot replace the known context.
         }
         val previousContext = entry.context.toList()
-        val aged = previousContext.map { it.copy(isNew = false) }
+        val aged = previousContext.mapIndexed { index, message ->
+            val viewportIndex = index - (previousContext.size - prior.size)
+            val observed = contextVisible.getOrNull(viewportIndex)
+            val enriched = if (sameContext && message.sender == null && observed != null &&
+                message.text == observed.second && message.outgoing == observed.third) observed.first else message.sender
+            message.copy(sender = enriched, isNew = false)
+        }
         entry.context.clear()
         if (!shouldRebuild) aged.forEach { entry.context.addLast(it) }
         entry.rebuilt = shouldRebuild
@@ -226,7 +236,9 @@ class GroupConversationSamples {
             entry.context.addLast(known?.copy(isNew = false) ?: Message(text, sender, observedAt, false, outgoing,
                 isNew = !shouldRebuild && (old == null || contextOverlap > 0)))
         }
-        entry.contextViewport = contextVisible
+        entry.contextViewport = if (sameContext) contextVisible.mapIndexed { index, value ->
+            Triple(value.first ?: prior[index].first, value.second, value.third)
+        } else contextVisible
         while (entry.context.isNotEmpty() && observedAt - entry.context.first().at !in 0..120_000) entry.context.removeFirst()
         while (entry.context.size > 60) entry.context.removeFirst()
         if (!contextOnly) entry.viewport = visible
