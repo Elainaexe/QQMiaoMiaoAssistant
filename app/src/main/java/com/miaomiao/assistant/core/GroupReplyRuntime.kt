@@ -132,7 +132,7 @@ object GroupReplyRuntime {
         val decision = GroupParticipationPolicy.decide(text, cfg.aiGroupParticipation, effectiveMention,
             address != null, formation,
             cfg.aiGroupFollowEnabled && cfg.aiGroupMode == 2, cfg.aiGroupInterjectEnabled && cfg.aiGroupMode == 2 &&
-                cfg.aiGroupWhitelistOnly && replies.matchEntry(chat, cfg.aiGroupWhitelist) != null,
+                cfg.groupLists.white && replies.matchEntry(chat, cfg.aiGroupWhitelist) != null,
             quiet, hot, replies.sinceLastSent(identity, now), quota.allowed, Random.nextInt(100), gap,
             interjections.sinceLastSent(identity, now))
         if (decision.action == GroupParticipationPolicy.Action.REPLY && !effectiveMention && address != null)

@@ -55,7 +55,7 @@ object AutoReplyEngine {
             return
         }
         if (!UnreadMessageSelector.batchReadable(isGroup, cfg.autoReplyScope)) return
-        if (burst.texts.any { SafetyGuard.isSensitive(it) || SafetyGuard.isBlacklisted(cfg, it, chatName) }) {
+        if (burst.texts.any { SafetyGuard.isSensitive(it) || SafetyGuard.replyBlocked(cfg, it, chatName) }) {
             HistoryLog.add("自动回复：整批来信命中敏感内容或黑名单，未请求 AI、未标记已回复")
             return
         }
@@ -90,8 +90,8 @@ object AutoReplyEngine {
         val turn = GroupReplyRuntime.formationTurn(cfg, policyChat, now, chat) ?: return false
         val text = turn.copyText ?: return false
         if (!AssistantRuntime.running || !cfg.autoReplyEnabled || cfg.silentMode || svc.isUserTakeoverActive() ||
-            !SafetyGuard.canSend(cfg) || !SafetyGuard.isWhitelisted(cfg, policyChat) ||
-            SafetyGuard.isBlacklisted(cfg, text, policyChat) || SafetyGuard.isSensitive(text) ||
+            !SafetyGuard.canSend(cfg) || !SafetyGuard.replyAllowed(cfg, policyChat) ||
+            SafetyGuard.replyBlocked(cfg, text, policyChat) || SafetyGuard.isSensitive(text) ||
             ReplyScopePolicy.scopeVerdict(cfg.autoReplyScope, true, policyChat, cfg.neverSkip) != null ||
             replyCooldownRemainingMs(cfg, chat, now) > 0 || priorityCheck() != null ||
             (cfg.replyMode == 2 && matchingRule(cfg, text) != null)) return false
@@ -106,8 +106,8 @@ object AutoReplyEngine {
         val persona = PersonaProvider.reply(cfg)
         fun blockReason(): String? = when {
             !cfg.aiGroupFollowEnabled || cfg.aiGroupMode != 2 || cfg.aiGroupParticipation == 0 -> "跟队形设置已改变"
-            !SafetyGuard.canSend(cfg) || !SafetyGuard.isWhitelisted(cfg, policyChat) ||
-                SafetyGuard.isBlacklisted(cfg, text, policyChat) -> "群队形守护条件已改变"
+            !SafetyGuard.canSend(cfg) || !SafetyGuard.replyAllowed(cfg, policyChat) ||
+                SafetyGuard.replyBlocked(cfg, text, policyChat) -> "群队形守护条件已改变"
             priorityCheck() != null -> "优先处理 @，本次队形稍后再评估"
             GroupReplyRuntime.formationTurn(cfg, policyChat, System.currentTimeMillis(), chat)?.copyText != text -> "队形已过期或已发送"
             else -> aiAllowed(cfg, policyChat, true, text, identity = chat, groupTurn = turn).takeUnless { it.allowed }?.reason
@@ -218,7 +218,7 @@ object AutoReplyEngine {
             HistoryLog.add("自动回复跳过：这句刚回过（10 秒内不重复）")
             return
         }
-        if (SafetyGuard.isBlacklisted(cfg, normText, chat)) {
+        if (SafetyGuard.replyBlocked(cfg, normText, chat)) {
             HistoryLog.add("自动回复跳过：在黑名单里")
             return
         }
@@ -226,7 +226,7 @@ object AutoReplyEngine {
             HistoryLog.add("自动回复跳过：有敏感词（钱、紧急之类），先不回")
             return
         }
-        if (!SafetyGuard.isWhitelisted(cfg, chat)) {
+        if (!SafetyGuard.replyAllowed(cfg, chat)) {
             HistoryLog.add("自动回复跳过：不在你的名单里")
             return
         }
@@ -623,7 +623,7 @@ object AutoReplyEngine {
                 return AiDecision(false, "距上次 AI 回复未到插话间隔")
             val rateGate = if (interject) GroupReplyRuntime.interjections else aiGroupGate
             val gate = rateGate.check(
-                chat, cfg.aiGroupBlacklist, cfg.aiGroupWhitelist, GroupReplyPolicy.restrictToWhitelist(cfg.aiGroupMode, cfg.aiGroupWhitelistOnly),
+                chat, cfg.activeGroupBlacklist, cfg.aiGroupWhitelist, cfg.groupLists.white,
                 System.currentTimeMillis(), if (checkRate) (if (interject) 90 else if (meta) 30 else cfg.aiGroupCooldownSec) else 0,
                 if (checkRate) cfg.aiGroupFloodGuardSec else 0, if (checkRate) (if (interject) 2 else cfg.aiGroupMaxPerHour) else 0, rateKey = identity,
                 mentioned = mentioned

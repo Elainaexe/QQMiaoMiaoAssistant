@@ -57,6 +57,12 @@ object AiBubblePolicy {
         @Volatile var blockReason: String? = null
     }
 
+    /** Only before writing a draft: a transient QQ page transition may settle on its own. */
+    fun beforeFillRetry(reason: String, retries: Int): Long? = when (reason) {
+        "当前已不是聊天页", "无法确认当前会话标题" -> if (retries in 0..1) 450L else null
+        else -> evidenceRetryDelay(reason, retries)
+    }
+
     fun evidenceRetryDelay(reason: String, retries: Int): Long? {
         if (!reason.startsWith("INCOMING_UNREADABLE") && !reason.startsWith("PREVIOUS_REPLY_UNREADABLE")) return null
         return when (retries) { in 0..2 -> 500L; 3 -> 1000L; else -> null }

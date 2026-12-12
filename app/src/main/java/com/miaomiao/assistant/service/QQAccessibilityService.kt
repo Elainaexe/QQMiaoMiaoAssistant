@@ -960,7 +960,7 @@ class QQAccessibilityService : AccessibilityService() {
             PersonaProvider.reply(cfg) != expectedPersona, cfg.aiEnabled, cfg.replyMode, cfg.aiMultiBubble, continuation
         )?.let { return it }
         if (!SafetyGuard.canSend(cfg)) return "现在发太快或到了夜间时段，不能发"
-        if (SafetyGuard.isBlacklisted(cfg, text, expectedChat) || !SafetyGuard.isWhitelisted(cfg, expectedChat)) {
+        if (SafetyGuard.replyBlocked(cfg, text, expectedChat) || !SafetyGuard.replyAllowed(cfg, expectedChat)) {
             return "这个会话在黑名单里，或不在你的名单里"
         }
         if (SafetyGuard.isSensitive(text)) return "回复里有敏感词（钱、紧急之类），已拦下"
@@ -1022,10 +1022,10 @@ class QQAccessibilityService : AccessibilityService() {
                     return@fill
                 }
                 sendBlockReason(root, expectedChat, text, continuation, expectedPersona)?.let { reason ->
-                    val retryDelay = com.miaomiao.assistant.core.AiBubblePolicy.evidenceRetryDelay(reason, unreadableRetries)
+                    val retryDelay = com.miaomiao.assistant.core.AiBubblePolicy.beforeFillRetry(reason, unreadableRetries)
                     if (continuation != null && retryDelay != null) {
                         handedOff = true
-                        HistoryLog.add("自动回复[$expectedChat]：最新来信暂时不可读，${retryDelay} 毫秒后重新核对（${unreadableRetries + 1}/4）")
+                        HistoryLog.add("自动回复[$expectedChat]：$reason，${retryDelay} 毫秒后重新核对会话和来信（第 ${unreadableRetries + 1} 次）")
                         mainHandler.postDelayed({
                             fillAndSend(text, expectedChat, onResult, attempt, continuation, runId,
                                 expectedPersona, actionIdentity, unreadableRetries + 1, clickRetries)

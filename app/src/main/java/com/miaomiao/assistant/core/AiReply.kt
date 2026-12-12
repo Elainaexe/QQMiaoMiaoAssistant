@@ -136,7 +136,7 @@ object AiReply {
         val memoryContext = if (preview) ChatMemoryContext() else ChatMemoryStore.context(cfg, chat, isGroup)
         val memory = memoryContext.messages
         // 防重复的提示也必须精确按会话类型隔离，清空后不再从防自聊缓存带回旧正文。
-        val recentSelf = if (preview) previewHistory.filter { it.role == "assistant" }.takeLast(8).map { it.text } else if (memoryContext.enabled) {
+        val priorReplies = if (!preview && isGroup == true) emptyList() else if (preview) previewHistory.filter { it.role == "assistant" }.takeLast(8).map { it.text } else if (memoryContext.enabled) {
             memory.filter { it.role == "assistant" }.takeLast(8).map { it.text }
         } else {
             synchronized(sessionHistory) {
@@ -156,15 +156,19 @@ object AiReply {
         }
     // COMMON-BEGIN: reply.context-selection
         val contextNow = System.currentTimeMillis()
-        val groupContext = if (!preview && isGroup == true) GroupObservedContext.snapshot(
+        val observed = if (!preview && isGroup == true) GroupObservedContext.snapshot(
             GroupReplyRuntime.samples.context(chat, contextNow), incoming, burst?.senders?.lastOrNull(),
             contextNow, cfg.groupIgnoredSenders, rebuilt = GroupReplyRuntime.samples.isRebuilt(chat)) else null
-        val scopedHistory = if (groupContext != null) GroupObservedContext.history(availableHistory, incoming,
-            burst?.senders?.lastOrNull(), groupContext.takeIf { it.hasLaterMessages }, now) else availableHistory
-        val context = AiConversationPolicy.context(incoming, scopedHistory, memoryContext.enabled, now, chat.takeIf { isGroup == false }.orEmpty())
+        val focus = observed?.let { GroupTurnFocus.select(incoming, it, availableHistory, now) }
+        val groupContext = focus?.snapshot
+        val scopedHistory = focus?.history ?: availableHistory
+        val context = if (focus?.currentOnly == true) AiConversationPolicy.Context(emptyList(), true, focus.reason)
+            else AiConversationPolicy.context(incoming, scopedHistory, memoryContext.enabled, now, chat.takeIf { isGroup == false }.orEmpty())
+        val recentSelf = if (focus == null) priorReplies else context.messages.filter { it.role == "assistant" }.map { it.text }
         val activeHistory = scopedHistory.filter { now - it.at in 0..AiConversationPolicy.SESSION_GAP_MS }
     // COMMON-END: reply.context-selection
-        val persona = AiPersonaCatalog.forIncoming(selectedPersona, incoming, AiChatStylePolicy.banterPaused(incoming, activeHistory))
+        val persona = AiPersonaCatalog.forIncoming(selectedPersona, incoming,
+            (groupContext != null && GroupTurnFocus.correcting(incoming)) || AiChatStylePolicy.banterPaused(incoming, activeHistory))
         val baseLength = AiConversationPolicy.lengthPlan(cfg.aiReplyLength, persona = persona, incoming = incoming, history = context.messages)
         val bubblePlan = replyPlan ?: AiBubblePolicy.plan(!preview && cfg.aiMultiBubble, burst?.texts?.size ?: 1, maxBubbles = cfg.aiMaxBubbles)
         val length = if (bubblePlan.targetCount > 1) baseLength.copy(
@@ -175,12 +179,12 @@ object AiReply {
         val register = AiRegisterPolicy.plan(persona, incoming, activeHistory, isGroup, length.mode, now, groupRhythm, cfg.aiBanterLevel)
     // COMMON-BEGIN: reply.group-history
         val shortHistory = (if (groupContext != null) GroupObservedContext.history(context.messages, incoming,
-            burst?.senders?.lastOrNull(), groupContext, now) else context.messages).map { it.role to it.text }
+            groupContext.sender, groupContext, now) else context.messages).map { it.role to it.text }
     // COMMON-END: reply.group-history
         val facts = if (context.currentOnly) emptyList() else ChatMemoryPolicy.relevantFacts(memoryContext.facts, incoming)
         val origin = if (preview) "试聊窗口上下文（不读取真实聊天）" else if (memoryContext.enabled) "本地聊天记忆" else "临时上下文（不跨重启）"
         HistoryLog.add("AI 上下文[${if (isGroup == true) "群聊" else "私聊"} · ${chat.take(24)}]：$origin；参考 ${shortHistory.size} 条往来、${facts.size} 条长期信息；${context.reason}")
-        val user = incoming.trim().take(500)
+        val user = IncomingBurst.compact(incoming.trim())
     // COMMON-BEGIN: reply.log-chat
         val logChat = chat.replace(Regex("[\r\n\t]"), " ").take(24)
     // COMMON-END: reply.log-chat
@@ -193,12 +197,12 @@ object AiReply {
         }
         val memeLibrary = com.miaomiao.assistant.core.meme.MemeRuntime.library(cfg.applicationContext)
         val memeConversation = historyKey(chat, isGroup)
-        val memeReference = if (cfg.aiMemeEnabled) memeLibrary.reference(user,
+        val memeReference = if (cfg.aiMemeEnabled && focus?.currentOnly != true) memeLibrary.reference(user,
             serious = persona.serious || AiChatStylePolicy.seriousRequest(user) ||
                 AiChatStylePolicy.banterPaused(user, activeHistory) ||
                 Regex("正式|工作汇报|商务|悼念|讣告|停止|别玩梗|不要玩梗|别用梗|正常说话").containsMatchIn(user),
             limit = cfg.aiMemeMax, scope = cfg.aiMemeScope, conversation = memeConversation, preview = preview, nowMs = now, groupName = chat.takeIf { isGroup == true },
-            window = groupContext?.messages.orEmpty())
+            window = groupContext?.messages.orEmpty().filterNot { it.outgoing })
             else com.miaomiao.assistant.core.meme.MemeLibrary.Reference("", emptyList(), emptyList(), emptyList())
         HistoryLog.add("AI 梗库[${if (preview) "试聊" else if (isGroup == true) "群聊" else "私聊"} · $logChat]：" +
             "群名命中=${memeReference.groupTopic ?: "无"}；模式=${if (memeReference.listing) "举例" else "来信匹配"}；" +
@@ -251,7 +255,7 @@ object AiReply {
     // COMMON-BEGIN: reply.observed-context
         groupContext?.let {
             HistoryLog.add("AI 群上下文[$logChat]：观察窗 ${it.messages.size} 条（${it.speakers} 人）；尝试=${it.attempted} 条；${it.reason}；${it.diagnostic}；最多${GroupObservedContext.MAX_MESSAGES}条/${GroupObservedContext.MAX_CHARS}字/120秒；临时资料，不写入记忆")
-            HistoryLog.add("AI 群记忆[$logChat]：近期或同成员明确追忆=${context.messages.size}条；观察去重后=${shortHistory.size}条；群友旧话不作为当前成员的话")
+            HistoryLog.add("AI 群记忆[$logChat]：${focus.reason}；原观察=${observed.messages.size}条；同成员=${context.messages.size}条；观察去重后=${shortHistory.size}条")
         }
         val originalMessages = AiPromptBuilder.messages(prompt, shortHistory, user, brief, burst, bubblePlan, unsentDraft, groupContext)
     // COMMON-END: reply.observed-context
@@ -318,6 +322,7 @@ object AiReply {
         fun issues(value: String) = AiChatStylePolicy.issues(value, user, persona, context.messages, recentSelf, cfg.aiBanterEnabled, cfg.aiBanterLevel, cfg.aiTsundere,
             gentleAddress = playfulAddress) +
             (if (groupContext != null) GroupObservedContext.replyIssues(user, value) else emptyList()) +
+            listOfNotNull(if (preview) null else SafetyGuard.generatedReplyIssue(user, value)) +
     // COMMON-END: reply.style-issues
             // Basic has no autonomous execution path; the capability instruction already keeps proposals honest.
             emptyList<AiChatStylePolicy.Issue>() +

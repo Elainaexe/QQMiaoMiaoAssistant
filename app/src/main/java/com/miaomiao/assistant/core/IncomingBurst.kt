@@ -27,9 +27,8 @@ data class IncomingBurst(val texts: List<String>, val occurrenceIds: List<String
     }
     fun identified(prefix: String) = copy(occurrenceIds = texts.indices.map { "$prefix:$it" })
 
-    /** Keep the newest message and its ending, then spend the remaining budget on earlier messages. */
-    fun promptTexts(maxChars: Int = 500): List<String> {
-        fun compact(text: String, max: Int): String {
+    companion object {
+        fun compact(text: String, max: Int = 500): String {
             if (text.length <= max) return text
             if (max < 10) return ""
             val head = (max - 1) / 2
@@ -38,6 +37,10 @@ data class IncomingBurst(val texts: List<String>, val occurrenceIds: List<String
             val tailStart = text.length - tail
             return start(head) + "…" + text.substring(if (text[tailStart].isLowSurrogate()) tailStart + 1 else tailStart)
         }
+    }
+
+    /** Keep the newest message and its ending, then spend the remaining budget on earlier messages. */
+    fun promptTexts(maxChars: Int = 500): List<String> {
         val latestText = compact(latest, minOf(maxChars, if (texts.size > 1) 300 else 500))
         var budget = maxChars - latestText.length
         val older = texts.dropLast(1).asReversed().mapNotNull { value ->

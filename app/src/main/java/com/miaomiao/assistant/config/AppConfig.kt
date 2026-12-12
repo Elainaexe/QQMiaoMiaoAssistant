@@ -573,6 +573,21 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         set(v) = sp.edit().putString(KEY_BLACKLIST, toStringArray(v)).apply()
 
     /** 白名单：为空=不限；非空=只自动回复名单内的聊天对象（防误回） */
+    fun modeLists(group: Boolean, mode: Int): ModeLists {
+        val key = ModeLists.key(group, mode)
+        val defaults = ModeLists.defaults(group, mode, aiGroupWhitelistOnly)
+        return ModeLists(sp.getBoolean("${key}_white", defaults.white), sp.getBoolean("${key}_black", true))
+    }
+
+    fun saveModeLists(key: String, lists: ModeLists) {
+        require(key in ModeLists.keys)
+        sp.edit().putBoolean("${key}_white", lists.white).putBoolean("${key}_black", lists.black).apply()
+    }
+
+    val replyLists get() = modeLists(false, replyMode)
+    val groupLists get() = modeLists(true, aiGroupMode)
+    val activeGroupBlacklist get() = if (groupLists.black) aiGroupBlacklist else emptyList()
+
     var whitelist: List<String>
         get() = stringList(sp.getString(KEY_WHITELIST, null))
         set(v) = sp.edit().putString(KEY_WHITELIST, toStringArray(v)).apply()
@@ -1237,6 +1252,9 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         put(KEY_BLACKLIST, JSONArray(blacklist))
         put(KEY_BLACKLIST_ALSO_REWRITE, blacklistAlsoRewrite)
         put(KEY_WHITELIST, JSONArray(whitelist))
+        for (key in ModeLists.keys) for (suffix in listOf("_white", "_black")) {
+            if (sp.contains(key + suffix)) put(key + suffix, sp.getBoolean(key + suffix, true))
+        }
         put(KEY_NEVER_SKIP, JSONArray(neverSkip))
         put(KEY_FLOATING_ENABLED, floatingEnabled)
         put(KEY_EMERGENCY_STOP, emergencyStop)
@@ -1458,6 +1476,14 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         o.optJSONArray(KEY_AI_GROUP_WHITELIST)?.let { aiGroupWhitelist = jsonToStringList(it) }
         o.optJSONArray(KEY_AI_GROUP_BLACKLIST)?.let { aiGroupBlacklist = jsonToStringList(it) }
         aiGroupWhitelistOnly = o.optBoolean(KEY_AI_GROUP_WHITELIST_ONLY, aiGroupWhitelistOnly)
+        // Older backups must not inherit an opt-out left on the receiving device.
+        val listEditor = sp.edit()
+        for (key in ModeLists.keys) for (suffix in listOf("_white", "_black")) {
+            val flag = key + suffix
+            val value = o.opt(flag) as? Boolean
+            if (value == null) listEditor.remove(flag) else listEditor.putBoolean(flag, value)
+        }
+        listEditor.apply()
         aiGroupCooldownSec = o.optInt(KEY_AI_GROUP_COOLDOWN_SEC, aiGroupCooldownSec)
         aiReplyDelaySec = o.optInt(KEY_AI_REPLY_DELAY_SEC, aiReplyDelaySec)
         aiGroupFloodGuardSec = o.optInt(KEY_AI_GROUP_FLOOD_GUARD_SEC, aiGroupFloodGuardSec)

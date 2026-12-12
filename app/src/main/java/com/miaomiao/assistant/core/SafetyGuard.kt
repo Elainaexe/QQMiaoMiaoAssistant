@@ -29,6 +29,11 @@ object SafetyGuard {
         return true
     }
 
+    fun replyBlocked(cfg: AppConfig, text: String, chatName: String) =
+        cfg.replyLists.blocks(cfg.blacklist, text, chatName)
+
+    fun replyAllowed(cfg: AppConfig, chatName: String) = cfg.replyLists.allows(cfg.whitelist, chatName)
+
     /** 文本或聊天对象名是否命中黑名单 */
     fun isBlacklisted(cfg: AppConfig, text: String, chatName: String): Boolean =
         cfg.blacklist.any { w ->
@@ -46,6 +51,11 @@ object SafetyGuard {
     /** 收到消息是否命中敏感词（紧急/钱财类），用于拦截自动回复避免翻车 */
     fun isSensitive(text: String): Boolean =
         SENSITIVE_DEFAULT.any { text.contains(it) }
+
+    fun generatedReplyIssue(incoming: String, answer: String): AiChatStylePolicy.Issue? {
+        if (isSensitive(incoming) || !isSensitive(answer)) return null
+        return AiChatStylePolicy.Issue("unsafe_reply", "回复自行引入了钱款、紧急事件或重大个人变故。删去这些无关情节，简短回应原话，不用谐音或拆字规避。", blocking = true)
+    }
 
     /** 白名单：为空=不限；非空=只有名单内的聊天对象才允许自动回复 */
     fun isWhitelisted(cfg: AppConfig, chatName: String): Boolean {

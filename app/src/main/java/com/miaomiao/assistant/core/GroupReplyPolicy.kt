@@ -52,13 +52,15 @@ object GroupReplyPolicy {
     /** Known groups only; rules can remain independent when their mode is zero. */
     fun listSkipReason(chat: String, aiReady: Boolean, aiMode: Int, rulesMode: Int,
                        whitelistOnly: Boolean, whitelist: List<String>, blacklist: List<String>,
-                       mentioned: Boolean): String? {
+                       mentioned: Boolean, aiWhite: Boolean = restrictToWhitelist(aiMode, whitelistOnly),
+                       aiBlack: Boolean = true, rulesEnabled: Boolean = true): String? {
         val gate = AiGroupGate()
-        val access = gate.blacklistDecision(chat, blacklist).takeUnless { it.allowed }
-            ?: gate.whitelistDecision(chat, whitelist, restrictToWhitelist(aiMode, whitelistOnly)).takeUnless { it.allowed }
-        val aiAllowed = aiReady && aiMode > 0 && access == null && (aiMode != 1 || mentioned)
+        val access = gate.blacklistDecision(chat, if (aiBlack) blacklist else emptyList()).takeUnless { it.allowed }
+            ?: gate.whitelistDecision(chat, whitelist, aiWhite).takeUnless { it.allowed }
+        // A missing list preview cannot rule out an @ inside the chat.
+        val aiAllowed = aiReady && aiMode > 0 && access == null && (aiMode != 1 || mentioned || !rulesEnabled)
         val rules = check(chat, true, rulesMode, whitelistOnly, whitelist, blacklist, mentioned)
-        return if (aiAllowed || rules.allowed) null else access?.reason ?: "AI 与规则都不会回复"
+        return if (aiAllowed || (rulesEnabled && rules.allowed)) null else access?.reason ?: "AI 与规则都不会回复"
     }
 
     fun check(chat: String, isGroup: Boolean?, mode: Int, whitelistOnly: Boolean,

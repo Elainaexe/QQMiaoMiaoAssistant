@@ -29,10 +29,10 @@ object AiPromptBuilder {
             (if (replyPlan == null) emptyList() else listOf("system" to AiBubblePolicy.instruction(replyPlan))) +
             (burst?.let { GroupSpeakerPolicy.instruction(it.senders.takeLast(it.promptTexts().size)) }
                 ?.takeIf { it.isNotBlank() }?.let { listOf("system" to it) } ?: emptyList()) +
-            (groupContext?.let { listOf("system" to GroupObservedContext.task(it)) } ?: emptyList()) +
+            (groupContext?.let { listOf("system" to (GroupObservedContext.task(it) + GroupTurnFocus.guidance(incoming))) } ?: emptyList()) +
             (if (burst != null && burst.texts.size > 1) listOf("system" to
                 "对方这次连续发了 ${burst.texts.size} 条，以下按时间顺序给出；长度受限时保留最后一条及其结尾。把它们当作一次发言，${if (replyPlan?.enabled == true) "按本轮气泡计划分条回复" else "只回一条主回复"}，不逐条复读来信。最后一条取消或修正前面的意思时，以最后一条为准。页面证据=${burst.evidence}；未能确认=${burst.missing?.toString() ?: "数量未知"}，不声称读到缺失内容。") +
-                burst.promptTexts().map { "user" to it } else listOf("user" to incoming.trim().take(500)))
+                burst.promptTexts().map { "user" to it } else listOf("user" to IncomingBurst.compact(incoming.trim())))
 
     /** 审稿沿用同一份真实上下文，并明确区分待修稿和原始来信。 */
     fun reviewMessages(original: List<Pair<String, String>>, draft: String, hint: String): List<Pair<String, String>> =

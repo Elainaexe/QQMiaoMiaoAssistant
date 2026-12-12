@@ -7,7 +7,7 @@ object AiConversationPolicy {
     const val SESSION_GAP_MS = 30 * 60_000L
     data class Context(val messages: List<ChatMemoryMessage>, val currentOnly: Boolean, val reason: String)
 
-    private fun currentReason(incoming: String, contact: String): String? {
+    internal fun currentReason(incoming: String, contact: String): String? {
         val text = AiChatStylePolicy.intentText(incoming)
         val correctingName = contact.isNotBlank() &&
             Regex("^我(?:就是|才是|是)\\s*${Regex.escape(contact)}[啊呀呢喵]*$").matches(text)

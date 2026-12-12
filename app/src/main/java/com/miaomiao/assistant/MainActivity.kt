@@ -43,6 +43,7 @@ import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileOutputStream
 import com.miaomiao.assistant.config.AppConfig
+import com.miaomiao.assistant.config.ModeLists
 import com.miaomiao.assistant.config.MatchMode
 import com.miaomiao.assistant.config.ReplacementRule
 import com.miaomiao.assistant.config.ReplyRule
@@ -166,6 +167,17 @@ class MainActivity : Activity() {
     private lateinit var cbAiPrivateOnly: CheckBox
     private lateinit var cbAiFallback: CheckBox
     private lateinit var cbAiGroupWhitelistOnly: CheckBox
+    private val listFields = mutableMapOf<Pair<Boolean, Int>, Pair<CheckBox, CheckBox>>()
+
+    private fun listRow(group: Boolean, mode: Int, label: String) = LinearLayout(this).apply {
+        gravity = Gravity.CENTER_VERTICAL
+        val white = checkBox("白名单").apply { contentDescription = "$label 遵循白名单" }
+        val black = checkBox("黑名单").apply { contentDescription = "$label 遵循黑名单" }
+        addView(TextView(context).apply { text = label }, LinearLayout.LayoutParams(0, -2, 1f))
+        addView(white)
+        addView(black)
+        listFields[group to mode] = white to black
+    }
     private lateinit var etAiGroupWhitelist: EditText
     private lateinit var etAiGroupBlacklist: EditText
     private lateinit var etAiGroupCooldown: EditText
@@ -981,7 +993,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(4), 0, 0)
         }
         p.addView(replyRulesPolicyWarning)
-        p.addView(hint("推荐保持默认：规则和备用话术跟随 AI 群名单。开启名单限制且名单为空时，不回复任何群；选「不限制」会让规则和备用话术独立于 AI 名单运行。"))
+        p.addView(hint("跟随名单时，规则与备用话术遵守群黑名单和独立的规则白名单开关。选「不限制」仍受当前回复模式的通用名单约束。"))
         ratePage.addView(sectionTitle("回复间隔"))
         ratePage.addView(rowEdit("同一会话两次回复的间隔（秒）", "默认 3 秒；同一批未读合并处理，新来信继续检查", 1) { etCooldown = it })
         p = rulesPage
@@ -1028,16 +1040,25 @@ class MainActivity : Activity() {
         val advancedModes = (0 until aiModeGroup.childCount).map { aiModeGroup.getChildAt(it) }.filter { (it.tag as? Int) in listOf(0, 2, 3) }
         advancedModes.forEach { it.visibility = if (cfg.replyMode in 0..3 && cfg.replyMode != 1) View.VISIBLE else View.GONE }
         p.addView(aiModeGroup)
+        p.addView(sectionTitle("各模式遵循的通用名单"))
+        p.addView(hint("名单内容在安全设置中共用。取消勾选只对该模式生效，可能扩大回复范围；群聊另有群名单。"))
+        val legacyRows = mutableListOf<View>()
+        for (mode in ModeLists.replyModes) {
+            val label = if (mode == 0) "仅规则（兼容）" else com.miaomiao.assistant.core.ReplyModePolicy.label(mode)
+            val row = listRow(false, mode, label)
+            advancedModes.firstOrNull { it.tag == mode }?.let { row.visibility = it.visibility; legacyRows.add(row) }
+            p.addView(row)
+        }
         p.addView(Button(this).apply {
             text = "高级：显示／隐藏旧回复模式"
-            setOnClickListener { advancedModes.forEach { it.visibility = if (it.visibility == View.VISIBLE) View.GONE else View.VISIBLE } }
+            setOnClickListener { (advancedModes + legacyRows).forEach { it.visibility = if (it.visibility == View.VISIBLE) View.GONE else View.VISIBLE } }
         })
         aiModeGroup.setOnCheckedChangeListener { _, _ ->
             refreshAutoReplyOverview()
             refreshModeFields()
         }
         cbAllowNetwork.setOnCheckedChangeListener { _, _ -> refreshAutoReplyOverview() }
-        p.addView(hint("AI 自动回复只用 AI：规则和备用话术都不参与发送；请求失败、预算不足或服务不可用时本条不回。规则+改写不联网；全部关闭暂停自动回复与消息改写，原配置保留。旧模式可在高级选项中继续使用。\n不管选哪个模式，回复前都会先检查安全项：敏感词、黑名单、回复范围、间隔和次数上限。\n规则优先：先看有没有匹配上的回复规则，没有才问 AI。\nAI 优先：先问 AI，AI 用不了或请求失败时，改用匹配上的回复规则。\n回复规则决定「说什么」，安全项决定「能不能回」，两者各管各的。"))
+        p.addView(hint("AI 自动回复只用 AI：规则和备用话术都不参与发送；请求失败、预算不足或服务不可用时本条不回。规则+改写不联网；全部关闭暂停自动回复与消息改写，原配置保留。旧模式可在高级选项中继续使用。\n不管选哪个模式，回复前都会先检查安全项：敏感词、该模式勾选的名单、回复范围、间隔和次数上限。\n规则优先：先看有没有匹配上的回复规则，没有才问 AI。\nAI 优先：先问 AI，AI 用不了或请求失败时，改用匹配上的回复规则。\n回复规则决定「说什么」，安全项决定「能不能回」，两者各管各的。"))
     // COMMON-END: ui.reply-modes
         groupsPage.addView(checkBox("AI 只用于私聊（默认开；想让它进群，先关掉这一项）").also { cbAiPrivateOnly = it })
         p = groupsPage
@@ -1052,14 +1073,8 @@ class MainActivity : Activity() {
         aiGroupModeGroup.setOnCheckedChangeListener { _, _ ->
             val unrestricted = (aiGroupModeGroup.findViewById<RadioButton>(aiGroupModeGroup.checkedRadioButtonId)?.tag as? Int) == GroupReplyPolicy.UNRESTRICTED
             if (unrestricted && ::cbAiPrivateOnly.isInitialized) cbAiPrivateOnly.isChecked = false
-            if (::cbAiGroupWhitelistOnly.isInitialized) cbAiGroupWhitelistOnly.isEnabled = !unrestricted
-            if (::etAiGroupWhitelist.isInitialized) {
-                etAiGroupWhitelist.isEnabled = !unrestricted
-                etAiGroupWhitelist.hint = if (unrestricted) "无限制模式不使用此名单；黑名单仍生效（已填名单保留）"
-                    else "打开上面的限制后生效；留空＝AI 不进任何群"
-            }
         }
-        p.addView(hint("无限制＝所有群的普通文字都可触发 AI，忽略 AI 群白名单和保守/标准参与策略；不会自动修改名单内容。AI 黑名单、总回复范围、规则优先、费用预算和发送限频仍生效，图片/表情不会猜图回复。次数限制请到「限频与失败」设置，小时上限填 0 表示不限次数。只把「群规则」改成不限制，不会放开 AI。"))
+        p.addView(hint("无限制只放开参与策略，默认不要求群白名单。所选名单、回复范围、费用预算和发送限频仍生效。"))
     // COMMON-END: ui.group-mode
     // COMMON-BEGIN: ui.group-participation
         p.addView(sectionTitle("群聊参与策略"))
@@ -1085,10 +1100,12 @@ class MainActivity : Activity() {
         p.addView(hint("先定位 @ 原消息，需要时先用 QQ 原生入口定位屏外 @，再最多上翻六屏／十秒；找不到会短暂保留再试一次，不拿旧预览冒充正文。只回 @ 模式仍严格只回 @。标准策略不再见未读就答；队形只复制不超过 80 字的原文，支持换行，不跟纯数字、+1、单表情，三分钟最多一次，同文十分钟不重复。同一已确认成员两分钟内呼叫后的‘怎么不理人’可承接：距上次回复至少 30 秒，同句五分钟只回一次，仍受防刷屏和小时上限限制。插话只在启用群名单限制时生效，热聊概率 15%，距上次插话至少 90 秒、距上次 AI 至少 60 秒，同时遵守更长的自设间隔，独立每小时两次。群聊 AI 一次发完整；规则和固定备用话术不占群 AI 次数，仍受全局发送限制。"))
         p.addView(hint("请填写下方自己的 QQ 昵称。留空时，只有 QQ 列表 @ 标记或原生定位确认过的单一昵称，才能在本次挂机的同一群内继续识别；不会把 @ 其他成员当作叫你。人格名、自称和大肥鱼别名可作普通点名，不绕过只回 @ 模式。"))
     // COMMON-END: ui.group-participation
-        p.addView(checkBox("启用群名单限制（只允许下面名单里的群使用 AI）").also { cbAiGroupWhitelistOnly = it })
-        p.addView(rowEdit("允许使用 AI 的群名单（每行一个群名）", "打开上面的限制后生效；留空＝AI 不进任何群", 3) { etAiGroupWhitelist = it })
-        p.addView(hint("除「无限制」外，“群聊方式”和“群名单限制”同时生效。「无限制」只忽略 AI 白名单；黑名单始终生效，规则与备用话术继续遵守各自策略。"))
-        p.addView(rowEdit("AI 不进这些群（每行一个群名）", "这里的群 AI 绝对不回，优先级最高", 3) { etAiGroupBlacklist = it })
+        p.addView(sectionTitle("各群聊方式遵循的群名单"))
+        for (mode in ModeLists.groupModes) p.addView(listRow(true, mode, GroupReplyPolicy.modeLabel(mode).substringBefore('（')))
+        p.addView(hint("勾选群白名单但名单为空时，不回复任何群。两项同时勾选时，黑名单优先。取消黑名单可能让 AI 回复已屏蔽的群。"))
+        p.addView(checkBox("规则和备用话术跟随名单时也限制群白名单").also { cbAiGroupWhitelistOnly = it })
+        p.addView(rowEdit("群白名单（每行一个群名）", "仅对勾选白名单的方式生效", 3) { etAiGroupWhitelist = it })
+        p.addView(rowEdit("群黑名单（每行一个群名）", "勾选黑名单的方式不回复这些群", 3) { etAiGroupBlacklist = it })
         p.addView(rowEdit("自己的 QQ 昵称", "用来判断群里有没有人 @ 你", 1) { etMyNickname = it })
         p = ratePage
         p.addView(rowEdit("同群 AI 回复的基础间隔（秒）", "默认 3；与下方防刷屏间隔同时生效，实际取较长值", 1) { etAiGroupCooldown = it })
@@ -1540,6 +1557,11 @@ class MainActivity : Activity() {
             }
         }
         if (::cbAiGroupWhitelistOnly.isInitialized) cbAiGroupWhitelistOnly.isChecked = cfg.aiGroupWhitelistOnly
+        listFields.forEach { (id, boxes) ->
+            val lists = cfg.modeLists(id.first, id.second)
+            boxes.first.isChecked = lists.white
+            boxes.second.isChecked = lists.black
+        }
         if (::etAiGroupWhitelist.isInitialized) etAiGroupWhitelist.setText(cfg.aiGroupWhitelist.joinToString("\n"))
         if (::etAiGroupBlacklist.isInitialized) etAiGroupBlacklist.setText(cfg.aiGroupBlacklist.joinToString("\n"))
     // COMMON-BEGIN: ui.group-load
@@ -1710,6 +1732,9 @@ class MainActivity : Activity() {
             }
         }
         if (::cbAiGroupWhitelistOnly.isInitialized) cfg.aiGroupWhitelistOnly = cbAiGroupWhitelistOnly.isChecked
+        listFields.forEach { (id, boxes) ->
+            cfg.saveModeLists(ModeLists.key(id.first, id.second), ModeLists(boxes.first.isChecked, boxes.second.isChecked))
+        }
         if (::etAiGroupWhitelist.isInitialized) {
             cfg.aiGroupWhitelist = normalizeMultilineLines(etAiGroupWhitelist.text.toString())
             setTextIfChanged(etAiGroupWhitelist, cfg.aiGroupWhitelist.joinToString("\n"))
@@ -2226,15 +2251,15 @@ class MainActivity : Activity() {
             HistoryLog.add("一键启动：无障碍服务未连接；助手已记录运行态，连接后会自动接管")
         }
     // COMMON-BEGIN: ui.group-startup
-        if (cfg.aiGroupMode > 0 && GroupReplyPolicy.restrictToWhitelist(cfg.aiGroupMode, cfg.aiGroupWhitelistOnly) && cfg.replyRulesInGroupMode == 0) {
+        if (cfg.aiGroupMode > 0 && cfg.groupLists.white && cfg.replyRulesInGroupMode == 0) {
             HistoryLog.add("⚠ 群聊回复规则策略=不限制，规则可能回复非白名单群")
         }
         HistoryLog.add("一键启动：组合＝${startupSummary()}")
         val replyPersona = PersonaProvider.reply(cfg)
         HistoryLog.add("AI 启动状态：自然分条=${if (cfg.aiMultiBubble) "开" else "关"}；可调用=${if (AiReply.ready(cfg)) "是" else "否"}；人格=${replyPersona.name}；" +
             "吐槽档位=${com.miaomiao.assistant.core.BanterPolicy.label(cfg.aiBanterLevel)}(${cfg.aiBanterLevel})；" +
-            "继承改写人格=${if (cfg.aiPersonaInheritMain) "开" else "关"}；AI 群聊=${GroupReplyPolicy.modeLabel(cfg.aiGroupMode)}；群名单限制=${if (GroupReplyPolicy.restrictToWhitelist(cfg.aiGroupMode, cfg.aiGroupWhitelistOnly)) "开" else "关（或无限制模式忽略）"}；" +
-            "AI 白名单=${if (cfg.aiGroupMode == GroupReplyPolicy.UNRESTRICTED) "不使用（无限制模式，保存 ${cfg.aiGroupWhitelist.size} 个）" else "${cfg.aiGroupWhitelist.size} 个"}；群规则策略=${cfg.replyRulesInGroupMode}")
+            "继承改写人格=${if (cfg.aiPersonaInheritMain) "开" else "关"}；AI 群聊=${GroupReplyPolicy.modeLabel(cfg.aiGroupMode)}；" +
+            "通用白/黑=${cfg.replyLists.white}/${cfg.replyLists.black}；群白/黑=${cfg.groupLists.white}/${cfg.groupLists.black}；群规则策略=${cfg.replyRulesInGroupMode}")
     // COMMON-END: ui.group-startup
         val memoryProfiles = ChatMemoryStore.allProfiles(cfg)
         HistoryLog.add("聊天记忆启动状态：总开关=${if (cfg.aiMemoryEnabled) "开" else "关"}；" +

@@ -494,6 +494,7 @@ class ChatMonitor {
     private var aiReadyCache = false
     private var aiGroupModeCache = 0
     private var aiGroupWhitelistOnlyCache = true
+    private var groupListsCache = com.miaomiao.assistant.config.ModeLists.BOTH
     private var aiGroupWhitelistCache: List<String> = emptyList()
     private var aiGroupBlacklistCache: List<String> = emptyList()
     private var replyRulesInGroupModeCache = 1
@@ -522,6 +523,7 @@ class ChatMonitor {
         aiReadyCache = AiReply.ready(cfg)
         aiGroupModeCache = cfg.aiGroupMode
         aiGroupWhitelistOnlyCache = cfg.aiGroupWhitelistOnly
+        groupListsCache = cfg.groupLists
         aiGroupWhitelistCache = cfg.aiGroupWhitelist
         aiGroupBlacklistCache = cfg.aiGroupBlacklist
         replyRulesInGroupModeCache = cfg.replyRulesInGroupMode
@@ -935,8 +937,8 @@ class ChatMonitor {
         if (started) { lastReplyAt = now; waitSendBeforeLeaving = true; replyHandoff.reset() }
         if (!started && cfg.replyMode in 3..4 && AiReply.ready(cfg) &&
             GroupReplyRuntime.formationTurn(cfg, r.chatName, now) != null) {
-            val gate = GroupReplyRuntime.replies.check(r.chatName, cfg.aiGroupBlacklist, cfg.aiGroupWhitelist,
-                cfg.aiGroupWhitelistOnly, now, cfg.aiGroupCooldownSec, cfg.aiGroupFloodGuardSec, cfg.aiGroupMaxPerHour)
+            val gate = GroupReplyRuntime.replies.check(r.chatName, cfg.activeGroupBlacklist, cfg.aiGroupWhitelist,
+                cfg.groupLists.white, now, cfg.aiGroupCooldownSec, cfg.aiGroupFloodGuardSec, cfg.aiGroupMaxPerHour)
             val wait = maxOf(AutoReplyEngine.replyCooldownRemainingMs(cfg, r.chatName, now), gate.retryAfterSec * 1000)
             if ((gate.allowed || gate.gate in setOf(AiGroupGate.Gate.COOLDOWN, AiGroupGate.Gate.FLOOD)) && wait in 1..10_000) {
                 // Do not leave after the normal 1.5s handoff and lose a ready formation
@@ -3115,7 +3117,8 @@ class ChatMonitor {
         if (name.isBlank() || (manualVerdict(name) ?: rememberedVerdict(name)) != true) return null
         return GroupReplyPolicy.listSkipReason(name, replyModeCache >= 2 && aiReadyCache, aiGroupModeCache,
             replyRulesInGroupModeCache, aiGroupWhitelistOnlyCache, aiGroupWhitelistCache, aiGroupBlacklistCache,
-            MentionDetector.hasEvidence(row.mentionEvidenceText, MentionDetector.nicknameForChat(name, myNicknameCache)))
+            MentionDetector.hasEvidence(row.mentionEvidenceText, MentionDetector.nicknameForChat(name, myNicknameCache)),
+            groupListsCache.white, groupListsCache.black, ReplyModePolicy.allowsLocalReply(replyModeCache))
     }
     // COMMON-END: monitor.group-list-filter
 

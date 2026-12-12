@@ -224,11 +224,11 @@ class GroupConversationSamples {
             val observed = contextVisible.getOrNull(viewportIndex)
             val enriched = if (sameContext && message.sender == null && observed != null &&
                 message.text == observed.second && message.outgoing == observed.third) observed.first else message.sender
-            message.copy(sender = enriched, isNew = false)
+            message.copy(sender = enriched, isNew = sameContext && message.isNew)
         }
         entry.context.clear()
         if (!shouldRebuild) aged.forEach { entry.context.addLast(it) }
-        entry.rebuilt = shouldRebuild
+        entry.rebuilt = shouldRebuild || (sameContext && entry.rebuilt)
         contextFresh.forEach { (sender, text, outgoing) ->
             val known = if (shouldRebuild) previousContext.filter {
                 it.sender == sender && it.text == text && it.outgoing == outgoing

@@ -5,7 +5,7 @@ object GroupObservedContext {
     const val MAX_MESSAGES = 20
     const val MAX_CHARS = 1800
     private const val GROUP_MEMORY_WINDOW_MS = 10 * 60_000L
-    private val quotePrefix = Regex("^(.{1,24}?)[:：]\\s+(?=\\S)")
+    private val quotePrefix = Regex("^(?:回复\\s+)?([^:：\\r\\n]{1,40}?)(?:：\\s*|:\\s+)(?=\\S)")
     private val imageQuestion = Regex("图里|图片|照片|这是谁|这是什么|这个是谁|这个是什么")
     data class Snapshot(val messages: List<GroupConversationSamples.Message>, val attempted: Int = 0, val reason: String = "已定位来信",
                         val observedAt: Long = 0L, val sender: String? = null, val recipient: String? = null,
@@ -55,7 +55,7 @@ object GroupObservedContext {
     }
 
     fun data(snapshot: Snapshot): String {
-        val knownSpeakers = snapshot.messages.mapNotNull { GroupSpeakerPolicy.cleanName(it.sender) }.toSet()
+        val knownSpeakers = (snapshot.messages.mapNotNull { GroupSpeakerPolicy.cleanName(it.sender) } + listOfNotNull(snapshot.sender)).toSet()
         return StructuredJson.encode(snapshot.messages.mapIndexed { index, message ->
             val quote = quotePrefix.find(message.text)?.takeIf { match ->
                 match.groupValues[1] in knownSpeakers && match.groupValues[1] != message.sender
@@ -63,6 +63,7 @@ object GroupObservedContext {
             val body = if (quote != null) message.text.substring(quote.range.last + 1) else message.text
             linkedMapOf("i" to index + 1, "s" to message.sender, "self" to message.outgoing,
                 "to" to (MentionDetector.singleRecipient(body) ?: quote?.groupValues?.get(1)),
+                "sameSpeaker" to (!message.outgoing && snapshot.sender != null && message.sender == snapshot.sender),
                 "new" to message.isNew, "age" to ((snapshot.observedAt - message.at).coerceIn(0, 120_000) / 1000),
                 "t" to if (MessageDescriptionParser.pureMediaPreview(body) != null) "[媒体占位：未看到画面]" else body)
         })
