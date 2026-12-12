@@ -117,6 +117,30 @@ object QqPageEvidence {
         return dynamicHome || momentHome
     }
 
+    private val mutedComposer = Regex("被群主/管理员禁言(?:\\d+(?:天|小时|分钟|秒)(?:\\s*\\d+(?:天|小时|分钟|秒))*)?")
+
+    /** QQ replaces the composer with a centered system notice while the account is muted. */
+    fun isMutedChat(
+        nodes: List<ChatPageReader.Node>, width: Int, height: Int, allowOccluded: Boolean = false
+    ): Boolean {
+        if (width <= 0 || height <= 0) return false
+        val visible = nodes.filter { (it.visible || allowOccluded) && it.bounds.isOnScreen(width, height) }
+        val hasChatBack = visible.any {
+            it.bounds.bottom <= height * 0.18f && it.bounds.right <= width * 0.15f &&
+                resourceIdMatches(it.resourceId, "ivTitleBtnLeft") && it.description.startsWith("返回消息")
+        }
+        val hasChatSettings = visible.any {
+            it.bounds.bottom <= height * 0.18f && it.bounds.left >= width * 0.80f &&
+                it.description == "聊天设置"
+        }
+        return hasChatBack && hasChatSettings && visible.any {
+            val b = it.bounds
+            it.resourceId.isBlank() && b.top >= height * 0.82f && b.bottom - b.top < height * 0.10f &&
+                kotlin.math.abs((b.left + b.right) / 2 - width / 2) <= width * 0.08f &&
+                mutedComposer.matches(it.text.ifBlank { it.description }.trim())
+        }
+    }
+
     internal fun chatNodes(snapshot: Snapshot): List<ChatPageReader.Node> {
         val indices = snapshot.nodes.mapIndexed { index, node -> node.number to index }.toMap()
         return snapshot.nodes.map { node ->

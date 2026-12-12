@@ -91,6 +91,17 @@ class GroupObservedContextTest {
         assertEquals(listOf("当前"), samples.context("群", 2000).map { it.text })
     }
 
+    @Test fun shortUnreadPageCanRefreshContextAfterAnUnrelatedPartialRead() {
+        val samples = GroupConversationSamples()
+        samples.observe("群", listOf(bubble("旧正文")), 1080, 2344, 1000)
+        val page = listOf(bubble("刚才的话"), bubble("什么意思", "乙", 900))
+        samples.observe("群", page, 1080, 2344, 2000)
+        assertEquals(listOf("旧正文"), samples.context("群", 2000).map { it.text })
+        samples.observe("群", page, 1080, 2344, 3000, unread = 1)
+        val snapshot = GroupObservedContext.snapshot(samples.context("群", 3000), "什么意思", "乙", 3000)
+        assertEquals(listOf("刚才的话"), snapshot.messages.map { it.text })
+    }
+
     @Test fun otherGroupsAndClearedMemoryCannotLeakObservations() {
         val samples = GroupConversationSamples()
         samples.observe("群", listOf(bubble("前文")), 1080, 2344, 1000)
@@ -198,11 +209,21 @@ class GroupObservedContextTest {
     @Test fun groupMemoryDoesNotRetrieveOldOtherMembersTopics() {
         fun turn(name: String, at: Long) = listOf(ChatMemoryMessage("user", GroupSpeakerPolicy.memoryText("上次的画", name), at),
             ChatMemoryMessage("assistant", "旧回复$name", at))
-        val history = turn("甲", 1000) + turn("乙", 2000) + turn("丙", 190000)
-        assertEquals(2, GroupObservedContext.history(history, "太贪吃了", "乙", null, 200000).size)
-        val recalled = GroupObservedContext.history(history, "还记得上次的画吗", "乙", null, 200000)
-        assertEquals(listOf("乙", "丙"), recalled.filter { it.role == "user" }.map { GroupObservedContext.memorySpeaker(it.text) })
-        assertEquals(2, GroupObservedContext.history(history, "还记得上次的画吗", null, null, 200000).size)
+        val history = turn("甲", 1000) + turn("乙", 2000) + turn("丁", 400000) + turn("丙", 690000)
+        assertEquals(4, GroupObservedContext.history(history, "太贪吃了", "乙", null, 700000).size)
+        val recalled = GroupObservedContext.history(history, "还记得上次的画吗", "乙", null, 700000)
+        assertEquals(listOf("乙", "丁", "丙"), recalled.filter { it.role == "user" }.map { GroupObservedContext.memorySpeaker(it.text) })
+        assertEquals(4, GroupObservedContext.history(history, "还记得上次的画吗", null, null, 700000).size)
+    }
+
+    @Test fun quotePrefixRequiresKnownSpeaker() {
+        val snapshot = GroupObservedContext.Snapshot(listOf(message("前文", "甲"), message("甲: 回复正文", "乙"),
+            message("注意: 保留原文", "乙")), observedAt = 2000)
+        val rows = StructuredJson.parse(GroupObservedContext.data(snapshot)) as List<*>
+        assertEquals("甲", (rows[1] as Map<*, *>)["to"])
+        assertEquals("回复正文", (rows[1] as Map<*, *>)["t"])
+        assertNull((rows[2] as Map<*, *>)["to"])
+        assertEquals("注意: 保留原文", (rows[2] as Map<*, *>)["t"])
     }
 
     @Test fun groupMemoryDeduplicatesAttributedUsersAndOurVisibleReplies() {

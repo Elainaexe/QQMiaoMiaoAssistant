@@ -9,7 +9,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
-import android.os.Environment
 import android.os.PowerManager
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
@@ -328,55 +327,6 @@ internal fun MainActivity.installApk(apk: File) {
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     runCatching { startActivity(intent) }
-}
-
-/** 本地 APK 覆盖更新：扫描 Download 目录里属于本 App 的 APK，选最新版本安装（无需联网） */
-internal fun MainActivity.localUpdateDialog() {
-    val current = runCatching { packageManager.getPackageInfo(packageName, 0) }.getOrNull()
-    val curStr = "v${current?.versionName ?: "?"}"
-    val candidates = runCatching {
-        val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
-        (dir.listFiles { f -> f.isFile && f.name.endsWith(".apk", ignoreCase = true) } ?: emptyArray())
-            .mapNotNull { f ->
-                val info = packageManager.getPackageArchiveInfo(f.absolutePath, 0) ?: return@mapNotNull null
-                if (info.packageName != packageName) null
-                else Triple(f, info.versionName ?: "?", info.versionCode)
-            }
-            .sortedByDescending { it.third }
-    }.getOrElse { emptyList() }
-
-    if (candidates.isEmpty()) {
-        HistoryLog.add("本地更新：Download 里没找到本 App 的安装包（当前 $curStr）")
-        com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
-            .setTitle("没找到本地更新包")
-            .setMessage("把新版本安装包放到手机的「Download/下载」目录，\n再点这里就能覆盖升级。\n\n当前版本：$curStr")
-            .setPositiveButton("好", null)
-            .show()
-        return
-    }
-    val newest = candidates.first()
-    val msg = buildString {
-        append("当前版本：").append(curStr).append('\n')
-        append("在 Download 找到 ").append(candidates.size).append(" 个本 App 安装包：\n")
-        candidates.take(6).forEach { append("· ").append(it.first.name).append(" → v").append(it.second).append("(").append(it.third).append(")\n") }
-        append("\n将安装最新：v").append(newest.second).append("（").append(newest.third).append("）")
-    }
-    HistoryLog.add("本地更新：找到 ${candidates.size} 个安装包，最新 v${newest.second}(${newest.third})")
-    com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
-        .setTitle("本地覆盖更新")
-        .setMessage(msg)
-        .setPositiveButton("安装") { _, _ ->
-            val cacheApk = runCatching {
-                val d = File(cacheDir, "apk"); if (!d.exists()) d.mkdirs()
-                val out = File(d, "update.apk")
-                newest.first.copyTo(out, overwrite = true)
-                out
-            }.getOrNull()
-            if (cacheApk != null) installApk(cacheApk)
-            else Toast.makeText(this, "复制更新包失败", Toast.LENGTH_SHORT).show()
-        }
-        .setNegativeButton("取消", null)
-        .show()
 }
 
 internal fun MainActivity.isAccessibilityServiceEnabled(): Boolean {

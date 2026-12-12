@@ -828,6 +828,17 @@ object AutoReplyEngine {
     fun replyCooldownRemainingMs(cfg: AppConfig, chat: String, now: Long = System.currentTimeMillis()): Long =
         ReplyHandoffPolicy.cooldownRemainingMs(lastReplyByChat[normalizeChat(chat)], cfg.replyCooldownSec, now)
 
+    /** Short AI-group flood guard is also checked before the monitor consumes unread evidence. */
+    fun incomingReplyWaitMs(cfg: AppConfig, chat: String, isGroup: Boolean?, now: Long): Long {
+        val standardWait = replyCooldownRemainingMs(cfg, chat, now)
+        if (isGroup != true || cfg.replyMode != ReplyModePolicy.AI_ONLY || !cfg.aiEnabled || cfg.aiGroupMode == 0)
+            return standardWait
+        GroupReplyRuntime.load(cfg)
+        val since = aiGroupGate.sinceLastSent(normalizeChat(chat), now)
+        val floodWait = (cfg.aiGroupFloodGuardSec.coerceAtLeast(0) * 1000L - since).coerceAtLeast(0L)
+        return maxOf(standardWait, floodWait.takeIf { it <= 10_000 } ?: 0L)
+    }
+
     /** 记录一次已排队的回复，防止发送延迟期间同一消息重复排队。 */
     private fun markChatReplyTime(chat: String) {
         lastReplyByChat[chat] = System.currentTimeMillis()
@@ -975,6 +986,7 @@ object AutoReplyEngine {
         if (addressedToMe) HistoryLog.add("AI 回复@[$chat]：" +
             (mention.appliedName?.let { "@$it（手动文本）" } ?: "未添加：${mention.skipReason}"))
     // COMMON-END: engine.mention-send-plan
+        if (parts.isNotEmpty()) HistoryLog.add("准备发送[$chat]（最终文本）：${parts.joinToString(" / ")}")
         val sent = mutableListOf<String>()
         if (parts.size > 1) {
             svc.beginReplyBatch(runId)
@@ -994,6 +1006,7 @@ object AutoReplyEngine {
             svc.endReplyBatch(runId)
             if (saved > 0) HistoryLog.add("AI 续接[$chat]：已点击发送 ${sent.size} 条，剩余 $saved 条已作为未发送草稿留给下一轮重写；不自动补发旧内容")
             if (parts.size > 1) HistoryLog.add("AI 多气泡[$chat]：发送点击成功 ${sent.size}/${parts.size}；剩余 ${parts.size - sent.size} 条未发送；原因=${reason ?: "流程完成"}；记忆仅保存已发送部分，不自动补发")
+            if (sent.isEmpty()) HistoryLog.add("AI 回复结束[$chat]：未发送；${reason ?: "没有可发送正文"}")
             onFinished(sent.joinToString("\n"))
         }
         fun send(index: Int) {

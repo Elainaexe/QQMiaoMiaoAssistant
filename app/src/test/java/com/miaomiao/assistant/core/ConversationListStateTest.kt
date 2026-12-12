@@ -31,6 +31,18 @@ class ConversationListStateTest {
             assertNotEquals(privateRow.key, channel.key)
         }
     }
+    @Test fun refreshingTheHandledChatDoesNotLoseOtherRowsChanges() {
+        val state = ConversationListState()
+        val quiet = ConversationListState.Row("低活跃群", "旧预览")
+        state.seed(privateRow)
+        state.seed(quiet)
+        val changed = quiet.copy(preview = "刚到了新消息")
+        state.seed(changed)
+        state.forget(privateRow.name)
+        assertTrue(state.changed(changed))
+        assertFalse(state.changed(privateRow.copy(preview = "刚发送的回复")))
+    }
+
     @Test fun realNewPrivateMessageReleasesCooldownWithoutWaitingThreeMinutes() {
         val state = ConversationListState()
         state.remember(privateRow)

@@ -33,13 +33,13 @@ class ChatMonitor {
     private val announcementRecovery = QqAnnouncementRecovery()
     private val pageRecovery = QqPageRecoveryPolicy()
     private val pageDiagnostics = linkedMapOf<String, Long>()
+    private val mutedChatsUntil = linkedMapOf<String, Long>()
 
     fun reservePageRecoveryExitCorrection(): Boolean = pageRecovery.reserveExitCorrection(android.os.SystemClock.elapsedRealtime())
 
     // COMMON-BEGIN: monitor.announcement-recovery
     /** 不点“已读/同意”，有界返回后重新采样，保留刚点开的会话上下文。 */
-    private fun handleAnnouncement(svc: QQAccessibilityService, root: AccessibilityNodeInfo, now: Long): Boolean {
-        val evidence = svc.announcementEvidence(root)
+    private fun handleAnnouncement(svc: QQAccessibilityService, evidence: String?, now: Long): Boolean {
         val step = announcementRecovery.observe(evidence != null, now)
         if (evidence == null) {
             if (step.recovered) {
@@ -99,14 +99,8 @@ class ChatMonitor {
          */
         const val MARK_READ = "标为已读"
 
-        /** 常规快扫前几行；前排没有可处理的未读时立刻深扫当前屏幕。 */
-        const val FAST_SCAN_ROWS = 5
-
-        /** 每隔这么久做一次全表扫描（毫秒） */
-        const val FULL_SCAN_EVERY_MS = 10_000L
-
-        /** 快照比对只针对最上面这几行（必须 <= FAST_SCAN_ROWS，且固定不变，否则下标会错位） */
-        const val SNAPSHOT_ROWS = FAST_SCAN_ROWS
+        /** 建立基线时只取前几行，避免列表末尾的加载变化拖住基线。 */
+        const val SNAPSHOT_ROWS = 5
 
         /** 同一行最多尝试几次（= 几种点击策略），超过就拉黑，避免在回不了的会话上死循环 */
         const val MAX_ROW_TRIES = 7
@@ -134,8 +128,8 @@ class ChatMonitor {
         /** 开挂机后这段时间内如果 QQ 还停在聊天页，先拉回消息列表，别当成新消息误回（毫秒） */
         const val STARTUP_NAV_MS = 9000L
 
-        /** 会话列表出现后先等这么久再点第一行，避开 QQ 的切页动画/行复用（毫秒） */
-        const val LIST_SETTLE_MS = 1500L
+        /** 留出一轮心跳让列表完成渲染，点击前仍要刷新并校验行。 */
+        const val LIST_SETTLE_MS = 750L
 
         /** 息屏挂机：在聊天页停留这么久还没有新消息，就强制回消息列表（毫秒） */
         const val CHAT_IDLE_NAV_MS = 12000L
@@ -369,7 +363,7 @@ class ChatMonitor {
             return false
         }
         rows.forEach { if (it !== target) it.node.recycle() }
-        // 列表刚出现的前 1.5 秒不点：QQ 还在动画/复用行，点下去会点空（实测"点进去没到聊天页"）
+        // 给切页动画留出一轮心跳，下面再校验节点是否仍属于同一会话。
         if (now - listFirstRowAt < LIST_SETTLE_MS) {
             target.node.recycle()
             return false
@@ -489,7 +483,6 @@ class ChatMonitor {
     private var whiteListCache: List<String> = emptyList()
 
     /** "往深了扫"日志的限流时刻 */
-    private var lastDeepScanLogAt = 0L
     private var lastUnreadDiagAt = 0L
     private var lastUnreadDiagSummary = ""
     private var noCandidateBackoffUntil = 0L
@@ -631,7 +624,6 @@ class ChatMonitor {
     private val loggedJunkKeys = mutableSetOf<String>()
 
     /** 息屏挂机：上次做全表扫描的时刻（两次之间只扫最上面几行，省开销） */
-    private var lastFullScanAt = 0L
 
     /** 息屏挂机：上一次"暂停原因"及其日志时刻（避免每跳都刷同一条） */
     private var lastPauseReason = ""
@@ -752,8 +744,13 @@ class ChatMonitor {
         }
         fun unavailable(text: String) = ReplyWatermark.hasReplied(r.chatName, text) ||
             svc.isRecentAssistantMessage(text, r.chatName) || GroupReplyRuntime.mentionDeferrals.contains(r.chatName, text, now)
+        fun recordSearchFailure(): Boolean {
+            val retry = pendingGroupMentions.failed(r.chatName, now)
+            if (!retry) GroupReplyRuntime.mentionBacklog.searchExhausted(r.chatName, mentionSearchPreview)
+            return retry
+        }
         fun handledFailure(): MentionSearch {
-            pendingGroupMentions.failed(r.chatName, now)
+            recordSearchFailure()
             HistoryLog.add("AI 群 @ 暂缓[${r.chatName}]：定位到已回复或暂缓的原文，返回列表，等待新消息")
             return MentionSearch(failed = true)
         }
@@ -772,7 +769,7 @@ class ChatMonitor {
                 return MentionSearch(bubble = landed, nativeJump = true)
             }
             if (observation.waiting) return MentionSearch(waiting = true)
-            val retry = pendingGroupMentions.failed(r.chatName, now)
+            val retry = recordSearchFailure()
             HistoryLog.add("AI 群 @ 未定位[${r.chatName}]：原生入口仅点击一次，未确认原气泡；节点=$mentionJumpTarget；页面签名=${mentionJumpBefore.hashCode()}→${QqMentionJumpPolicy.signature(r.visibleBubbles).hashCode()}；返回列表，不补点、不继续翻屏；" +
                 if (retry) "保留 60 秒待办，下次重新核验入口" else "两次未定位，同一预览及截断变体十分钟内不再搜索；新 @ 信号可重试")
             return MentionSearch(failed = true)
@@ -852,7 +849,7 @@ class ChatMonitor {
             return MentionSearch(bubble = found)
         }
         GroupMentionPolicy.unsearchableReason(preview, nickname)?.let { reason ->
-            val retry = pendingGroupMentions.failed(r.chatName, now)
+            val retry = recordSearchFailure()
             HistoryLog.add("AI 群 @ 未定位[${r.chatName}]：屏内未命中原因=$reason；缺少可匹配原文，不上翻、不猜屏底消息；" +
                 if (retry) "保留待办，等待 QQ 原生入口或更完整正文" else "两次未定位，同一预览及截断变体十分钟内不再搜索；新 @ 信号可重试")
             return MentionSearch(failed = true)
@@ -914,7 +911,7 @@ class ChatMonitor {
                 return MentionSearch(waiting = true)
             }
         }
-        val retry = pendingGroupMentions.failed(r.chatName, now)
+        val retry = recordSearchFailure()
         HistoryLog.add("AI 群 @ 未定位[${r.chatName}]：已上翻 $mentionSearchPages 屏；${if (retry) "保留 60 秒待办，再试一次" else "两次失败，同一预览及截断变体十分钟内不再翻屏；新 @ 信号可重试"}；不回复屏底其他人的消息")
         return MentionSearch(failed = true)
     }
@@ -1100,6 +1097,7 @@ class ChatMonitor {
         pageRecovery.reset()
         messageListRequiredAfterQqLaunch = false
         pageDiagnostics.clear()
+        mutedChatsUntil.clear()
         listBaselineReady = false
         listState.clear()
         listPending = null
@@ -1138,7 +1136,6 @@ class ChatMonitor {
         classCacheLoaded = false
         scopeLogged = false
         loggedJunkKeys.clear()
-        lastFullScanAt = 0L
         lastUnreadDiagAt = 0L
         lastUnreadDiagSummary = ""
         noCandidateBackoffUntil = 0L
@@ -1231,7 +1228,7 @@ class ChatMonitor {
             root?.recycle()
             return
         }
-        if (root != null && handleAnnouncement(svc, root, System.currentTimeMillis())) {
+        if (root != null && handleAnnouncement(svc, svc.announcementEvidence(root), System.currentTimeMillis())) {
             root.recycle()
             return
         }
@@ -1267,7 +1264,7 @@ class ChatMonitor {
             root?.recycle()
             return
         }
-        if (root != null && handleAnnouncement(svc, root, now)) {
+        if (root != null && handleAnnouncement(svc, svc.announcementEvidence(root), now)) {
             root.recycle()
             return
         }
@@ -1388,7 +1385,11 @@ class ChatMonitor {
                 .map(ReplyIdentity::normalizeChat).toSet()
         ) == ReplyIdentity.normalizeChat(expectedChat)
 
-    private fun scanMessages(svc: QQAccessibilityService, root: AccessibilityNodeInfo?): ScanResult? {
+    private fun scanMessages(
+        svc: QQAccessibilityService,
+        root: AccessibilityNodeInfo?,
+        pageNodes: List<ChatPageReader.Node>? = null
+    ): ScanResult? {
         if (root == null) return null
 
         // 屏幕高度取「可信窗口高度」：root 边界在部分机型/小窗下会拿到 0 或极小值，
@@ -1397,7 +1398,7 @@ class ChatMonitor {
         // 挂机状态机从这里开始全盘跑偏（"时好时坏、总修不干净"的根源之一）。
         val screenHeight = svc.windowHeight(root)
         val screenWidth = svc.windowWidth(root)
-        val captured = ChatPageReader.normalizeForWindow(captureChatNodes(root), screenWidth)
+        val captured = pageNodes ?: svc.capturePageNodes(root)
         val page = ChatPageReader.read(captured, screenWidth, screenHeight, ChatPageReader.Environment(
             FakeScreenOffService.isAlive(), QQAccessibilityService.isQQForeground(),
             QQAccessibilityService.isQQPackage(root.packageName?.toString())
@@ -1565,7 +1566,8 @@ class ChatMonitor {
             return
         }
         try {
-            if (handleAnnouncement(svc, root, now)) return
+            val pageNodes = svc.capturePageNodes(root)
+            if (handleAnnouncement(svc, svc.announcementEvidence(root, pageNodes), now)) return
             if (typeProbe != null) {
                 tickTypeProbe(svc, cfg, root, now)
                 return
@@ -1574,7 +1576,12 @@ class ChatMonitor {
             // 再退回"有没有真正的聊天输入框"。原来只看"下半区有没有可编辑输入框"，
             // root 边界异常时阈值会退化成 0，顶部搜索框就被当成聊天输入框，
             // 于是**消息列表页被误判成聊天页**（回会话名 / 永久卡在错页面）。
-            val page = svc.classifyPage(root)
+            val page = svc.classifyPage(root, pageNodes)
+            if (page != QQAccessibilityService.Page.CHAT &&
+                (svc.isReplyPending() || AutoReplyEngine.isAiPending())) {
+                notePaused("回复处理中，暂缓列表扫描和页面恢复", now)
+                return
+            }
             if (messageListRequiredAfterQqLaunch) {
                 when (page) {
                     QQAccessibilityService.Page.LIST -> {
@@ -1582,7 +1589,7 @@ class ChatMonitor {
                         lastNavHelpAt = 0L
                         HistoryLog.add("自动回复：QQ 已回到前台并位于消息列表，恢复会话扫描")
                     }
-                    QQAccessibilityService.Page.CHAT -> {
+                    QQAccessibilityService.Page.CHAT, QQAccessibilityService.Page.MUTED_CHAT -> {
                         if (now - lastNavHelpAt >= 2500L) {
                             lastNavHelpAt = now
                             HistoryLog.add("自动回复：QQ 从后台重新拉起后停在会话页，先返回消息列表")
@@ -1597,7 +1604,8 @@ class ChatMonitor {
                     }
                 }
             }
-            if (page == QQAccessibilityService.Page.LIST || page == QQAccessibilityService.Page.CHAT) {
+            if (page == QQAccessibilityService.Page.LIST || page == QQAccessibilityService.Page.CHAT ||
+                page == QQAccessibilityService.Page.MUTED_CHAT) {
                 if (pageRecovery.observe(QqPageRecoveryPolicy.Kind.READY, "", android.os.SystemClock.elapsedRealtime()).recovered)
                     HistoryLog.add("页面恢复：已稳定回到 $page，恢复预算重置")
             }
@@ -1623,8 +1631,22 @@ class ChatMonitor {
                         notePaused("后台定时检查已关闭", now)
                         return
                     }
-                    val r = scanMessages(svc, root)
+                    val r = scanMessages(svc, root, pageNodes)
                     if (r == null) tickUnreadableChat(svc, now) else tickInChat(svc, cfg, r, now)
+                }
+                QQAccessibilityService.Page.MUTED_CHAT -> {
+                    if (!openedFromList && !activeDecision.scanList) return
+                    if (now - lastNavHelpAt < 2500L) return
+                    lastNavHelpAt = now
+                    if (openedFromList && pageNodes.any {
+                            it.resourceId.substringAfterLast('/') == "3kc" &&
+                                sameReplyTarget(it.text, lastOpenedName)
+                        }) {
+                        mutedChatsUntil.entries.removeAll { now >= it.value }
+                        mutedChatsUntil[lastOpenedName] = now + 60_000L
+                        HistoryLog.add("自动回复：群「$lastOpenedName」当前禁言，60 秒后再检查，继续处理其他会话")
+                    }
+                    backToList(svc)
                 }
                 // 搜索态/加载中/跳转动画：只导航，绝不点任何节点
                 QQAccessibilityService.Page.UNKNOWN, QQAccessibilityService.Page.PROFILE,
@@ -1750,6 +1772,10 @@ class ChatMonitor {
 
     fun requireMessageListAfterQqLaunch() {
         messageListRequiredAfterQqLaunch = true
+        listScanSchedule.reset()
+        pendingScrollViewportKey = ""
+        scrollBoundary.reset()
+        idleListViewport.reset()
         lastNavHelpAt = 0L
         pageRecovery.reset()
         openedFromList = false
@@ -1964,44 +1990,13 @@ class ChatMonitor {
         // Backoff pauses scrolling only. Keep reading the visible rows so a new
         // message or @ can be handled immediately without a notification bridge.
 
-        // 只扫最上面几行就够了：新消息总在最上面（用户实测与建议一致），
-        // 而"走一遍每行子树"是本模块最贵的操作。每 FULL_SCAN_EVERY_MS 才全表扫一次，
-        // 避免漏掉"排在下面、一直没被点开的未读"。
-        val fullScan = now - lastFullScanAt >= FULL_SCAN_EVERY_MS
-        if (fullScan) lastFullScanAt = now
-        val scanLimit = if (fullScan) Int.MAX_VALUE else FAST_SCAN_ROWS
-
-        var rows = collectConversationRows(svc, root, scanLimit)
-        // 前几行没有可处理的未读时，继续检查本屏其余行。全部会话模式也需要深扫：
-        // 否则排在第 6 行以后的私聊只能碰运气等 10 秒一次的全表扫描。
-        if (!fullScan && !rows.isNullOrEmpty() && rows.size >= FAST_SCAN_ROWS &&
-            rows.none { row ->
-                rejectReason(row, now) == null &&
-                    (row.unreadCount > 0 || QqPendingMessages.matches(row.name))
-            }
-        ) {
-            rows.forEach { it.node.recycle() }
-            val deeper = collectConversationRows(svc, root, Int.MAX_VALUE)
-            if (!deeper.isNullOrEmpty()) {
-                rows = deeper
-                if (now - lastDeepScanLogAt >= 10_000) {
-                    lastDeepScanLogAt = now
-                    // 把"为什么深扫"说清楚：以前一律写"前 5 行都是要跳过的会话"，
-                    // 但实测很多时候根本是"整个列表没有任何未读"，那句话会误导排查方向。
-                    val skipped = rows.take(FAST_SCAN_ROWS).count {
-                        rejectReason(it, now) != null
-                    }
-                    HistoryLog.debug(
-                        "自动回复：前 $FAST_SCAN_ROWS 行没有该回的会话" +
-                            "（其中 $skipped 个已跳过、其余没有未读），已往深了扫到 ${rows.size} 行"
-                    )
-                }
-            }
-        }
+        // 一次读完整个可见视口，避免重复扫前几行，也能及时发现屏幕下方的 @。
+        val rows = collectConversationRows(svc, root)
         if (rows.isNullOrEmpty()) {
             val viewportKey = listViewportKey(emptyList())
             observeListProgress(viewportKey, now)
             if (viewportKey.isNotBlank()) {
+                listScanSchedule.observeViewport(now)
                 if (recoverStalledList(svc, now)) return
                 if (!noteNoCandidate(now)) {
                     scrollConversationList(svc, root, now, viewportKey, "本页会话均被预览过滤")
@@ -2013,7 +2008,7 @@ class ChatMonitor {
             if (now - lastNavHelpAt >= 3500) {
                 lastNavHelpAt = now
                 HistoryLog.add("自动回复：没看到会话列表，试着点底部「消息」拉回来")
-                svc.navigateToMessageList()
+                svc.navigateToMessageList(reselectMessageTab = true)
             }
             // 认不出会话列表：等 6 秒（避开刚拉起 QQ 的加载期）再导出一次节点结构，方便定位
             if (firstNoUnreadAt == 0L) firstNoUnreadAt = now
@@ -2051,8 +2046,6 @@ class ChatMonitor {
             }
         }
 
-        // 只扫最上面几行就够了：新消息总在最上面（用户实测与建议一致），全表扫很费时。
-        // 每 FULL_SCAN_EVERY_MS 才全表扫一次，避免漏掉"排在下面、一直没被点开的未读"。
         val markedCount = rows.count { it.hasMarkRead }
         val descUnreadCount = rows.count { it.unreadCount > 0 }
         val badgeCount = rows.count { it.hasBadge }
@@ -2168,6 +2161,7 @@ class ChatMonitor {
         if (chosenIdx >= 0) {
             noCandidateBackoffUntil = 0L
             pendingScrollViewportKey = ""
+            rows.forEachIndexed { i, row -> if (i != chosenIdx) listState.seed(rowState(row)) }
             val target = rows[chosenIdx]
             val reason = if (pendingIdx >= 0) {
                 "通知命中「${target.name.take(16)}」"
@@ -2511,9 +2505,9 @@ class ChatMonitor {
             }
             if (priority.bubble == null && !mentionEvidence && tryVisibleGroupFormation(svc, cfg, r, now)) return
     // COMMON-END: monitor.formation-before-dispatch
-            if (AutoReplyEngine.replyCooldownRemainingMs(cfg, r.chatName, now) > 0L) {
+            if (AutoReplyEngine.incomingReplyWaitMs(cfg, r.chatName, r.isGroup, now) > 0L) {
                 // Keep the unread row and its type/@ evidence until this turn can run.
-                notePaused("本会话回复间隔未到，保留当前未读会话等待", now)
+                notePaused("本会话回复或群防刷屏间隔未到，保留当前未读会话等待", now)
                 return
             }
 
@@ -2550,6 +2544,7 @@ class ChatMonitor {
             val incomingBaseline = UnreadMessageSelector.visibleIncomingTexts(r.visibleBubbles, r.screenWidth, r.screenHeight)
     // COMMON-BEGIN: monitor.timeline-baseline
             incomingTimeline.reset(r.chatName, incomingBaseline, incomingText)
+            remember(incomingText)
     // COMMON-END: monitor.timeline-baseline
             val already = ReplyWatermark.hasReplied(r.chatName, incomingText, occurrenceId)
             // A list row can briefly expose the assistant's own just-sent text
@@ -2721,17 +2716,17 @@ class ChatMonitor {
         if (busy) {
             // The timeline observes append-only incoming bubbles, including another bubble
             // whose text exactly matches the in-flight message.
-            noteChatIdle(svc, now, r.chatName, r.isGroup)
+            chatIdleSince = 0L
             return
         }
         // Cooldown defers this turn; it must not consume the queue, notification,
         // or seen marker, otherwise the following tick treats it as already handled.
         if (!isSelf && !already && (isNew || hasPending) &&
-            AutoReplyEngine.replyCooldownRemainingMs(cfg, r.chatName, now) > 0L) {
+            AutoReplyEngine.incomingReplyWaitMs(cfg, r.chatName, r.isGroup, now) > 0L) {
             deferredIncoming.offerChat(r.chatName, r.isGroup, incomingText, now, activeIncomingText)
             waitSendBeforeLeaving = true
             replyHandoff.reset()
-            notePaused("本会话回复间隔未到，新来信已保留，稍后继续处理", now)
+            notePaused("本会话回复或群防刷屏间隔未到，新来信已保留，稍后继续处理", now)
             return
         }
         r.allTexts.forEach { remember(it) }
@@ -2788,7 +2783,7 @@ class ChatMonitor {
         val replied = burst != null && ReplyWatermark.hasReplied(chatName, burst.latest, burst.occurrenceIds.last())
         if (burst != null && !replied && unreadBatchAttempts < 2) {
             if (unreadBatchSent && now - lastReplyAt < 2000L) return
-            if (AutoReplyEngine.replyCooldownRemainingMs(cfg, chatName, now) > 0L) return
+            if (AutoReplyEngine.incomingReplyWaitMs(cfg, chatName, isGroup, now) > 0L) return
             lastReplyAt = now; activeIncomingText = burst.latest
             unreadBatchAttempts++
             HistoryLog.add("自动回复·合并未读：${burst.texts.size} 条作为一次发言，只请求一次主回复；尝试=$unreadBatchAttempts")
@@ -2811,20 +2806,10 @@ class ChatMonitor {
         noteChatIdle(svc, now, chatName, isGroup)
     }
 
-    /**
-     * 回复完回到列表后重建基线。
-     *
-     * 刚回过的那一行文字必然变了（未读角标消失、预览内容更新、甚至排到最前），
-     * 旧快照会把它一直判成"有新消息"，于是反复点进同一个会话 ——
-     * 日志表现就是"点入跳过（已回过）"刷屏、进度却不动。
-     * 同时清掉"点不开"计数：一次成功往返说明列表本身是好的，之前的失败多半是瞬时状态。
-     */
+    /** 对刚处理过的会话重建快照，保留其他会话用来识别新预览。 */
     private fun rebaselineAfterReply() {
-        listBaselineReady = false
-        listPending = null
-        listStableCount = 0
         listFirstRowAt = 0L
-        listState.clearBaseline()
+        listState.forget(lastOpenedKey)
         rowRetry.clear()
         noCandidateBackoffUntil = 0L
         pendingScrollViewportKey = ""
@@ -2876,9 +2861,6 @@ class ChatMonitor {
         }
     }
 
-    /** 采集会话列表每一行：优先 RecyclerView/ListView 的直接子项；找不到就退回「可点击 + 两段以上文字 + 高度像一行」的节点。
-     *  [limit] 限制最多采集几行 —— 遍历节点是本模块最贵的操作（每行都要走一遍子树），
-     *  平时只需要最上面几行（新消息总在上面），全表扫描才传 Int.MAX_VALUE。 */
     private fun hasUsableRowBounds(svc: QQAccessibilityService, row: AccessibilityNodeInfo): Boolean {
         val r = Rect().also { row.getBoundsInScreen(it) }
         return RowAnalyzer.hasUsableClickArea(r.left, r.top, r.right, r.bottom,
@@ -2886,7 +2868,8 @@ class ChatMonitor {
             (48 * svc.resources.displayMetrics.density).toInt())
     }
 
-    private fun collectConversationRows(svc: QQAccessibilityService, root: AccessibilityNodeInfo, limit: Int): List<ListRow>? {
+    /** 优先采集列表容器内的可见行，容器不可用时按可点击区域补查。 */
+    private fun collectConversationRows(svc: QQAccessibilityService, root: AccessibilityNodeInfo): List<ListRow>? {
         lastSkippedJunkRows = 0
         lastSkippedNoReplyRows = 0
         lastSkippedChannelRows = 0
@@ -2897,27 +2880,13 @@ class ChatMonitor {
         if (container != null) {
             try {
                 for (i in 0 until container.childCount) {
-                    if (rows.size >= limit) break
                     val row = container.getChild(i) ?: continue
                     if (!hasUsableRowBounds(svc, row)) {
                         row.recycle()
                         continue
                     }
                     val (texts, descs) = collectRowParts(row)
-                    if (anchors.size < 3) {
-                        RowAnalyzer.analyze(RowAnalyzer.Input(texts, descs)).row?.name?.let { name ->
-                            val bounds = Rect().also { row.getBoundsInScreen(it) }
-                            anchors.add("$name@${bounds.top / 16}")
-                        }
-                    }
-                    // 至少要「会话名 + 预览/时间」两段信息：像"置顶"这种分组标题只有一段，必须排除。
-                    // 注意把 contentDescription 也算进去 —— 实测真实会话行的文本节点可能是空的，
-                    // 名字/未读数只在 desc 里，只按 text 计数会把真实会话整行丢掉。
-                    if (texts.size + descs.size < 2) {
-                        row.recycle()
-                        continue
-                    }
-                    val built = buildRow(texts, descs, row)
+                    val built = buildRow(texts, descs, row, anchors)
                     if (built == null) row.recycle() else rows.add(built)
                 }
             } finally {
@@ -2931,7 +2900,7 @@ class ChatMonitor {
         q.addLast(root)
         var visited = 0
         try {
-            while (q.isNotEmpty() && visited < 400 && rows.size < limit) {
+            while (q.isNotEmpty() && visited < 400) {
                 val n = q.removeFirst()
                 visited++
                 var kept = false
@@ -2964,12 +2933,18 @@ class ChatMonitor {
      *  ① 用 contains("标为已读") 判未读时**每一行都成立**，永远只点第 1 行；
      *  ② 快照比对/拉黑 key 全被菜单文字污染，行与行的差异被淹没。
      */
-    private fun buildRow(texts: List<String>, descs: List<String>, node: AccessibilityNodeInfo): ListRow? {
+    private fun buildRow(
+        texts: List<String>, descs: List<String>, node: AccessibilityNodeInfo,
+        anchors: MutableList<String>? = null
+    ): ListRow? {
         val bounds = Rect().also { node.getBoundsInScreen(it) }
         val analysis = RowAnalyzer.analyze(RowAnalyzer.Input(
             texts, descs, node.className?.toString(), node.viewIdResourceName, bounds.toShortString()
         ))
         val parsed = analysis.row ?: return null
+        if (anchors != null && anchors.size < 3) anchors.add("${parsed.name}@${bounds.top / 16}")
+        // 搜索栏等单字段节点可以做视口锚点，点击候选仍要求会话名及预览/时间。
+        if (texts.size + descs.size < 2) return null
         val content = texts.filterNot(RowAnalyzer::isMenuText)
         // 优先用 contentDescription 里的会话名 + 未读数：实测真实会话行的文本节点是空的，
         // 名字和未读数都在 desc 里（`彳亍, ,3条未读,预览`）。只看 text 会把"消息预览"误当会话名。
@@ -2985,6 +2960,12 @@ class ChatMonitor {
         // ② 跳过一行等于跳过所有同 key 的行。所以这里优先取 desc。
         val text = parsed.identityText
         val preview = parsed.preview
+        if (MessageDescriptionParser.isAutomaticReceipt(preview) &&
+            descs.none { it.contains("[有人@我]") } &&
+            QqPendingMessages.peekTexts(name).none { !MessageDescriptionParser.isAutomaticReceipt(it) }) {
+            lastSkippedNoReplyRows++
+            return null
+        }
         // 结构已被 RowAnalyzer 确认时提前跳过；普通预览里出现“频道”不构成过滤证据。
         val channelEntryReason = parsed.channelVerdict
         if (channelEntryReason != null && !ReplyScopePolicy.isNeverSkipped(name, whiteListCache)) {
@@ -3012,6 +2993,7 @@ class ChatMonitor {
             }
             return null
         }
+        val knownGroup = manualVerdict(name) ?: rememberedVerdict(name)
         val nonTextReason = MessageDescriptionParser.nonTextPreviewReason(preview)
     // COMMON-BEGIN: monitor.group-preview-filter
         val mediaMention = descs.any { MentionDetector.hasEvidence(it, myNicknameCache) } || preview.contains('@') ||
@@ -3021,18 +3003,22 @@ class ChatMonitor {
         // alone cannot establish that the entire unread interval is media-only.
         val probeUnreadText = unread > 1 && UnreadMessageSelector.trailingMedia(preview) &&
             ReplyModePolicy.usesAi(replyModeCache)
-        if (!probeUnreadText && MessageDescriptionParser.skipPureGroupMedia(preview, manualVerdict(name) ?: rememberedVerdict(name),
+        if (probeUnreadText && knownGroup == true &&
+            GroupReplyRuntime.skipDiagnostics.shouldLog(name, "list_media_probe", System.currentTimeMillis()))
+            HistoryLog.debug("媒体预览核验[$name]：未读=$unread，保留候选并核对未读文字")
+        if (!probeUnreadText && MessageDescriptionParser.skipPureGroupMedia(preview, knownGroup,
                 mediaMention, replyModeCache == ReplyModePolicy.AI_ONLY)) {
             lastSkippedNoReplyRows++
             noteSkip(name, "纯 AI 群媒体占位，等待文字或 @")
             if (GroupReplyRuntime.skipDiagnostics.shouldLog(name, "list_media_only", System.currentTimeMillis()))
-                HistoryLog.add("自动回复：群「${name.take(24)}」纯媒体预览，等待文字或 @；不进入会话、不请求 AI")
+                HistoryLog.add("自动回复：群「${name.take(24)}」纯媒体预览（已识别未读数=$unread），等待文字或 @；不进入会话、不请求 AI")
             return null
         }
-        val previewSkipReason = nonTextReason.takeUnless { probeUnreadText }
-            ?: MessageDescriptionParser.robotCommandReason(preview, manualVerdict(name) ?: rememberedVerdict(name))
+        val previewSkipReason = nonTextReason.takeUnless { probeUnreadText ||
+            (knownGroup == true && ReplyModePolicy.usesAi(replyModeCache) && MessageDescriptionParser.hasTextAfterImageOrSticker(preview)) }
+            ?: MessageDescriptionParser.robotCommandReason(preview, knownGroup)
             ?: descs.asSequence().mapNotNull { desc ->
-                MessageDescriptionParser.robotCommandReasonFromDescription(desc, manualVerdict(name) ?: rememberedVerdict(name))
+                MessageDescriptionParser.robotCommandReasonFromDescription(desc, knownGroup)
             }.firstOrNull()
     // COMMON-END: monitor.group-preview-filter
         val allowNonTextPrivate = MessageDescriptionParser.mediaPreview(preview) == MessageDescriptionParser.MediaPreview.IMAGE &&
@@ -3042,7 +3028,6 @@ class ChatMonitor {
         // QQ may omit the numeric unread count while still exposing the explicit
         // @ marker; the marker itself is enough to keep this row for正文复核.
         val hasUnreadMention = descs.any { it.contains("[有人@我]") }
-        val knownGroup = manualVerdict(name) ?: rememberedVerdict(name)
         val groupWhitelistException = knownGroup == true &&
             (replyModeCache >= 2 || replyRulesInGroupModeCache >= 1) &&
             AiGroupGate().matchEntry(name, aiGroupWhitelistCache) != null
@@ -3112,6 +3097,7 @@ class ChatMonitor {
      */
     private fun rejectReason(row: ListRow, now: Long): String? {
         if (groupPolicySkipReason(row) != null) return "群策略"
+        if (now < (mutedChatsUntil[row.name] ?: 0L)) return "禁言"
         val structural = RowEligibility.Input(
             row.name, row.name in badRows, row.channelEntryReason, scopeSkipReason(row.name),
             ReplyScopePolicy.isNeverSkipped(row.name, whiteListCache))
@@ -3392,10 +3378,14 @@ class ChatMonitor {
         listScrollForward = false
         listScanSchedule.requestTop()
         scrollBoundary.reset()
+        listBaselineReady = false
+        listPending = null
+        listStableCount = 0
+        listState.clearBaseline()
         rebaselineAfterReply()
         // 先点底部“消息”重新定位列表并等待 QQ 自己刷新；旧逻辑在这里立刻
         // 对旧节点连续回顶，动作经常落在过期列表上，反而把状态机推入死循环。
-        svc.navigateToMessageList()
+        svc.navigateToMessageList(reselectMessageTab = true)
         HistoryLog.add("自动运行卡住，自动恢复：先点底部「消息」重新定位，下一轮再判断列表位置")
         AchievementTracker.recordSelfHeal(svc, svc.appConfig())
         return true
@@ -3410,10 +3400,19 @@ class ChatMonitor {
         pageSummary: String
     ): Boolean {
         if (svc.isUserTakeoverActive()) return false
+        if (listScanSchedule.startupScrollSettling(now)) return false
         if (idleListViewport.pausesScrolling(viewportKey, now)) return false
         if (pendingScrollViewportKey.isNotBlank()) return false
         if (now < scrollBoundaryHoldUntil) return false
         if (now - lastListScrollAt < LIST_SCROLL_COOLDOWN_MS) return false
+        val firstSummaryName = viewportKey.substringBefore('\u0001').substringBeforeLast('@').trim()
+            .ifBlank { pageSummary.substringBefore(" /").trim() }
+        val atTop = firstSummaryName == "搜索"
+        val recentPendingOutside = QqPendingMessages.titles().any {
+            !pageSummary.contains(it) && QqPendingMessages.isNewerThan(it, now - 5000L)
+        }
+        val scanAction = listScanSchedule.next(now, atTop, recentPendingOutside)
+        if (scanAction == ConversationScanSchedule.Action.WATCH_TOP) return false
         lastListScrollAt = now
         val list = findListNode(root)
         if (list != null && listFitsViewport(svc, root, list)) {
@@ -3422,17 +3421,6 @@ class ChatMonitor {
             finishTopSweep(now)
             HistoryLog.add("自动回复：当前全部会话均在一屏内，停止翻页并继续检查新消息")
             return false
-        }
-        val firstSummaryName = viewportKey.substringBefore('\u0001').substringBeforeLast('@').trim()
-            .ifBlank { pageSummary.substringBefore(" /").trim() }
-        val atTop = firstSummaryName == "搜索"
-        val recentPendingOutside = QqPendingMessages.titles().any {
-            !pageSummary.contains(it) && QqPendingMessages.isNewerThan(it, now - 5000L)
-        }
-        val scanAction = listScanSchedule.next(now, atTop, recentPendingOutside)
-        if (scanAction == ConversationScanSchedule.Action.WATCH_TOP) {
-            list?.recycle()
-            return false // 只暂停翻页，tickOnList 每轮仍检查新消息。
         }
         if (scanAction == ConversationScanSchedule.Action.RETURN_TOP) {
             listScrollForward = false

@@ -12,6 +12,27 @@ class GroupReplyPolicyTest {
         org.junit.Assert.assertFalse(GroupReplyPolicy.addressedElsewhere("大家晚上好", false, ""))
         org.junit.Assert.assertFalse(GroupReplyPolicy.addressedElsewhere("他说「@塚野 你好」", false, ""))
     }
+
+    @Test fun sameSpeakerFollowupAfterAddressingAnotherMemberIsNotTreatedAsNewConversation() {
+        val messages = listOf(
+            GroupConversationSamples.Message("@小冰 你看这个", "甲", 1_000),
+            GroupConversationSamples.Message("这个思路也挺好", "甲", 1_500)
+        )
+        assertTrue(GroupReplyPolicy.continuesOtherMention(messages, "这个思路也挺好", "甲", listOf("肥肥的鱼"), 1_500))
+        assertFalse(GroupReplyPolicy.continuesOtherMention(messages, "@肥肥的鱼 你看这个", "甲", listOf("肥肥的鱼"), 1_500))
+        assertFalse(GroupReplyPolicy.continuesOtherMention(messages, "这个思路也挺好", "乙", listOf("肥肥的鱼"), 1_500))
+        assertFalse(GroupReplyPolicy.continuesOtherMention(messages, "这个思路也挺好", "甲", listOf("肥肥的鱼"), 50_000))
+    }
+
+    @Test fun anAcknowledgmentFromTheNamedMemberContinuesTheOtherConversation() {
+        val previous = GroupConversationSamples.Message("@01 粪作玩风之歌", "甲", 1_000)
+        val reaction = GroupConversationSamples.Message("可别", "01", 9_000)
+        val names = listOf("肥肥的鱼")
+        assertTrue(GroupReplyPolicy.continuesOtherMention(listOf(previous, reaction), reaction.text, "01", names, 9_000))
+        assertFalse(GroupReplyPolicy.continuesOtherMention(listOf(previous, reaction.copy(sender = "乙")), reaction.text, "乙", names, 9_000))
+        assertFalse(GroupReplyPolicy.continuesOtherMention(listOf(previous, reaction, reaction), reaction.text, "01", names, 9_000))
+        assertFalse(GroupReplyPolicy.continuesOtherMention(listOf(previous, reaction.copy(at = 18_000)), reaction.text, "01", names, 18_000))
+    }
     private fun check(chat: String = "名单外的群", isGroup: Boolean? = true, mode: Int = 1,
                       only: Boolean = true, whitelist: List<String> = listOf("测试群"),
                       blacklist: List<String> = emptyList(), mentioned: Boolean = false) =

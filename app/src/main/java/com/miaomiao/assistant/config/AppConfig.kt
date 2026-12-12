@@ -297,7 +297,7 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
 
     // ---------- 触发 ----------
     var processingMode: String
-        get() = sp.getString(KEY_PROCESSING_MODE, MODE_PUNCTUATION)!!
+        get() = sp.getString(KEY_PROCESSING_MODE, MODE_SEND)!!
         set(v) = sp.edit().putString(KEY_PROCESSING_MODE, v).apply()
 
     var nightMode: Boolean

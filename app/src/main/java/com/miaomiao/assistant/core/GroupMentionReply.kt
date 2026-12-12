@@ -3,6 +3,8 @@ package com.miaomiao.assistant.core
 /** Prepends a manual "@sender " prefix to the first reply bubble when the turn addressed this assistant. */
 object GroupMentionReply {
     const val MAX_NAME = 40
+    private val trailingPunctuation = Regex("[？?！!。…～~\\s]+$")
+    private val mistakenMention = Regex("^[＠@](?=(?:我干嘛|我干吗|我做什么|你谁|你干嘛|我有事吗)(?:$|[\\s，。！？,.!?]))")
 
     data class Outcome(val text: String, val appliedName: String? = null, val skipReason: String? = null)
 
@@ -29,13 +31,17 @@ object GroupMentionReply {
         if (MentionDetector.mentionsMe(trimmed, name) && (trimmed.startsWith("@$name") || trimmed.startsWith("＠$name"))) {
             return Outcome(answer, skipReason = "正文已含@前缀")
         }
-        val prefix = "@$name "
+        val displayName = name.replace(trailingPunctuation, "").ifBlank { name }
+        val shortName = if (displayName.codePointCount(0, displayName.length) > 16)
+            displayName.substring(0, displayName.offsetByCodePoints(0, 12)) + "…" else displayName
+        val prefix = "@$shortName "
+        val replyBody = trimmed.replace(mistakenMention, "")
         if (maxChars <= prefix.length) return Outcome(answer, skipReason = "长度不足以保留完整昵称和正文")
-        val body = if (maxChars < Int.MAX_VALUE && prefix.length + trimmed.length > maxChars) {
+        val body = if (maxChars < Int.MAX_VALUE && prefix.length + replyBody.length > maxChars) {
             val allowed = (maxChars - prefix.length).coerceAtLeast(1)
-            val cut = if (trimmed.length > allowed && trimmed[allowed - 1].isHighSurrogate()) allowed - 1 else allowed
-            trimmed.take(cut)
-        } else trimmed
-        return Outcome(prefix + body, appliedName = name)
+            val cut = if (replyBody.length > allowed && replyBody[allowed - 1].isHighSurrogate()) allowed - 1 else allowed
+            replyBody.take(cut)
+        } else replyBody
+        return Outcome(prefix + body, appliedName = shortName)
     }
 }

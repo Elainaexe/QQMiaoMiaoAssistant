@@ -213,11 +213,15 @@ object ChatPageReader {
                 "[$media]" else raw
         }
         val receipts = bodyNodes.filter { MessageDescriptionParser.isAutomaticReceipt(bodyText(it)) }
-        val badgeCount = bodyNodes.count { it.resourceId != "com.tencent.mobileqq:id/mjn" && GroupBadgePolicy.isBadge(bodyText(it)) }
+        fun badge(node: Node, text: String): Boolean =
+            (node.resourceId != "com.tencent.mobileqq:id/mjn" || node.text.isBlank()) && GroupBadgePolicy.isBadge(text)
+        var badgeCount = 0
         for (node in bodyNodes) {
             // Avatar accessibility names identify the speaker; they are never incoming message text.
             if (node.text.isBlank() && node.description.trim().endsWith("的头像")) continue
             val rawText = bodyText(node)
+            val badgeMetadata = badge(node, rawText)
+            if (badgeMetadata) badgeCount++
             val sender = GroupSpeakerPolicy.pageSenderEvidence(node, rawText, nodes, width, height, overlayBounds, childrenByParent)
             val knownBody = node.resourceId == "com.tencent.mobileqq:id/mjn"
             // Unknown leaves under a page-sized row are chrome/card fragments, not
@@ -230,7 +234,7 @@ object ChatPageReader {
             // to an older human message when a card exposes its buttons or grid cells.
             val text = when {
                 rawText.isEmpty() -> rawText
-                !knownBody && GroupBadgePolicy.isBadge(rawText) -> MessageDescriptionParser.NON_MESSAGE_PREFIX + rawText
+                badgeMetadata -> MessageDescriptionParser.NON_MESSAGE_PREFIX + rawText
                 !knownBody && GroupMediaQuestionPolicy.isMetadata(rawText) -> MessageDescriptionParser.NON_MESSAGE_PREFIX + rawText
                 GroupAutomationPolicy.isCardNode(node, nodes, height) -> GroupAutomationPolicy.CARD_PREFIX + rawText
                 AiGroupParticipation.isMediaOnly(rawText) && node.bounds.left > width * .55f ->

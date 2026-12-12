@@ -105,6 +105,7 @@ import com.miaomiao.assistant.util.HistoryLog
  * 设置界面（纯代码构建 UI，四个功能区块：人设 / 触发 / 自动回复 / 守护）。
  */
 class MainActivity : Activity() {
+    private val localUpdateInstaller = LocalUpdateInstaller(this)
 
     internal lateinit var cfg: AppConfig
 
@@ -265,6 +266,7 @@ class MainActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         com.miaomiao.assistant.ui.AppTheme.apply(this)
         super.onCreate(savedInstanceState)
+        localUpdateInstaller.restore(savedInstanceState)
         HistoryLog.init(this)
         com.miaomiao.assistant.service.SessionRecovery.init(this)
         cfg = AppConfig(this)
@@ -361,7 +363,13 @@ class MainActivity : Activity() {
         cfg.autoBackup(this)
     }
 
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        localUpdateInstaller.handleResult(requestCode, resultCode, data)
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
+        localUpdateInstaller.save(outState)
         outState.putInt("ui_page", currentPage)
         outState.putInt("ui_scroll", scrollRoot.scrollY)
         super.onSaveInstanceState(outState)
@@ -837,15 +845,19 @@ class MainActivity : Activity() {
             "自动改写" to AppConfig.MODE_PUNCTUATION,
             "发送时改写" to AppConfig.MODE_SEND
         ).forEach { (label, value) ->
-            modeGroup.addView(RadioButton(this).apply { text = label; tag = value; id = View.generateViewId() })
+            modeGroup.addView(RadioButton(this).apply {
+                text = label
+                tag = value
+                id = View.generateViewId()
+                if (value == AppConfig.MODE_SEND) setOnClickListener {
+                    if (com.miaomiao.assistant.core.ReplyModePolicy.allowsSendRewrite(cfg.replyMode) &&
+                        !FloatingWindow.canShow(this@MainActivity)) {
+                        FloatingWindow.openSettings(this@MainActivity)
+                    }
+                }
+            })
         }
         p.addView(modeGroup)
-        modeGroup.setOnCheckedChangeListener { _, checkedId ->
-            val rb = findViewById<RadioButton>(checkedId)
-            if (rb != null && rb.tag == AppConfig.MODE_SEND && rb.isEnabled && com.miaomiao.assistant.core.ReplyModePolicy.allowsSendRewrite(cfg.replyMode) && !FloatingWindow.canShow(this)) {
-                FloatingWindow.openSettings(this)
-            }
-        }
         p.addView(hint(
             "· 自动改写：打完字停一下，输入框自动变成当前人设，直接点发送喵。\n" +
                 "· 发送时改写：照常打字，点发送那一下才替换，需要悬浮窗喵。"
@@ -1366,9 +1378,9 @@ class MainActivity : Activity() {
         val row3 = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         row3.addView(Button(this).apply { text = "💾 导出到文件"; textSize = 15f; setOnClickListener { exportToFile() } }, lp(LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         row3.addView(Button(this).apply { text = "♻ 恢复默认设置"; textSize = 15f; setOnClickListener { confirmResetDefaults() } }, lp(LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-        row3.addView(Button(this).apply { text = "📦 安装本地安装包"; textSize = 15f; setOnClickListener { localUpdateDialog() } }, lp(LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        row3.addView(Button(this).apply { text = "📦 安装本地安装包"; textSize = 15f; setOnClickListener { localUpdateInstaller.open() } }, lp(LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         p.addView(row3)
-        p.addView(hint("本应用不会自己联网检查更新：新版本发在 QQ 群文件里。下载后放进手机的「下载」目录，再用「📦 安装本地安装包」覆盖安装。\n覆盖安装必须和原来同一个来源，否则系统会拒绝安装。"))
+        p.addView(hint("新版本发在 QQ 群文件里。下载后点击「📦 安装本地安装包」，在系统文件选择器里选中 APK 并确认安装。\n覆盖安装要求包名相同、签名兼容，且版本代码不低于当前版本。"))
         p.addView(sectionTitle("使用须知"))
         p.addView(TextView(this).apply {
             text = "\n⚠ 使用须知：\n" +
@@ -2207,12 +2219,7 @@ class MainActivity : Activity() {
         // 离开提醒彩蛋独立于 QQ 列表扫描；没有心跳触发时也要开始监听前台应用。
         if (!decision.startHeartbeat) svc?.startMischiefMonitor()
         if (cfg.autoReplyEnabled && decision.pullQqToFront && svc != null) {
-            if (svc.launchQQ()) {
-                Thread {
-                    Thread.sleep(2500)
-                    if (AssistantRuntime.running && cfg.autoReplyEnabled) QQAccessibilityService.instance?.navigateToMessageList()
-                }.start()
-            } else {
+            if (!svc.launchQQForAssistantStartup()) {
                 HistoryLog.add("一键启动：常规方式没拉起 QQ，助手会继续定时重试")
             }
         } else if (cfg.autoReplyEnabled && decision.pullQqToFront) {

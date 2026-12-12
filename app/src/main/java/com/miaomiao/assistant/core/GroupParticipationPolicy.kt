@@ -210,7 +210,7 @@ class GroupConversationSamples {
         val contextOverlap = (minOf(prior.size, contextVisible.size) downTo 1)
             .firstOrNull { count -> prior.takeLast(count).zip(contextVisible.take(count)).all { compatible(it.first, it.second) } } ?: 0
         val shouldRebuild = old != null && contextOverlap == 0 && prior != contextVisible &&
-            (contextVisible.size >= 3 || contextOnly && contextVisible.isNotEmpty())
+            (contextVisible.size >= 3 || contextOnly || unread > 0)
         val contextFresh = when {
             old == null -> contextVisible
             sameContext -> emptyList()
@@ -236,9 +236,13 @@ class GroupConversationSamples {
             entry.context.addLast(known?.copy(isNew = false) ?: Message(text, sender, observedAt, false, outgoing,
                 isNew = !shouldRebuild && (old == null || contextOverlap > 0)))
         }
-        entry.contextViewport = if (sameContext) contextVisible.mapIndexed { index, value ->
-            Triple(value.first ?: prior[index].first, value.second, value.third)
-        } else contextVisible
+        entry.contextViewport = when {
+            sameContext -> contextVisible.mapIndexed { index, value ->
+                Triple(value.first ?: prior[index].first, value.second, value.third)
+            }
+            old == null || contextOverlap > 0 || shouldRebuild -> contextVisible
+            else -> prior
+        }
         while (entry.context.isNotEmpty() && observedAt - entry.context.first().at !in 0..120_000) entry.context.removeFirst()
         while (entry.context.size > 60) entry.context.removeFirst()
         if (!contextOnly) entry.viewport = visible

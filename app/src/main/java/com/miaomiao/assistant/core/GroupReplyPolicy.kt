@@ -9,6 +9,25 @@ object GroupReplyPolicy {
     fun addressedElsewhere(text: String, mentioned: Boolean, selfNames: List<String>): Boolean =
         !mentioned && !SelfIdentity.isMe(text, selfNames) && MentionDetector.recipients(text).isNotEmpty()
 
+    /** A plain follow-up from the same member can still belong to their immediately preceding @. */
+    fun continuesOtherMention(messages: List<GroupConversationSamples.Message>, text: String,
+                              sender: String?, selfNames: List<String>, now: Long): Boolean {
+        if (sender == null || SelfIdentity.isMe(text, selfNames) || MentionDetector.recipients(text).isNotEmpty()) return false
+        val current = messages.indices.filter { !messages[it].outgoing && messages[it].sender == sender &&
+            GroupSpeakerPolicy.sameBody(messages[it].text, text) }.singleOrNull() ?: return false
+        if (current <= 0) return false
+        val previous = messages[current - 1]
+        val currentMessage = messages[current]
+        if (previous.outgoing || now - previous.at !in 0..15_000L ||
+            currentMessage.at - previous.at !in 0..15_000L || !addressedElsewhere(previous.text, false, selfNames)) return false
+        // A short acknowledgment by the named recipient also belongs to that exchange.
+        return previous.sender == sender || (previous.sender != null &&
+            MentionDetector.singleRecipient(previous.text)?.equals(sender, ignoreCase = true) == true &&
+            shortReaction.matches(text.trim()))
+    }
+
+    private val shortReaction = Regex("^(?:可别|别吧|别了|确实|也是|是的|对啊|对的|行吧|好吧|算了|不要|嗯+|哦+|哈{2,})[。！!？?~～]*$")
+
     const val UNRESTRICTED = 3
     fun restrictToWhitelist(mode: Int, configured: Boolean): Boolean = configured && mode != UNRESTRICTED
     fun modeLabel(mode: Int): String = when (mode) {

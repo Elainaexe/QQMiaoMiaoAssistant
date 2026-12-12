@@ -100,6 +100,12 @@ object GroupReplyRuntime {
             HistoryLog.add("AI 群对象[$chat]：@对象=${StructuredJson.encode(MentionDetector.singleRecipient(text))}；没有叫本账号的证据，旁观")
             return GroupParticipationPolicy.Decision(GroupParticipationPolicy.Action.SKIP, "正文 @ 了其他或尚未确认的对象，不冒认对方在叫自己")
         }
+        if (!effectiveMention && GroupParticipationPolicy.address(text, nickname, PersonaProvider.reply(cfg), cfg.aiGroupAliases) == null &&
+            GroupReplyPolicy.continuesOtherMention(samples.context(chat, now), text, sender,
+                self.allNames, now)) {
+            HistoryLog.add("AI 群对象[$chat]：紧邻的 @ 对话有明确对象；本账号旁观")
+            return GroupParticipationPolicy.Decision(GroupParticipationPolicy.Action.SKIP, "续句承接群友之间的 @ 对话")
+        }
         if (!effectiveMention && chat in mentionPriority)
             return GroupParticipationPolicy.Decision(GroupParticipationPolicy.Action.SKIP, "尚有 @ 原文待处理，普通消息让位")
         if (cfg.aiGroupMode == GroupReplyPolicy.UNRESTRICTED) return GroupReplyPolicy.unrestrictedTurn(text, effectiveMention)

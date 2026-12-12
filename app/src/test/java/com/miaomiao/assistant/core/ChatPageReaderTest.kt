@@ -25,12 +25,25 @@ class ChatPageReaderTest {
     }
 
     @Test fun authoredLevelTextAndLevelQuestionsRemainMessages() {
-        for (text in listOf("LV10 聚变质子", "LV100 怎么升")) {
+        for (text in listOf("LV10 聚变质子", "LV100 怎么升", "会员铭牌")) {
             val authored = body(text, visible = true).copy(resourceId = "com.tencent.mobileqq:id/mjn")
             val page = read(listOf(header("群", visible = true), input(visible = true), authored))
             assertEquals(text, page.latestText)
             assertEquals(text, page.bubbles.single().text)
             assertEquals(0, page.filteredBadges)
+        }
+    }
+
+    @Test fun membershipBadgeLabelCannotReplaceAnImageMessage() {
+        val image = body(desc = "会员铭牌", visible = true).copy(bounds = ChatPageReader.Bounds(156, 1263, 794, 1700),
+            resourceId = "com.tencent.mobileqq:id/mkj")
+        for (id in listOf("com.tencent.mobileqq:id/mkj", "com.tencent.mobileqq:id/mjn")) {
+            val older = body("旧问题", visible = true).copy(resourceId = "com.tencent.mobileqq:id/mjn")
+            val page = read(listOf(header("群", visible = true), input(visible = true), older, image.copy(resourceId = id)))
+            assertEquals(1, page.filteredBadges)
+            assertTrue(MessageDescriptionParser.isAutomaticReceipt(page.latestText))
+            assertEquals(listOf("旧问题"), page.allTexts)
+            assertNull(IncomingTextSelector.select(null, "旧问题", page.latestText, "旧预览"))
         }
     }
 

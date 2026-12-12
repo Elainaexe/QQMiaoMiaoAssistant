@@ -3,7 +3,9 @@ package com.miaomiao.assistant.core
 /** 顶部持续读消息，空闲时短程下探；回顶能力缺失不影响向上返回。 */
 class ConversationScanSchedule {
     companion object {
-        const val TOP_WATCH_MS = 15_000L
+        const val TOP_WATCH_MS = 45_000L
+        const val INITIAL_TOP_WATCH_MS = 60_000L
+        const val STARTUP_SCROLL_SETTLE_MS = 5_000L
         const val SHALLOW_PAGES = 2
         const val SHALLOW_BUDGET_MS = 8_000L
         const val DEEP_INTERVAL_MS = 120_000L
@@ -12,6 +14,7 @@ class ConversationScanSchedule {
     }
 
     enum class Action { WATCH_TOP, SCAN_DOWN, RETURN_TOP }
+    private var firstViewportAt: Long? = null
     private var initialized = false
     private var returning = true
     private var watching = false
@@ -23,6 +26,7 @@ class ConversationScanSchedule {
     private var freshPage = false
 
     fun reset() {
+        firstViewportAt = null
         initialized = false
         returning = true
         watching = false
@@ -34,12 +38,20 @@ class ConversationScanSchedule {
         freshPage = false
     }
 
+    fun observeViewport(now: Long) {
+        if (firstViewportAt == null) firstViewportAt = now
+    }
+
+    fun startupScrollSettling(now: Long): Boolean =
+        firstViewportAt?.let { now - it in 0 until STARTUP_SCROLL_SETTLE_MS } ?: true
+
     fun reachedTop(now: Long) {
+        val initialVisit = !initialized
         if (!initialized) nextDeepAt = now + DEEP_INTERVAL_MS
         initialized = true
         returning = false
         watching = true
-        watchUntil = now + TOP_WATCH_MS
+        watchUntil = now + if (initialVisit) INITIAL_TOP_WATCH_MS else TOP_WATCH_MS
         startedAt = 0L
         pages = 0
         freshPage = false
@@ -54,7 +66,9 @@ class ConversationScanSchedule {
 
     /** 翻页预算到时先回顶，不能被下方不断出现的旧未读会话拖住。新到一页先读一轮。 */
     fun returnBeforeCandidates(now: Long, atTop: Boolean): Boolean {
+        observeViewport(now)
         if (atTop && (!initialized || returning)) reachedTop(now)
+        if (startupScrollSettling(now)) return false
         if (!initialized || returning) return true
         if (watching) return false
         if (freshPage) { freshPage = false; return false }

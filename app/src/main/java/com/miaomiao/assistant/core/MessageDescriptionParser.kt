@@ -195,6 +195,16 @@ object MessageDescriptionParser {
         } else null
     }
 
+
+    private val leadingImageOrSticker = Regex("^(?:(?:表情)?\\[(?:图片|动画表情|表情)(?:[:：][^\\]\\r\\n]*)?\\]\\s*)+")
+
+    fun hasTextAfterImageOrSticker(preview: String): Boolean {
+        val body = (GroupSpeakerPolicy.preview(preview)?.body ?: preview).trim()
+        val placeholder = leadingImageOrSticker.find(body) ?: return false
+        val caption = body.substring(placeholder.range.last + 1).trim()
+        return caption.any(Char::isLetterOrDigit) && pureMediaPreview(body) == null
+    }
+
     /** Common group-bot commands have no useful conversational response. */
     fun robotCommandReason(preview: String, isGroup: Boolean? = null): String? {
         val body = GroupSpeakerPolicy.preview(preview)?.body ?: preview

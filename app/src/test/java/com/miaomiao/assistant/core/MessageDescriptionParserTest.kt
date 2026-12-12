@@ -2,11 +2,20 @@ package com.miaomiao.assistant.core
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MessageDescriptionParserTest {
+    @Test fun detectsGroupPreviewTextAfterImageOrSticker() {
+        assertTrue(MessageDescriptionParser.hasTextAfterImageOrSticker("小鸟游星野: [图片]唔，这小姑娘是我同学"))
+        assertTrue(MessageDescriptionParser.hasTextAfterImageOrSticker("甲: 表情[动画表情] 明天几点见"))
+        assertFalse(MessageDescriptionParser.hasTextAfterImageOrSticker("甲: [图片][动画表情]"))
+        assertFalse(MessageDescriptionParser.hasTextAfterImageOrSticker("甲: [图片][语音]"))
+        assertNotNull(GroupMediaQuestionPolicy.reason("[图片]怎么样"))
+    }
+
     @Test fun muteMetadataAfterTimestampCannotPolluteMentionMatchingOrFailureKeys() {
         val first = MessageDescriptionParser.unreadPreview("群, ,1条未读,甲: @助手 在干嘛,15:24,消息免打扰")
         val later = MessageDescriptionParser.unreadPreview("群, ,1条未读,甲: @助手 在干嘛,16:30,消息")

@@ -34,6 +34,21 @@ class QqPageEvidenceTest {
         node(120, desc = "收藏表情面板", cls = "LinearLayout", clickable = false, selected = selected),
         node(193, "331", cls = "ImageView", clickable = false))
 
+    @Test fun muteNoticeMustBeInTheComposerAreaWithChatHeaderControls() {
+        val back = ChatPageReader.Node(ChatPageReader.Bounds(26, 154, 88, 216),
+            description = "返回消息未读37", resourceId = "com.tencent.mobileqq:id/ivTitleBtnLeft")
+        val settings = ChatPageReader.Node(ChatPageReader.Bounds(977, 154, 1039, 214),
+            description = "聊天设置", resourceId = "com.tencent.mobileqq:id/1ft")
+        val notice = ChatPageReader.Node(ChatPageReader.Bounds(385, 2060, 752, 2108),
+            text = "被群主/管理员禁言29天")
+        assertTrue(QqPageEvidence.isMutedChat(listOf(back, settings, notice), 1080, 2344))
+        assertFalse(QqPageEvidence.isMutedChat(listOf(back, notice), 1080, 2344))
+        assertFalse(QqPageEvidence.isMutedChat(listOf(back, settings, notice.copy(
+            bounds = ChatPageReader.Bounds(385, 860, 752, 908))), 1080, 2344))
+        assertFalse(QqPageEvidence.isMutedChat(listOf(back, settings, notice.copy(
+            resourceId = "com.tencent.mobileqq:id/mjn")), 1080, 2344))
+    }
+
     @Test fun editorIsIdentifiedByItsEditableFieldAndPublishControl() {
         assertEquals(QqPageEvidence.Page.MOMENT_EDITOR, QqPageEvidence.page(editor()))
         assertEquals(QqPageEvidence.Activation.SET_TEXT,

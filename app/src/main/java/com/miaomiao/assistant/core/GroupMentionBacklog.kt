@@ -25,6 +25,11 @@ class GroupMentionBacklog {
         prune(now)
         return pending.containsKey(ReplyIdentity.normalizeChat(chat))
     }
+    @Synchronized fun searchExhausted(chat: String, preview: String) {
+        val key = ReplyIdentity.normalizeChat(chat)
+        val target = pending[key]?.text ?: return
+        if (GroupMentionPolicy.sameSearchPreview(target, preview)) pending.remove(key)
+    }
     @Synchronized fun replied(chat: String, incoming: String) {
         val key = ReplyIdentity.normalizeChat(chat)
         // Do not clear a newer notification which arrived while an older @ was sending.

@@ -115,6 +115,12 @@ class GroupAddressingRegressionTest {
         assertEquals("@沙湖 @别人 你好", GroupMentionReply.apply("@别人 你好", "沙湖", true).text)
     }
 
+    @Test fun manualMentionShortensLongNamesAndCleansMistakenPronounMention() {
+        val result = GroupMentionReply.apply("@我干嘛 有事直说", "甲".repeat(24) + "？", true)
+        assertEquals("@" + "甲".repeat(12) + "… 我干嘛 有事直说", result.text)
+        assertEquals("@甲 你好", GroupMentionReply.apply("你好", "甲？", true).text)
+    }
+
     @Test fun olderMentionWithUnknownSenderCannotBorrowLatestPreviewSender() {
         val target = bubble("@鱼 在吗", 500, null)
         assertNull(GroupSpeakerPolicy.selectedSender(target, false, "乙: 普通新消息"))
@@ -154,6 +160,21 @@ class GroupAddressingRegressionTest {
         assertTrue(pending.has("群", 2000))
         pending.replied("群", "@鱼 新问题")
         assertFalse(pending.has("群", 2000))
+    }
+
+    @Test fun exhaustedSearchStopsCrossChatPriorityWithoutClearingNewerMention() {
+        val pending = GroupMentionBacklog()
+        val oldPreview = "甲: @鱼 旧问题"
+        val clippedPreview = "甲: @鱼 旧…"
+        pending.offer("甲群(2条新消息)", oldPreview, 1000)
+        pending.searchExhausted("甲群", clippedPreview)
+        assertNull(pending.other("乙群", 2000))
+
+        pending.offer("甲群", oldPreview, 3000)
+        assertNull(pending.other("乙群", 4000))
+        pending.offer("甲群", "乙: @鱼 新问题", 5000)
+        pending.searchExhausted("甲群", clippedPreview)
+        assertEquals("甲群", pending.other("乙群", 6000))
     }
 
     @Test fun consumingPriorityOccurrenceKeepsLaterOrdinaryAndMediaQueued() {

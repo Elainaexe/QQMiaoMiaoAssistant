@@ -886,7 +886,7 @@ class QQAccessibilityService : AccessibilityService() {
                 lastWriteTime = System.currentTimeMillis()
             }
         } finally {
-            // 输入框节点必须在所有 return 路径上回收：这个是默认推荐「自动改写」的每键停顿路径，
+            // 输入框节点必须在所有 return 路径上回收：这是「自动改写」的输入停顿路径，
             // 原来只回收了 root、漏了 node（三条提前 return 也都漏），属于长期节点泄漏。
             node?.recycle()
             processing = false
@@ -1000,7 +1000,7 @@ class QQAccessibilityService : AccessibilityService() {
     private fun fillAndSend(text: String, expectedChat: String, onResult: ((Boolean) -> Unit)?, attempt: Int,
                             continuation: com.miaomiao.assistant.core.AiBubblePolicy.Continuation?, runId: Long,
                             expectedPersona: PersonaProvider.AiPersona?, actionIdentity: String,
-                            unreadableRetries: Int = 0) {
+                            unreadableRetries: Int = 0, clickRetries: Int = 0) {
         mainHandler.postDelayed(fill@{
             // 只有"真的把点击发送延后执行"了，才由那个延迟任务负责解除"回复中"；
             // 其余所有失败路径都在下面的 finally 里解除。handedOff = 已交给下一轮重试，也不解除。
@@ -1028,7 +1028,7 @@ class QQAccessibilityService : AccessibilityService() {
                         HistoryLog.add("自动回复[$expectedChat]：最新来信暂时不可读，${retryDelay} 毫秒后重新核对（${unreadableRetries + 1}/4）")
                         mainHandler.postDelayed({
                             fillAndSend(text, expectedChat, onResult, attempt, continuation, runId,
-                                expectedPersona, actionIdentity, unreadableRetries + 1)
+                                expectedPersona, actionIdentity, unreadableRetries + 1, clickRetries)
                         }, retryDelay)
                         return@fill
                     }
@@ -1038,6 +1038,11 @@ class QQAccessibilityService : AccessibilityService() {
                     return@fill
                 }
                 val node = findInputNode(root)
+                if (clickRetries > 0 && node?.text?.toString() != text) {
+                    node?.recycle()
+                    HistoryLog.add("自动回复取消[$expectedChat]：重试前草稿已变化，停止重复发送")
+                    return@fill
+                }
                 if (node == null && attempt == 0) {
                     val bar = findInputBarCandidate(root)
                     if (bar != null) {
@@ -1053,7 +1058,7 @@ class QQAccessibilityService : AccessibilityService() {
                         // 注意：**不解除"回复中"标记**，否则挂机以为发送结束了，会立刻离开会话页
                         handedOff = true
                         fillAndSend(text, expectedChat, onResult, 1, continuation, runId,
-                            expectedPersona, actionIdentity, unreadableRetries)
+                            expectedPersona, actionIdentity, unreadableRetries, clickRetries)
                         return@fill
                     }
                 }
@@ -1110,13 +1115,13 @@ class QQAccessibilityService : AccessibilityService() {
                         }
                         sendBlockReason(currentRoot, expectedChat, text, continuation, expectedPersona)?.let { reason ->
                             val retryDelay = com.miaomiao.assistant.core.AiBubblePolicy.evidenceRetryDelay(reason, unreadableRetries)
-                    if (continuation != null && retryDelay != null) {
+                            if (continuation != null && retryDelay != null) {
                                 clearPendingReplyDraft(currentRoot, text)
                                 retryHandoff = true
                                 HistoryLog.add("自动回复[$expectedChat]：点击前无法确认最新来信，${retryDelay} 毫秒后重读（${unreadableRetries + 1}/4）")
                                 mainHandler.postDelayed({
                                     fillAndSend(text, expectedChat, onResult, 0, continuation, runId,
-                                        expectedPersona, actionIdentity, unreadableRetries + 1)
+                                        expectedPersona, actionIdentity, unreadableRetries + 1, clickRetries)
                                 }, retryDelay)
                                 return@click
                             }
@@ -1175,8 +1180,19 @@ class QQAccessibilityService : AccessibilityService() {
                                 // 只有真发出去了才计入限频额度，否则失败的那次也占额度
                                 SafetyGuard.recordSent()
                             } else {
-                                if (!BasicDispatchGuard.failed(this, expectedChat)) HistoryLog.add("自动回复：失败退避记录未能保存")
-                                HistoryLog.add("自动回复失败：点发送按钮没生效")
+                                val failureRecorded = BasicDispatchGuard.failed(this, expectedChat)
+                                if (!failureRecorded) HistoryLog.add("自动回复：失败退避记录未能保存")
+                                if (failureRecorded && clickRetries == 0) {
+                                    retryHandoff = true
+                                    HistoryLog.add("自动回复[$expectedChat]：点击返回失败，重新核对原草稿和新发送节点后再尝试一次")
+                                    mainHandler.postDelayed({
+                                        fillAndSend(text, expectedChat, onResult, 0, continuation, runId,
+                                            expectedPersona, actionIdentity, unreadableRetries, clickRetries + 1)
+                                    }, 400L)
+                                } else {
+                                    clearPendingReplyDraft(currentRoot, text)
+                                    HistoryLog.add("自动回复失败[$expectedChat]：点发送按钮没生效，停止重试")
+                                }
                             }
                         }
                     } catch (t: Throwable) {
@@ -2044,7 +2060,7 @@ class QQAccessibilityService : AccessibilityService() {
     }
 
     /** QQ 页面类型（息屏挂机状态机的入口判据） */
-    enum class Page { LIST, CHAT, PROFILE, ANNOUNCEMENT, NON_MESSAGE_TAB, UNKNOWN }
+    enum class Page { LIST, CHAT, MUTED_CHAT, PROFILE, ANNOUNCEMENT, NON_MESSAGE_TAB, UNKNOWN }
 
     /**
      * 判定当前页面是「消息列表 / 聊天页 / 其它」。
@@ -2059,10 +2075,12 @@ class QQAccessibilityService : AccessibilityService() {
      *     挂机只会在"既不是列表也不是聊天页"里空转；
      *  4. 都不满足 → UNKNOWN，调用方只做导航、**绝不点击任何节点**。
      */
-    fun classifyPage(root: AccessibilityNodeInfo): Page {
+    fun classifyPage(
+        root: AccessibilityNodeInfo,
+        nodes: List<com.miaomiao.assistant.core.ChatPageReader.Node> = capturePageNodes(root)
+    ): Page {
         val width = windowWidth(root)
         val height = windowHeight(root)
-        val nodes = com.miaomiao.assistant.core.ChatPageReader.normalizeForWindow(chatMonitor.captureChatNodes(root), width)
         val hasNavigation = runCatching { hasBottomTabBar(root) }.getOrDefault(false)
         val input = findInputNode(root)
         val hasInput = input != null
@@ -2081,6 +2099,9 @@ class QQAccessibilityService : AccessibilityService() {
             return Page.NON_MESSAGE_TAB
         if (hasNavigation) return Page.LIST
         if (hasInput) return Page.CHAT
+        if (QqPageEvidence.isMutedChat(nodes, width, height,
+                FakeScreenOffService.isAlive() && isQQForeground() && isQQPackage(root.packageName?.toString())))
+            return Page.MUTED_CHAT
         val msgTab = runCatching { findBottomTab(root, "消息") }.getOrNull()
         if (msgTab != null) {
             msgTab.recycle()
@@ -2111,10 +2132,15 @@ class QQAccessibilityService : AccessibilityService() {
         return RecoveryEvidence(hash, summary)
     }
 
-    fun announcementEvidence(root: AccessibilityNodeInfo): String? {
+    fun capturePageNodes(root: AccessibilityNodeInfo): List<com.miaomiao.assistant.core.ChatPageReader.Node> =
+        com.miaomiao.assistant.core.ChatPageReader.normalizeForWindow(chatMonitor.captureChatNodes(root), windowWidth(root))
+
+    fun announcementEvidence(
+        root: AccessibilityNodeInfo,
+        captured: List<com.miaomiao.assistant.core.ChatPageReader.Node> = capturePageNodes(root)
+    ): String? {
     // COMMON-BEGIN: service.announcement-evidence
         val width = windowWidth(root)
-        val captured = com.miaomiao.assistant.core.ChatPageReader.normalizeForWindow(chatMonitor.captureChatNodes(root), width)
         if (com.miaomiao.assistant.core.QqProfilePolicy.detect(captured, width, windowHeight(root), true, true,
                 FakeScreenOffService.isAlive() && isQQForeground() && isQQPackage(root.packageName?.toString())) != null) return null
         return com.miaomiao.assistant.core.QqAnnouncementPolicy.detect(captured, maxOf(width, resources.displayMetrics.widthPixels), maxOf(windowHeight(root), screenHeightPx()),
@@ -2781,6 +2807,11 @@ class QQAccessibilityService : AccessibilityService() {
      *
      * 返回值只表示"常规路径是否已成功发起"；兜底是异步的，效果由心跳下一轮的前台判定体现。
      */
+    fun launchQQForAssistantStartup(): Boolean {
+        chatMonitor.requireMessageListAfterQqLaunch()
+        return launchQQ()
+    }
+
     fun launchQQ(): Boolean {
         if (isUserTakeoverActive()) return false
         markSelfAction()
@@ -2857,21 +2888,29 @@ class QQAccessibilityService : AccessibilityService() {
     enum class NavResult { TAPPED_MESSAGE_TAB, TAPPED_BACK, LAUNCHED_QQ, NO_SAFE_ACTION, FAILED, SCHEDULED }
 
     /** The result describes the requested action, never an unobserved page transition. */
-    fun navigateToMessageList(allowGlobalBack: Boolean = false, recovery: Boolean = false): NavResult {
+    fun navigateToMessageList(
+        allowGlobalBack: Boolean = false,
+        recovery: Boolean = false,
+        reselectMessageTab: Boolean = false
+    ): NavResult {
         if (Looper.myLooper() != Looper.getMainLooper()) {
             val generation = AssistantRuntime.generation
             mainHandler.post {
-                if (generation == AssistantRuntime.generation) navigateToMessageList(allowGlobalBack, recovery)
+                if (generation == AssistantRuntime.generation) navigateToMessageList(allowGlobalBack, recovery, reselectMessageTab)
             }
             return NavResult.SCHEDULED
         }
         val cfg = config()
         if (!AssistantRuntime.running || !cfg.autoReplyEnabled || cfg.silentMode || cfg.emergencyStop ||
             isNodeProbeActive() || momentDraftRunner.blocksAutomation() || forwardRunner.blocksAutomation() || favoriteRunner.busy ||
-            isUserTakeoverActive() || (recovery && !canRecoverQqPage())) return NavResult.NO_SAFE_ACTION
+            isUserTakeoverActive() || isReplyPending() ||
+            com.miaomiao.assistant.core.AutoReplyEngine.isAiPending() ||
+            (recovery && !canRecoverQqPage())) return NavResult.NO_SAFE_ACTION
         val root = currentRoot() ?: return NavResult.NO_SAFE_ACTION
         return try {
             val page = classifyPage(root)
+            // Reselecting an already visible list can move its viewport.
+            if (page == Page.LIST && !reselectMessageTab) return NavResult.NO_SAFE_ACTION
             val tab = if (page == Page.LIST || page == Page.NON_MESSAGE_TAB) findBottomTab(root, "消息") else null
             if (tab != null) {
                 val ok = try {

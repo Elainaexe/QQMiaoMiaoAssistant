@@ -26,6 +26,12 @@ class ConversationListState {
 
     fun changed(row: Row): Boolean = snapshots[row.key]?.let { it != row.content } == true
 
+    fun seed(row: Row) {
+        if (row.key !in snapshots) remember(row)
+    }
+
+    fun forget(name: String) { snapshots.remove(key(name)) }
+
     fun postpone(key: String, now: Long, duration: Long, content: String? = null) {
         cooldowns[key] = Cooldown(now, now + duration, content)
         while (cooldowns.size > 100) cooldowns.remove(cooldowns.keys.first())
