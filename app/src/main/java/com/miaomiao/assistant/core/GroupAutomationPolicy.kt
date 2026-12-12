@@ -11,10 +11,13 @@ object GroupAutomationPolicy {
     fun names(value: String): List<String> = value.lineSequence().map { it.trim() }
         .filter { it.length in 1..40 && it.none(Char::isISOControl) }.distinct().take(50).toList()
 
+    private val bots = setOf("Q群管家", "群管家", "群助手", "QQ机器人")
+    fun bot(sender: String?) = sender != null && SelfIdentity.normalizeName(sender) in bots
     fun ignoredSender(sender: String?, ignored: List<String>): Boolean =
-        sender?.trim()?.takeIf { it.isNotEmpty() }?.let { it in ignored } == true
+        bot(sender) || sender?.trim()?.takeIf { it.isNotEmpty() }?.let { it in ignored } == true
 
     fun reason(text: String, sender: String? = null, ignored: List<String> = emptyList()): String? {
+        if (bot(sender)) return "群机器人昵称匹配，不回复"
         if (ignoredSender(sender, ignored)) return "已忽略的群成员（按完整昵称匹配）"
         if (text.startsWith(CARD_PREFIX)) return "QQ 互动卡片"
         if (text.startsWith(MessageDescriptionParser.NON_MESSAGE_PREFIX)) return "QQ 界面文字／无有效消息行"

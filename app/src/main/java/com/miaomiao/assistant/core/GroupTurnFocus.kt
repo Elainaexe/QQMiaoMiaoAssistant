@@ -36,16 +36,16 @@ object GroupTurnFocus {
         val window = raw.messages.drop(screenStart.coerceAtLeast(0))
         val same = window.indices.filter { sender != null && !window[it].outgoing && window[it].sender == sender }
         val keep = same.takeLast(3).toSet()
+        val adjacent = if ((follow || body.length <= 10) && same.isEmpty()) 8 else 6
         val focused = window.filterIndexed { index, _ ->
-            index >= window.size - (if (follow || body.length <= 10) 6 else 4) || index in keep ||
+            index >= window.size - adjacent || index in keep ||
                 (index - 1 in keep && window[index].outgoing)
-        }
+        }.takeLast(8)
         val snapshot = raw.copy(messages = focused)
         // Don't let another member's exchange set the tone, answer a recall or supply a personal fact.
         val turns = history.windowed(2).filter { (user, reply) ->
             sender != null && user.role == "user" && reply.role == "assistant" &&
-                GroupObservedContext.memorySpeaker(user.text) == sender && user.at <= reply.at && reply.at <= now &&
-                !user.text.contains("\n【群发言人资料=")
+                GroupObservedContext.memorySpeaker(user.text) == sender && user.at <= reply.at && reply.at <= now
         }
         val historyStart = if (recalling) -1 else turns.indexOfLast { (user, _) ->
             boundary(GroupObservedContext.memoryBody(user.text)) != null

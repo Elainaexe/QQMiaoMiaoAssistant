@@ -53,7 +53,7 @@ object MentionDetector {
         val name = stripZeroWidth(nickname).trim()
         if (name.isEmpty() || name == "全体成员") return false
         val body = unquoted(text.replace(zeroWidth, " "))
-        val suffix = "(?:[^\\S\\r\\n]|[\\u2005\\u00a0]|$|[，。！？、,:：;；!?])"
+        val suffix = "(?:\\s|[\\u2005\\u00a0]|$|[，。！？、,:：;；!?])"
         return Regex("[@＠][^\\S\\r\\n]*${Regex.escape(name)}$suffix", RegexOption.IGNORE_CASE)
             .containsMatchIn(body)
     }

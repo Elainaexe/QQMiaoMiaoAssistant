@@ -4,6 +4,7 @@ import android.content.Context
 import java.io.File
 import com.miaomiao.assistant.core.StructuredJson
 import com.miaomiao.assistant.core.GroupConversationSamples
+import com.miaomiao.assistant.core.GroupMemberHints
 
 interface MemeSource {
     val version: String
@@ -62,11 +63,11 @@ class MemeLibrary(private val sources: List<MemeSource>, private val nowProvider
     }
 
     data class Reference(val text: String, val hits: List<MemeHit>, val selected: List<MemeHit>, val skipped: List<String>, val listing: Boolean = false,
-                         val groupTopic: String? = null, val windowIds: Set<String> = emptySet())
+                         val groupTopic: String? = null, val windowIds: Set<String> = emptySet(), val byTopic: Boolean = false)
 
     fun reference(incoming: String, serious: Boolean = false, limit: Int = 2, scope: String = "all",
                   conversation: String = "", preview: Boolean = false, nowMs: Long = nowProvider(), groupName: String? = null,
-                  window: List<GroupConversationSamples.Message> = emptyList()): Reference {
+                  window: List<GroupConversationSamples.Message> = emptyList(), member: GroupMemberHints.Hints? = null): Reference {
         val snapshot = loaded
         val listing = Regex("你会什么梗|会什么梗|懂什么梗|会玩梗吗|有什么梗|你懂梗吗").containsMatchIn(incoming)
         val direct = if (listing) snapshot.catalog.shuffled(java.util.Random(nowMs)).map { MemeHit(it, it.title, 0, it.title.length) }
@@ -77,11 +78,19 @@ class MemeLibrary(private val sources: List<MemeSource>, private val nowProvider
         val windowIds = fromWindow.map { it.entry.id }.toSet() - direct.map { it.entry.id }.toSet()
         // A current explicit term has priority. Only use nearby background terms
         // when this turn has no term of its own; never force a stale topic onto it.
-        val matches = if (direct.isNotEmpty()) direct else fromWindow.distinctBy { it.entry.id }
+        val requestedTopic = direct.isEmpty() && fromWindow.isEmpty() && groupName != null && !member?.topics.isNullOrEmpty() &&
+            Regex("(?:来|讲|接|整|玩)(?:一)?个.{0,6}梗").containsMatchIn(incoming)
+        val matches = when {
+            direct.isNotEmpty() -> direct
+            requestedTopic -> snapshot.catalog.filter { it.scope in member?.topics.orEmpty() && it.risk == MemeRisk.SAFE &&
+                MemeTime.freshness(it, nowMs) != MemeFreshness.STALE }.shuffled(java.util.Random(nowMs))
+                .map { MemeHit(it, it.title, 0, it.title.length) }
+            else -> fromWindow.distinctBy { it.entry.id }
+        }
         val skipped = ArrayList<String>()
         val asked = listing || MemePrompt.asked(incoming)
-        val formal = serious || Regex("正式|工作汇报|商务|悼念|讣告|停止|别玩梗|不要玩梗|别用梗|正常说话|^打住[。！! ]*$").containsMatchIn(incoming)
-        if (!listing && matches.isEmpty() && groupName != null && !formal && limit > 0) {
+        val formal = serious || member?.plain == true || Regex("正式|工作汇报|商务|悼念|讣告|停止|别玩梗|不要玩梗|别用梗|正常说话|^打住[。！! ]*$").containsMatchIn(incoming)
+        if (member == null && !listing && matches.isEmpty() && groupName != null && !formal && limit > 0) {
             // Only known community topics; never treat arbitrary group/member names as identity.
             val topicIds = setOf("klbq", "mocai", "emma", "hiro", "haqi")
             val groupHits = snapshot.matcher.match(groupName.take(200), snapshot.catalog.size).filter {
@@ -109,10 +118,10 @@ class MemeLibrary(private val sources: List<MemeSource>, private val nowProvider
             if (reason != null) skipped += "${hit.entry.id}($reason)"
             reason == null
         }
-        val result = MemePrompt.render(usable, nowMs, serious, asked, limit, listing)
+        val result = MemePrompt.render(usable, nowMs, serious, asked, if (requestedTopic) minOf(1, limit) else limit, listing, member)
         if (!listing) usable.filter { it !in result.hits }.forEach { skipped += "${it.entry.id}(条数或字数上限)" }
         return Reference(result.text, if (listing) emptyList() else matches, result.hits, skipped, listing,
-            windowIds = windowIds)
+            windowIds = windowIds, byTopic = requestedTopic)
     }
 
     fun markUsed(reference: Reference, conversation: String, nowMs: Long = nowProvider(), reply: String? = null) {

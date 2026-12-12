@@ -559,6 +559,7 @@ object AutoReplyEngine {
                     markPendingWatermarks(chat, text, pendingKey)
     // COMMON-BEGIN: engine.mention-send-call
                     sendAiBubbles(svc, cfg, reply, chat, text, aiPersona, runId, bubblePlan, isGroup, checkIncoming = true, addressedToMe = isGroup == true && (mentionEvidence || GroupReplyRuntime.mentionsMe(cfg, chat, text)), sender = burst?.senders?.lastOrNull(), actionIdentity = ledgerIdentity(cfg, chat, text, occurrenceId, burst?.senders?.lastOrNull()),
+                        verifiedMentionAt = burst?.verifiedMentionAt,
     // COMMON-END: engine.mention-send-call
                         policyCheck = {
     // COMMON-BEGIN: engine.mode-send-check
@@ -976,7 +977,7 @@ object AutoReplyEngine {
     private fun sendAiBubbles(svc: QQAccessibilityService, cfg: AppConfig, answer: String, chat: String,
                               incoming: String, persona: PersonaProvider.AiPersona, runId: Long,
     // COMMON-BEGIN: engine.mention-send-args
-                              bubblePlan: AiBubblePolicy.Plan, isGroup: Boolean?, checkIncoming: Boolean = false, addressedToMe: Boolean = false, sender: String? = null, actionIdentity: String = "", policyCheck: () -> String?, onFirstSent: () -> Unit, onFinished: (String) -> Unit) {
+                              bubblePlan: AiBubblePolicy.Plan, isGroup: Boolean?, checkIncoming: Boolean = false, addressedToMe: Boolean = false, sender: String? = null, actionIdentity: String = "", verifiedMentionAt: Long? = null, policyCheck: () -> String?, onFirstSent: () -> Unit, onFinished: (String) -> Unit) {
     // COMMON-END: engine.mention-send-args
     // COMMON-BEGIN: engine.mention-send-plan
         val rawParts = AiBubblePolicy.split(answer, bubblePlan.enabled && cfg.aiMultiBubble, minOf(bubblePlan.targetCount, cfg.aiMaxBubbles))
@@ -1014,7 +1015,7 @@ object AutoReplyEngine {
                 PersonaProvider.reply(cfg) != persona || (index > 0 && !cfg.aiMultiBubble)) { finish("运行、人格或分条设置已改变"); return }
     // COMMON-BEGIN: engine.mention-send-continuation
             val continuation = if (index > 0) AiBubblePolicy.Continuation(incoming, parts[index - 1], addressedToMe = addressedToMe, sender = sender, group = isGroup == true)
-                else if (checkIncoming) AiBubblePolicy.Continuation(incoming, "", requiresMultiBubble = false, addressedToMe = addressedToMe, sender = sender, group = isGroup == true) else null
+                else if (checkIncoming) AiBubblePolicy.Continuation(incoming, "", requiresMultiBubble = false, addressedToMe = addressedToMe, sender = sender, group = isGroup == true, verifiedMentionAt = verifiedMentionAt) else null
     // COMMON-END: engine.mention-send-continuation
             sendDelayed(svc, cfg, parts[index], chat, actionIdentity = "$actionIdentity:$index",
                 minimumDelayMs = if (index == 0) AiConversationPolicy.replyDelayMs(answer, cfg.aiReplyDelaySec) else kotlin.random.Random.nextLong(1200L, 2401L),

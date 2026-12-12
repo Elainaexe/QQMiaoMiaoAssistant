@@ -6,7 +6,7 @@ object GroupIncomingScorer {
              names: List<String>, alreadyReplied: (String) -> Boolean): UnreadMessageSelector.Bubble? =
         bubbles.filter { it.top in 0 until height && it.left >= 0 && it.left < width * .45f && it.right > it.left &&
             !MessageDescriptionParser.isAutomaticReceipt(it.text) && !AiGroupParticipation.isMediaOnly(it.text) &&
-            SelfIdentity.isMe(it.text, names) && !alreadyReplied(it.text) }
+            !GroupAutomationPolicy.bot(it.sender) && SelfIdentity.isMe(it.text, names) && !alreadyReplied(it.text) }
             .distinctBy { Triple(it.top / 24, it.text, it.sender) }.minByOrNull { it.top }
 
     /** Keep the selected @ stable while other members speak; only its author can cancel it.
@@ -19,8 +19,21 @@ object GroupIncomingScorer {
         val visible = bubbles.filter { it.top in 0 until height && it.left >= 0 && it.left < width * .45f &&
             it.right > it.left && !MessageDescriptionParser.isAutomaticReceipt(it.text) && !isAssistant(it.text) }
             .sortedBy { it.top }.distinctBy { Triple(it.top / 24, it.text, it.sender) }
-        val target = visible.filter { GroupSpeakerPolicy.sameBody(it.text, expected.incoming) &&
-            (expected.sender == null || it.sender == null || it.sender == expected.sender) }.singleOrNull() ?: return base
+        val matching = visible.filter { GroupSpeakerPolicy.sameBody(it.text, expected.incoming) }
+        if (expected.addressedToMe && matching.isNotEmpty() && (matching.size != 1 ||
+                expected.sender != null && matching.first().sender?.let { it != expected.sender } == true))
+            return base.copy(latestIncoming = null)
+        val target = matching.singleOrNull() ?: run {
+            val verified = expected.verifiedMentionAt ?: return base
+            // The service has already verified the chat title. Only allow a short, ordinary flood.
+            if (expected.group && expected.addressedToMe && expected.sender != null && expected.previousReply.isEmpty() &&
+                System.currentTimeMillis() - verified in 0..30_000 && SelfIdentity.isMe(expected.incoming, names) &&
+                base.latestIncoming != null && bubbles.none { it.text.contains("撤回") } && visible.isNotEmpty() &&
+                visible.all { it.sender != null && it.sender != expected.sender && !SelfIdentity.isMe(it.text, names) &&
+                    !UnreadMessageSelector.trailingMedia(it.text) && !GroupMediaQuestionPolicy.isCancellation(it.text) })
+                return base.copy(latestIncoming = expected.incoming)
+            return base
+        }
         val newerMention = visible.lastOrNull { it.top > target.top && SelfIdentity.isMe(it.text, names) }
         val cancellation = visible.lastOrNull { it.top > target.top && expected.sender != null &&
             it.sender == expected.sender && GroupMediaQuestionPolicy.isCancellation(it.text) }

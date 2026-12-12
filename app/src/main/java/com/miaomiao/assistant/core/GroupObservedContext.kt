@@ -96,10 +96,15 @@ object GroupObservedContext {
         } }
     }
 
-    fun memorySpeaker(text: String): String? = if (text.startsWith("【群发言人资料="))
-        runCatching { GroupSpeakerPolicy.cleanName(StructuredJson.parse(text.substringAfter("【群发言人资料=").substringBefore("】\n")) as? String) }.getOrNull() else null
+    // Storage collapses newlines to spaces; a quoted nickname can itself contain 】.
+    private val header = Regex("""^【群发言人资料=("(?:[^"\\]|\\.)*")】\s+""")
+    fun memorySpeaker(text: String): String? {
+        val match = header.find(text) ?: return null
+        if (text.indexOf("【群发言人资料=", match.range.last + 1) >= 0) return null
+        return runCatching { GroupSpeakerPolicy.cleanName(StructuredJson.parse(match.groupValues[1]) as? String) }.getOrNull()
+    }
 
-    fun memoryBody(text: String): String = if (memorySpeaker(text) != null) text.substringAfter("】\n") else text
+    fun memoryBody(text: String): String = if (memorySpeaker(text) != null) header.replaceFirst(text, "") else text
 
     fun historyData(history: List<Pair<String, String>>): String = StructuredJson.encode(history.map { (role, text) ->
         linkedMapOf("s" to if (role == "assistant") null else memorySpeaker(text), "self" to (role == "assistant"),

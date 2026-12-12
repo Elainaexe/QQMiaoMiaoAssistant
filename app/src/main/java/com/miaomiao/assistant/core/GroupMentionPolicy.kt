@@ -62,13 +62,19 @@ object GroupMentionPolicy {
     fun locateBadgeTail(preview: String, evidence: String, bubbles: List<UnreadMessageSelector.Bubble>,
                         width: Int, height: Int, unread: Int, nickname: String): UnreadMessageSelector.Bubble? {
         if (unread != 1 || !MentionDetector.hasEvidence(preview + " " + evidence, nickname)) return null
-        val anchor = GroupSpeakerPolicy.preview(preview) ?: return null
-        if (anchor.body.isNotBlank()) return null
+        val anchor = GroupSpeakerPolicy.preview(preview)
+        // A long card can occupy the entire preview, leaving no separator or body.
+        val prefix = preview.trim().removePrefix("[有人@我]").trim().removeSuffix("...").removeSuffix("…")
+        if (anchor == null && (prefix.length < 5 || prefix.any { it in ":：@＠" })) return null
+        if (anchor != null && anchor.body.isNotBlank()) return null
         val incoming = bubbles.filter { it.top in 0 until height && it.left >= 0 && it.left < width * .45f && it.right > it.left }
             .distinctBy { Triple(it.top / 24, it.text, it.sender) }
         val lastTop = incoming.maxOfOrNull { it.top } ?: return null
         val tail = incoming.filter { it.top == lastTop }.singleOrNull() ?: return null
-        if (tail.sender != anchor.sender || MentionDetector.singleRecipient(tail.text) == null) return null
+        val sender = GroupSpeakerPolicy.cleanName(tail.sender) ?: return null
+        if (anchor != null && sender != anchor.sender) return null
+        if (anchor == null && (!sender.startsWith(prefix) || incoming.any { it.sender != sender && it.sender?.startsWith(prefix) == true })) return null
+        if (MentionDetector.singleRecipient(tail.text) == null || GroupAutomationPolicy.bot(sender)) return null
         if (nickname.isNotBlank() && !MentionDetector.mentionsMe(tail.text, nickname)) return null
         return tail
     }
