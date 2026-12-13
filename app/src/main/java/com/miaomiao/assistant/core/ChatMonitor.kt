@@ -696,7 +696,7 @@ class ChatMonitor {
                                      val bubble: UnreadMessageSelector.Bubble? = null, val nativeJump: Boolean = false)
 
     private fun confirmedMentionContext(chat: String, nickname: String, now: Long): Boolean =
-        (lastOpenedName == chat && MentionDetector.hasEvidence(lastOpenedPreview + " " + lastOpenedMentionEvidenceText, nickname)) ||
+        (lastOpenedName == chat && MentionDetector.hasEvidence(lastOpenedMentionEvidenceText, nickname)) ||
             pendingGroupMentions.hasPending(chat, now)
 
     private fun nativeMentionButton(svc: QQAccessibilityService, r: ScanResult): ChatPageReader.Node? {
@@ -723,7 +723,7 @@ class ChatMonitor {
                 GroupReplyRuntime.mentionDeferrals.contains(r.chatName, it, now)
         }
         if (inline == null && pendingGroupMentions.searchSuppressed(r.chatName, preview, now)) return MentionSearch(failed = true)
-        if (!MentionDetector.hasEvidence(preview + " " + evidence, nickname) && !nativePresent &&
+        if (!MentionDetector.hasEvidence(evidence, nickname) && !nativePresent &&
             !pendingGroupMentions.hasPending(r.chatName, now) && inline == null) return MentionSearch()
         if (mentionSearchChat != r.chatName || !GroupMentionPolicy.sameSearchPreview(mentionSearchPreview, preview)) {
             mentionSearchChat = r.chatName
@@ -824,7 +824,7 @@ class ChatMonitor {
                         return MentionSearch(failed = true)
                     }
                     val target = QqMentionJumpPolicy.button(captured, r.screenWidth, r.screenHeight, page.usedOverlayBounds,
-                        MentionDetector.hasEvidence(preview + " " + evidence, nickname) || pendingGroupMentions.hasPending(r.chatName, now))
+                        MentionDetector.hasEvidence(evidence, nickname) || pendingGroupMentions.hasPending(r.chatName, now))
                     if (target != null &&
                         QqMentionJumpPolicy.needsNativeNavigation(true, found, preview, nickname)) {
                         mentionJumpBefore = QqMentionJumpPolicy.signature(page.bubbles)
@@ -1205,7 +1205,7 @@ class ChatMonitor {
     }
 
     private fun rowState(row: ListRow) = ConversationListState.Row(row.name, row.preview.ifBlank { row.text },
-        row.channelEntryReason != null, row.mentionEvidenceText.contains("[有人@我]"), row.unreadCount)
+        row.channelEntryReason != null, row.mentionEvidenceText.startsWith("[有人@我]"), row.unreadCount)
 
     private fun rowContentKey(row: ListRow): String = rowState(row).content
 
@@ -1215,7 +1215,7 @@ class ChatMonitor {
         if (!decision.cooling) {
             coolingRowLogAt.remove(key)
             if (decision.contentChanged) {
-                val reason = if (row.mentionEvidenceText.contains("[有人@我]")) "新的 @ 标记或未读" else "列表预览已更新"
+                val reason = if (row.mentionEvidenceText.startsWith("[有人@我]")) "新的 @ 标记或未读" else "列表预览已更新"
                 HistoryLog.add("自动回复：可以再回复「${row.name.take(24)}」了（$reason）")
             }
             return false
@@ -1534,7 +1534,7 @@ class ChatMonitor {
         val unreadCount: Int,
         /** QQ 会话行描述里的最新消息预览，仅在明确未读时可信。 */
         val preview: String,
-        /** Complete row descriptions retained for evidence such as QQ's [有人@我] marker. */
+        /** Normalized list evidence, excluding the conversation title and sender. */
         val mentionEvidenceText: String,
         /** Why this row would normally be skipped before opening (image/emoji/command). */
         val previewSkipReason: String?,
@@ -2151,7 +2151,7 @@ class ChatMonitor {
             pendingGroupMentions.observeListSignal(row.name, row.mentionEvidenceText, row.unreadCount, now)
             val nickname = MentionDetector.nicknameForChat(row.name, myNicknameCache)
             val addressed = MentionDetector.hasEvidence(row.mentionEvidenceText, nickname) ||
-                GroupReplyRuntime.mentionsMe(svc.appConfig(), row.name, row.preview)
+                GroupReplyRuntime.mentionsMe(svc.appConfig(), row.name, row.mentionEvidenceText)
             if (addressed && rejectReason(row, now) == null &&
                 !pendingGroupMentions.waiting(row.name, row.preview, now)) {
                 pendingGroupMentions.offer(row.name, row.preview, row.mentionEvidenceText, now)
@@ -2441,6 +2441,14 @@ class ChatMonitor {
             val openedListContentKey = lastOpenedRowContent
             // Keep the list's @ evidence until the selected message can be matched to its body.
             // Never lend an old badge to an unrelated newer bubble.
+            // Some QQ builds expose the sender only after opening the conversation.
+            if (r.isGroup == true && lastOpenedMentionEvidenceText.startsWith("[有人@我]") &&
+                !mentionJump.attempted && r.visibleBubbles.any { MentionDetector.literalSender(openedListPreview, it.sender.orEmpty()) }) {
+                pendingGroupMentions.remove(r.chatName)
+                GroupReplyRuntime.mentionBacklog.searchExhausted(r.chatName, openedListPreview)
+                lastOpenedMentionEvidenceText = GroupSpeakerPolicy.preview(openedListPreview)?.body.orEmpty().removePrefix("[有人@我]")
+                HistoryLog.add("AI 群 @ 排除[${r.chatName}]：列表前缀属于屏内成员昵称，仍核对正文和独立入口")
+            }
             val openedListMentionText = lastOpenedMentionEvidenceText
             val preview = MessageDescriptionParser.trustedPrivatePreview(
                 r.chatName, openedListName, openedListPreview, r.isGroup != false,
@@ -2490,14 +2498,14 @@ class ChatMonitor {
             }
             priority.bubble?.let { incomingText = it.text }
             if (priority.bubble != null && (priority.nativeJump ||
-                openedListMentionText.contains("[有人@我]") && GroupMentionPolicy.locate(openedListPreview,
+                openedListMentionText.startsWith("[有人@我]") && GroupMentionPolicy.locate(openedListPreview,
                     r.visibleBubbles, r.screenWidth, r.screenHeight)?.let { GroupSpeakerPolicy.sameBody(it.text, incomingText) } == true))
                 MentionDetector.confirmForChat(r.chatName, incomingText)?.let {
                 HistoryLog.add("AI 群 @ 证据[${r.chatName}]：${if (priority.nativeJump) "QQ 原生定位" else "列表证据与原气泡匹配"}；本次挂机可识别昵称=${StructuredJson.encode(it)}；不跨群复用")
             }
             val mentionEvidence = priority.bubble != null ||
                 (r.isGroup == true && GroupReplyRuntime.mentionsMe(cfg, r.chatName, incomingText)) ||
-                MentionDetector.forMessage(incomingText, openedListPreview, openedListMentionText,
+                MentionDetector.forMessage(incomingText, "", openedListMentionText,
                     MentionDetector.nicknameForChat(r.chatName, cfg.myNickname))
             val sender = if (priority.bubble != null)
                 GroupSpeakerPolicy.selectedSender(priority.bubble, priority.nativeJump, openedListPreview) else
@@ -3002,8 +3010,10 @@ class ChatMonitor {
         // ② 跳过一行等于跳过所有同 key 的行。所以这里优先取 desc。
         val text = parsed.identityText
         val preview = parsed.preview
+        val mentionEvidence = MentionDetector.listEvidence(preview, content).take(600)
+        val hasUnreadMention = mentionEvidence.startsWith("[有人@我]")
         if (MessageDescriptionParser.isAutomaticReceipt(preview) &&
-            descs.none { it.contains("[有人@我]") } &&
+            !hasUnreadMention &&
             QqPendingMessages.peekTexts(name).none { !MessageDescriptionParser.isAutomaticReceipt(it) }) {
             lastSkippedNoReplyRows++
             return null
@@ -3043,7 +3053,7 @@ class ChatMonitor {
         }
         val nonTextReason = MessageDescriptionParser.nonTextPreviewReason(preview)
     // COMMON-BEGIN: monitor.group-preview-filter
-        val mediaMention = descs.any { MentionDetector.hasEvidence(it, myNicknameCache) } || preview.contains('@') ||
+        val mediaMention = MentionDetector.hasEvidence(mentionEvidence, myNicknameCache) || mentionEvidence.contains('@') ||
             pendingGroupMentions.ready(name, System.currentTimeMillis()) != null ||
             QqPendingMessages.peekTexts(name).any { MessageDescriptionParser.pureMediaPreview(it) == null || it.contains('@') }
         // Multiple unread bubbles can be text followed by a picture; the preview
@@ -3074,7 +3084,6 @@ class ChatMonitor {
             (manualVerdict(name) == false || rememberedVerdict(name) == false)
         // QQ may omit the numeric unread count while still exposing the explicit
         // @ marker; the marker itself is enough to keep this row for正文复核.
-        val hasUnreadMention = descs.any { it.contains("[有人@我]") }
         val groupWhitelistException = knownGroup == true &&
             (replyModeCache >= 2 || replyRulesInGroupModeCache >= 1) &&
             AiGroupGate().matchEntry(name, aiGroupWhitelistCache) != null
@@ -3103,7 +3112,7 @@ class ChatMonitor {
             hasBadge = unread > 0 || (if (markReadSignalUseful) false else rowHasUnreadBadge(node)),
             unreadCount = unread,
             preview = preview,
-            mentionEvidenceText = descs.joinToString("|").take(600),
+            mentionEvidenceText = mentionEvidence,
             previewSkipReason = previewSkipReason,
             hasMute = hasMute,
             muteLabel = muteLabel,

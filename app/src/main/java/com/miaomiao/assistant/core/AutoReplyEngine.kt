@@ -281,7 +281,7 @@ object AutoReplyEngine {
         val politeRuleReply = isGroup == true && cfg.replyRulesInGroupMode == 2 &&
             cfg.aiGroupWhitelistOnly && cfg.aiGroupWhitelist.isNotEmpty() &&
             cfg.aiGroupWhitelist.any { chat.contains(it.trim()) } &&
-            (mentionEvidence || MentionDetector.hasEvidence(normText, MentionDetector.nicknameForChat(chat, cfg.myNickname)))
+            (mentionEvidence || MentionDetector.mentionsMe(normText, MentionDetector.nicknameForChat(chat, cfg.myNickname)))
         val aiBudgetOk = aiBudgetAvailable(cfg)
         val aiCircuitOpen = aiCircuitOpen(cfg)
         val plan = ReplyPipeline.decide(ReplyInput(
@@ -658,7 +658,7 @@ object AutoReplyEngine {
     ): AiDecision {
         val decision = GroupReplyPolicy.check(chat, isGroup, cfg.replyRulesInGroupMode,
             cfg.aiGroupWhitelistOnly, cfg.aiGroupWhitelist, cfg.aiGroupBlacklist,
-            mentionEvidence || MentionDetector.hasEvidence(text, MentionDetector.nicknameForChat(chat, cfg.myNickname)))
+            mentionEvidence || MentionDetector.mentionsMe(text, MentionDetector.nicknameForChat(chat, cfg.myNickname)))
         return AiDecision(decision.allowed, decision.reason)
     }
 

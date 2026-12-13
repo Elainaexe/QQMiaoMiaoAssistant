@@ -6,6 +6,41 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class MentionDetectorTest {
+    @Test fun viewportSenderResolvesClippedRowsButNotSeparateRealBadges() {
+        val sender = "[有人@我]测试成员"
+        assertTrue(MentionDetector.literalSender("[有人@我]测试…", sender))
+        assertTrue(MentionDetector.literalSender("$sender: Hey", sender))
+        assertFalse(MentionDetector.literalSender("[有人@我]测试员: Hey", sender))
+        assertFalse(MentionDetector.literalSender("[有人@我]$sender: @助手", sender))
+        assertFalse(MentionDetector.literalSender("[有人@我]", sender))
+        assertFalse(MentionDetector.literalSender("甲: @$sender 你好", sender))
+    }
+
+    @Test fun splitSenderNodeIsNotAListBadgeEvenWhenPreviewIsClipped() {
+        val sender = "[有人@我]测试成员"
+        val fields = listOf(sender, ": ", "普通消息")
+        for (preview in listOf("$sender: 普通消息", sender.take(8), "[有人@我]: 你好", "有人@我: 你好", "乙: @$sender 在吗")) {
+            val evidence = MentionDetector.listEvidence(preview, fields)
+            assertFalse(preview, MentionDetector.hasEvidence(evidence, "助手"))
+        }
+        assertFalse(MentionDetector.hasEvidence(MentionDetector.listEvidence("甲: [有人@我]测试", emptyList()), "助手"))
+        assertTrue(MentionDetector.hasEvidence(MentionDetector.listEvidence("$sender: @助手 你好", fields), "助手"))
+        assertTrue(MentionDetector.hasEvidence(MentionDetector.listEvidence("[有人@我]$sender: 你好", fields), ""))
+        assertTrue(MentionDetector.hasEvidence(MentionDetector.listEvidence("[有人@我]甲: 你好", listOf("甲", ":", "你好")), ""))
+    }
+
+    @Test fun nestedAtInNameCannotPoisonAccountLearning() {
+        for (name in listOf("[有人@我]测试成员", "有人@我", "[有人＠我]")) {
+            val text = "@$name 在吗"
+            assertEquals(name, MentionDetector.singleRecipient(text))
+            assertEquals(null, MentionDetector.confirmForChat("测试群", text))
+            assertFalse(MentionDetector.hasEvidence(text, "助手"))
+            assertTrue(MentionDetector.mentionsMe("$text @助手 你好", "助手"))
+        }
+        assertEquals(null, MentionDetector.singleRecipient("[有人@我]测试成员"))
+        assertEquals("助手", MentionDetector.singleRecipient("有人@助手 你好"))
+    }
+
     @Test fun mentionNamesDoNotBecomeIntentButBodyAndEmailSurvive() {
         assertEquals("这是什么喵", AiChatStylePolicy.intentText("@肥肥的鱼 这是什么喵"))
         assertEquals("在吗", AiChatStylePolicy.intentText("在吗 @小鲸鱼"))

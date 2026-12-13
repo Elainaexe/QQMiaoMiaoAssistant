@@ -199,10 +199,8 @@ object AiPromptBuilder {
         if (banter && !persona.serious && !persona.customized && incoming.isNotBlank() && BanterPolicy.teased(incoming) && banterLevel >= BanterPolicy.NORMAL) {
             append("对方在叫小鲸鱼这类亲昵称呼：别顺从，傲娇顶一句、拆一个点或反问，保持角色；不必上脏话。\n")
         }
-        if (banter && !persona.serious && !persona.customized) {
-            append("不要用「扣帽子／帽子／词穷」这类套话；换具体说法（没词、词库见底、说不出人话、就会这两句）。每轮开场不要和上一轮相同。\n")
-        }
         if (banter && !persona.serious && !persona.customized && BanterPolicy.provoked(incoming)) {
+            append("不用扣帽子、词穷之类的套话，直接针对这次的说法。\n")
             when (banterLevel.coerceIn(BanterPolicy.LIGHT, BanterPolicy.HEAVY)) {
                 BanterPolicy.HEAVY -> append("本轮反击要求：四个动作（骂 + 拆漏洞 + 冷收尾 + 补刀），30–45 字，至少四个脏字（三个硬脏话）；禁止解释自己为什么顶。\n")
                 BanterPolicy.NORMAL -> append("本轮反击要求：至少三个动作，一个脏字，25–35 字；禁止认领、认输、只纠正称呼。\n")

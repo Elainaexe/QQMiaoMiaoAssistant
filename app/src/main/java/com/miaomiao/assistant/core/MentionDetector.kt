@@ -5,7 +5,11 @@ import com.miaomiao.assistant.util.ReplyIdentity
 object MentionDetector {
     private val confirmedNames = LinkedHashMap<String, String>()
     private val zeroWidth = Regex("[\\u200B-\\u200D\\uFEFF\\u2060]")
-    private val inlineName = Regex("[@＠]([^\\s\\u2005\\u00a0@＠]+)(?=[\\s\\u2005\\u00a0]|$)")
+    private const val badge = "[有人@我]"
+    private const val badgeName = "(?:\\[有人[@＠]我]|有人[@＠]我)"
+    private val inlineName = Regex("[@＠]($badgeName[^\\s\\u2005\\u00a0@＠]*|[^\\s\\u2005\\u00a0@＠]+)(?=[\\s\\u2005\\u00a0]|$)")
+    private val badgeLikeName = Regex("^$badgeName")
+    private val leadingBadges = Regex("^(?:\\[有人@我]\\s*)+")
     private val mentionToken = Regex("(?<![A-Za-z0-9._%+\\-])[@＠][\\t \\u2005\\u00a0]*[^\\s\\u2005\\u00a0@＠，。！？、,:：;；!?]+")
 
     private fun stripZeroWidth(value: String): String = value.replace(zeroWidth, "")
@@ -15,15 +19,20 @@ object MentionDetector {
 
     /** Only call after QQ's badge/native navigation has identified this actual bubble. */
     @Synchronized fun confirmForChat(chat: String, incoming: String): String? {
-        val name = singleRecipient(incoming) ?: return null
+        val name = singleRecipient(incoming)?.takeUnless { badgeLikeName.containsMatchIn(it) } ?: return null
         val key = ReplyIdentity.normalizeChat(chat).ifEmpty { chat }
         confirmedNames[key] = name
         while (confirmedNames.size > 50) confirmedNames.remove(confirmedNames.keys.first())
         return name
     }
 
-    fun recipients(incoming: String): List<String> = inlineName.findAll(unquoted(incoming.replace(zeroWidth, " ")))
-        .mapNotNull { GroupSpeakerPolicy.cleanName(it.groupValues[1]) }.filter { it != "全体成员" }.distinct().toList()
+    fun recipients(incoming: String): List<String> {
+        val body = unquoted(incoming.replace(zeroWidth, " "))
+        return inlineName.findAll(body).filterNot {
+            body.startsWith("有人", it.range.first - 2) &&
+                (it.groupValues[1] == "我" || it.groupValues[1].startsWith("我]"))
+        }.mapNotNull { GroupSpeakerPolicy.cleanName(it.groupValues[1]) }.filter { it != "全体成员" }.distinct().toList()
+    }
 
     fun singleRecipient(incoming: String): String? = recipients(incoming).singleOrNull()
 
@@ -58,12 +67,33 @@ object MentionDetector {
             .containsMatchIn(body)
     }
 
-    /** QQ's conversation list uses this marker when the current account was mentioned. */
+    fun literalSender(preview: String, sender: String): Boolean {
+        if (!sender.startsWith(badge) || !preview.startsWith(badge)) return false
+        val head = preview.substringBefore(':').substringBefore('：').trimEnd()
+        if (head == sender) return true
+        if (head.startsWith(badge + badge)) return false
+        return head == preview && head.length > badge.length && sender.startsWith(head.removeSuffix("…"))
+    }
+
+    // QQ flattens the badge and sender into the same description. The separate
+    // sender TextView before ':' distinguishes a literal nickname from a badge.
+    fun listEvidence(preview: String, fields: List<String>): String {
+        val raw = preview.trim()
+        val separator = fields.indexOfFirst { it.trim() == ":" || it.trim() == "：" }
+        val sender = fields.getOrNull(separator - 1)?.trim()
+        val literal = sender != null && literalSender(raw, sender)
+        val marked = raw.startsWith(badge) && !literal && raw.removePrefix(badge).trimStart().firstOrNull() !in listOf(':', '：')
+        val body = if (literal) raw.substringAfter(':', raw.substringAfter('：', "")).trimStart()
+            else GroupSpeakerPolicy.preview(raw)?.body ?: raw.removePrefix(badge).trimStart()
+        return (if (marked) badge else "") + body.replaceFirst(leadingBadges, "")
+    }
+
+    /** Only normalized list evidence may carry a badge. Bubble text uses mentionsMe. */
     fun hasEvidence(text: String, nickname: String): Boolean {
         if (Regex("@\\s*全体成员", RegexOption.IGNORE_CASE).containsMatchIn(text) &&
             !mentionsMe(text, nickname)
         ) return false
-        return text.contains("[有人@我]", ignoreCase = true) || mentionsMe(text, nickname)
+        return text.trimStart().startsWith(badge) || mentionsMe(text, nickname)
     }
 
     /** Only use visible incoming bubbles when the list gave us a positive unread count. */
@@ -80,6 +110,6 @@ object MentionDetector {
             .sortedBy { it.top }
             .toList()
             .takeLast(limit)
-            .any { hasEvidence(it.text, nickname) }
+            .any { mentionsMe(it.text, nickname) }
     }
 }

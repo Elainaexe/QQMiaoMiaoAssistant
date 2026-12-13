@@ -4,6 +4,34 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AiPersonaCatalogTest {
+    @Test fun ordinaryUpdatesDoNotInjectUnrelatedExamples() {
+        for (persona in AiPersonaCatalog.all) {
+            for (text in listOf("我上号了", "终于换了个新手机", "缓过来了", "朋友说没问题"))
+                assertTrue(persona.id, AiPersonaScenes.examples(persona, text, emptyList()).isEmpty())
+        }
+    }
+
+    @Test fun deliveryCoversEveryBuiltinAndLeavesCustomAndSeriousAlone() {
+        val builtins = AiPersonaCatalog.all.filterNot { it.customized }
+        val directions = builtins.map { PersonaDelivery.instruction(it, "刚回来", emptyList()) }
+        assertTrue(directions.none { it.isBlank() })
+        assertEquals(builtins.size, directions.distinct().size)
+        for (persona in AiPersonaCatalog.all.filter { it.customized } + builtins.first().copy(serious = true))
+            assertEquals("", PersonaDelivery.instruction(persona, "刚回来", emptyList()))
+    }
+
+    @Test fun normalChatDoesNotRequireCounterattacksOrRepeatedCatSuffix() {
+        val cat = PersonaCatalog.resolve("cat").ai
+        fun level(text: String) = PersonaDelivery.turnLevel(BanterPolicy.HEAVY, cat, text, emptyList())
+        for (text in listOf("我上号了", "应该差不多", "我也社恐", "你是人机吗"))
+            assertEquals(text, BanterPolicy.LIGHT, level(text))
+        assertEquals(BanterPolicy.HEAVY, level("怼我"))
+        val hint = PersonaDelivery.instruction(cat, "@助手 你也开麦", listOf("好喵"))
+        assertTrue(hint.contains("不用喵字"))
+        assertTrue(hint.contains("不能替账号开麦"))
+        assertTrue(PersonaDelivery.instruction(cat, "好像", emptyList()).contains("指代不明"))
+    }
+
     @Test fun stableIdsAreUniqueAndEveryPersonaHasAnUsableVoice() {
         val all = AiPersonaCatalog.all
         assertEquals(48, all.size)

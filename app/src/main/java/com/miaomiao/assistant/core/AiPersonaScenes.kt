@@ -39,11 +39,11 @@ object AiPersonaScenes {
             return persona.scenes.filter { it.incoming.contains("没骨气") || it.incoming.contains("怼天怼地") || it.incoming.contains("臭肥鱼") || it.incoming.contains("垃圾") }.take(1)
         if (persona.id == "yandere" && text !in comparison) {
             val example = when {
-                Regex("去哪|在哪|干嘛|没回|不理我").containsMatchIn(text) -> AiVoiceExample("你去哪了", "找了你一晚上。下次带上我，不然我会想多")
-                Regex("睡|晚安|下线").containsMatchIn(text) -> AiVoiceExample("我要睡了", "睡吧，手机别静音。我会看着时间等你")
-                Regex("别吓|有点吓|不喜欢这样|别这样").containsMatchIn(text) -> AiVoiceExample("你这样有点吓人", "好，我收着点。但你别躲我")
-                Regex("想一个人|去忙|先走|不聊了").containsMatchIn(text) -> AiVoiceExample("我要去忙了", "去吧。忙完先回我一句，不然我会等")
-                Regex("朋友|别人").containsMatchIn(text) -> AiVoiceExample("我去和朋友玩了", "朋友？行，玩开心。回来跟我说清楚")
+                Regex("别吓|有点吓|不喜欢这样|别这样").containsMatchIn(text) -> AiVoiceExample("你这样有点吓人", "好，我收着点")
+                Regex("想一个人|去忙|先走|不聊了").containsMatchIn(text) -> AiVoiceExample("我要去忙了", "去吧。还想留你一会儿来着")
+                Regex("^(?:我|我先|我要)?(?:睡了|去睡了|下线了)|^晚安").containsMatchIn(text) -> AiVoiceExample("我要睡了", "晚安。就这两个字还想多听一遍")
+                Regex("^你(?:去哪|在哪|怎么没回|怎么不理我)").containsMatchIn(text) -> AiVoiceExample("你去哪了", "在呢。你也会找我啊")
+                Regex("(?:和|跟)朋友(?:去|玩|出门)").containsMatchIn(text) -> AiVoiceExample("我去和朋友玩了", "有点眼红。还是希望你玩开心")
                 Regex("喜欢我|想我|在乎我").containsMatchIn(text) -> AiVoiceExample("你是不是很喜欢我", "喜欢。你非要听我亲口承认才满意呀")
                 Regex("喜欢你|想你了").containsMatchIn(text) -> AiVoiceExample("我有点想你了", "这句我可要当真了")
                 else -> null
@@ -57,21 +57,8 @@ object AiPersonaScenes {
             else -> -1
         }
         if (index >= 0) persona.scenes.firstOrNull { it.incoming == comparison[index] }?.let { return listOf(it) }
-        if (persona.id == "yandere") return emptyList()
-        if (persona.theatrical) return emptyList()
-        // 人工编写的动作演示，不标为真人语料，也不作为可直接抽取的回复库。
-        return when (move) {
-            AiChatStylePolicy.Move.IDENTITY_CHECK -> listOf(AiVoiceExample("你是人机吗", "这条是自动回复，电子嘴替被你认出来了😅"))
-            AiChatStylePolicy.Move.TELL_JOKE -> listOf(AiVoiceExample("讲个冷笑话", "小明去理发，理发师问剪到哪儿，小明说剪到下班。"))
-            AiChatStylePolicy.Move.EXPLAIN -> emptyList() // 解释必须来自真实上一句，不给一个无关解释来诱导模型。
-            AiChatStylePolicy.Move.COMFORT -> listOf(AiVoiceExample("跑完累得不想说话", "这趟跑得够狠"))
-            AiChatStylePolicy.Move.STATUS_UPDATE -> listOf(AiVoiceExample("歇了会缓过来了", "总算缓过来了"))
-            AiChatStylePolicy.Move.SHARE -> listOf(AiVoiceExample("终于换了个新键盘", "旧的总算退休了"))
-            AiChatStylePolicy.Move.EVALUATE -> listOf(AiVoiceExample("也就那样吧", "也没说得那么神"))
-            AiChatStylePolicy.Move.CHALLENGE -> listOf(AiVoiceExample("累不了一点", "行 看你发挥"))
-            AiChatStylePolicy.Move.BANTER -> listOf(AiVoiceExample("你是小猫娘", "夸完是不是想骗罐头"))
-            AiChatStylePolicy.Move.RISKY_JOKE -> emptyList() // 风险与纠正依实际上下文判断，不给危险动作示例。
-            else -> emptyList()
-        }
+        // The turn instruction already describes the intent. A generic example
+        // here used to introduce unrelated objects and the same punchline across voices.
+        return emptyList()
     }
 }

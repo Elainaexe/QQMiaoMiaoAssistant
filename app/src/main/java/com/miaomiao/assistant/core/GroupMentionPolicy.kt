@@ -101,7 +101,7 @@ class PendingGroupMentions {
     /** A persistent badge is not a fresh mention. Only an observed edge/count increase resets a failed search. */
     @Synchronized fun observeListSignal(chat: String, evidence: String, unread: Int, now: Long) {
         prune(now)
-        val signal = Signal(evidence.contains("[有人@我]"), unread)
+        val signal = Signal(evidence.startsWith("[有人@我]"), unread)
         val previous = signals.put(chat, signal)
         if (previous != null && signal.mentioned && (!previous.mentioned || signal.unread > previous.unread)) {
             failures.remove(chat)

@@ -179,7 +179,9 @@ object AiReply {
             maxTokens = (baseLength.maxTokens * bubblePlan.targetCount).coerceAtMost(2240)
         ) else baseLength
         val groupRhythm = if (!preview && isGroup == true && !persona.customized && !persona.serious) groupRhythms.get(chat, now) else null
-        val register = AiRegisterPolicy.plan(persona, incoming, activeHistory, isGroup, length.mode, now, groupRhythm, cfg.aiBanterLevel)
+        val user = IncomingBurst.compact(incoming.trim())
+        val turnLevel = PersonaDelivery.turnLevel(cfg.aiBanterLevel, persona, user, context.messages)
+        val register = AiRegisterPolicy.plan(persona, incoming, activeHistory, isGroup, length.mode, now, groupRhythm, turnLevel)
     // COMMON-BEGIN: reply.group-history
         val shortHistory = (if (groupContext != null) GroupObservedContext.history(context.messages, incoming,
             groupContext.sender, groupContext, now) else context.messages).map { it.role to it.text }
@@ -187,7 +189,6 @@ object AiReply {
         val facts = if (context.currentOnly) emptyList() else ChatMemoryPolicy.relevantFacts(memoryContext.facts, incoming)
         val origin = if (preview) "试聊窗口上下文（不读取真实聊天）" else if (memoryContext.enabled) "本地聊天记忆" else "临时上下文（不跨重启）"
         HistoryLog.add("AI 上下文[${if (isGroup == true) "群聊" else "私聊"} · ${chat.take(24)}]：$origin；参考 ${shortHistory.size} 条往来、${facts.size} 条长期信息；${context.reason}")
-        val user = IncomingBurst.compact(incoming.trim())
     // COMMON-BEGIN: reply.log-chat
         val logChat = chat.replace(Regex("[\r\n\t]"), " ").take(24)
     // COMMON-END: reply.log-chat
@@ -217,7 +218,7 @@ object AiReply {
         val tsundereModelChanged = TsundereVoice.modelSwitched(cfg.aiBaseUrl, AiEndpoint.modelName(cfg.aiBaseUrl, cfg.aiModel), preview)
         val prompt = AiPromptBuilder.system(persona, cfg.assistantName,
             cfg.aiPersonaInheritMain && (preview || !cfg.proactiveEnabled) && !(preview && previewPersona != null),
-            cfg.aiBanterEnabled, AiCapabilityPolicy.instruction(cfg, favoriteAvailable), cfg.aiBanterLevel,
+            cfg.aiBanterEnabled, AiCapabilityPolicy.instruction(cfg, favoriteAvailable), turnLevel,
             tsundere = cfg.aiTsundere,
             tsundereScene = tsundereScene,
             tsundereSeed = user.hashCode(),
@@ -226,7 +227,7 @@ object AiReply {
             memeInstruction = memeReference.text,
             banterRecent = recentSelf)
     // COMMON-END: reply.prompt
-        val normalBrief = AiPromptBuilder.brief(persona, chat, isGroup == true, length.instruction, context, facts, recentSelf, user, localTime, register, groupRhythm, cfg.aiBanterEnabled, cfg.aiBanterLevel) +
+        val normalBrief = AiPromptBuilder.brief(persona, chat, isGroup == true, length.instruction, context, facts, recentSelf, user, localTime, register, groupRhythm, cfg.aiBanterEnabled, turnLevel) +
             if (MessageDescriptionParser.mediaPreview(user) == MessageDescriptionParser.MediaPreview.STICKER) "\n本条是表情消息，方括号内只是表情名称，不是对方报告的事实。看不到图片，不把感冒了之类的表情名当成对方真的生病；根据当下语境接一个反应。" else ""
     // COMMON-BEGIN: reply.group-brief
         val interjecting = participation?.action == GroupParticipationPolicy.Action.INTERJECT
@@ -246,7 +247,7 @@ object AiReply {
             if (source != "普通正文／昵称未匹配" || addressDiagnostics.shouldLog(chat, "ordinary", now))
                 HistoryLog.add("AI 群点名[$logChat]：来源=$source；文本=${StructuredJson.encode(user.take(120))}")
         }
-        val brief = normalBrief + hints.instruction() + when {
+        val brief = normalBrief + "\n" + PersonaDelivery.instruction(persona, user, styleHistory) + "\n" + hints.instruction() + when {
             participation?.address == GroupParticipationPolicy.Address.META_COMPLAINT ->
                 "\n本轮是同一群成员刚呼叫后抱怨没回应：先用所选人格简短表示在，再接当前这句；不编造掉线、忙别的、漏看或后台故障的原因，不承诺每句必回，不把抱怨当挑衅开战。"
             interjecting -> "\n本轮是群聊热聊中的偶尔插话：只接当前最后一句，用所选人格表达一个不超过20字的反应；不@人、不提问、不换行、不另起话题，不把群成员拉进一对一对话。"
@@ -323,7 +324,7 @@ object AiReply {
         }
     // COMMON-END: reply.interject-result
     // COMMON-BEGIN: reply.style-issues
-        fun issues(value: String) = AiChatStylePolicy.issues(value, user, persona, context.messages, styleHistory, cfg.aiBanterEnabled, cfg.aiBanterLevel, cfg.aiTsundere,
+        fun issues(value: String) = AiChatStylePolicy.issues(value, user, persona, context.messages, styleHistory, cfg.aiBanterEnabled, turnLevel, cfg.aiTsundere,
             gentleAddress = playfulAddress) +
             (if (groupContext != null) GroupObservedContext.replyIssues(user, value) else emptyList()) +
             listOfNotNull(if (preview) null else SafetyGuard.generatedReplyIssue(user, value)) +
@@ -332,17 +333,17 @@ object AiReply {
             emptyList<AiChatStylePolicy.Issue>() +
             AiCapabilityPolicy.connectedFavoriteIssues(value, user, favoriteAvailable) +
             AiBubblePolicy.split(value, bubblePlan.enabled, bubblePlan.targetCount)
-                .flatMap { AiRegisterPolicy.issues(it, register, cfg.aiBanterLevel) } +
+                .flatMap { AiRegisterPolicy.issues(it, register, turnLevel) } +
             listOfNotNull(AiBubblePolicy.countIssue(value, bubblePlan)?.let {
                 AiChatStylePolicy.Issue("bubble_count", it, weight = 3)
             })
         val problems = issues(answer)
     // COMMON-BEGIN: reply.review
-        val contentReview = if (playfulAddress) null else AiChatStylePolicy.reviewInstruction(persona, user, context.messages, cfg.aiBanterEnabled, cfg.aiBanterLevel, cfg.aiTsundere)
+        val contentReview = if (playfulAddress) null else AiChatStylePolicy.reviewInstruction(persona, user, context.messages, cfg.aiBanterEnabled, turnLevel, cfg.aiTsundere)
     // COMMON-END: reply.review
         if (AiReviewPolicy.shouldReview(problems.isNotEmpty(), contentReview != null,
                 AiChatStylePolicy.turn(user, context.messages, persona.takeIf { cfg.aiBanterEnabled }).move,
-                cfg.aiBanterEnabled && cfg.aiBanterLevel >= BanterPolicy.HEAVY)) {
+                cfg.aiBanterEnabled && turnLevel >= BanterPolicy.HEAVY)) {
             val hint = problems.joinToString(" ") { it.instruction } + contentReview.orEmpty() + "\n" + AiBubblePolicy.instruction(bubblePlan)
             HistoryLog.add("AI回复复核[$label]：${problems.joinToString { it.code }.ifEmpty { "内容与角色二次审稿" }}；${if (requests < 3) "审稿/重写一次" else "请求预算已用完"}")
             // 给重写提供明确待修稿，避免模型在没有看到原答案时重新抽到同一错误。
@@ -363,7 +364,7 @@ object AiReply {
         }
 
     // COMMON-BEGIN: reply.final-repair
-        val repaired = if (cfg.aiBanterEnabled && !playfulAddress) AiBigfishBehavior.repair(persona, user, answer, recentSelf, context.messages, cfg.aiBanterLevel, cfg.aiTsundere) else null
+        val repaired = if (cfg.aiBanterEnabled && !playfulAddress) AiBigfishBehavior.repair(persona, user, answer, recentSelf, context.messages, turnLevel, cfg.aiTsundere) else null
         if (repaired != null) {
             answer = repaired
             HistoryLog.add("AI回复复核[$label]：复核后仍认领挑衅，使用短角色反弹兜底")
@@ -391,10 +392,10 @@ object AiReply {
             val acts = BanterPolicy.actionCodes(answer)
             val verdict = when {
                 !BanterPolicy.provoked(user) -> "非挑衅"
-                BanterPolicy.adequate(answer, cfg.aiBanterLevel) -> "合格"
+                BanterPolicy.adequate(answer, turnLevel) -> "合格"
                 else -> "偏软"
             }
-            HistoryLog.add("AI 吐槽[$label]：档位=${BanterPolicy.label(cfg.aiBanterLevel)}(${cfg.aiBanterLevel})；动作=${acts.size}${acts.joinToString("") { "+$it" }}；判定=$verdict")
+            HistoryLog.add("AI 吐槽[$label]：档位=${BanterPolicy.label(turnLevel)}(${turnLevel})；动作=${acts.size}${acts.joinToString("") { "+$it" }}；判定=$verdict")
         }
         val normalized = comparisonText(answer)
         if (normalized.isNotEmpty() && normalized in builtinReplyTexts) {

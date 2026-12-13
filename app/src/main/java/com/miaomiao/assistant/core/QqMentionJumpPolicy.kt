@@ -102,7 +102,7 @@ object QqMentionJumpPolicy {
         if (first.top - viewportTop !in 0..(height / 6)) return null
         // Native QQ navigation identifies the current account even when the nickname setting is blank/outdated.
         // Still require an actual inline @ token, never the list badge or a generic numeric bubble.
-        val inlineMention = Regex("[@＠][^\\s\\u2005\\u00a0@＠]+(?:[\\s\\u2005\\u00a0]|$)").containsMatchIn(first.text) &&
+        val inlineMention = MentionDetector.recipients(first.text).isNotEmpty() &&
             !Regex("[@＠]\\s*全体成员").containsMatchIn(first.text)
         return first.takeIf { MentionDetector.mentionsMe(it.text, nickname) || inlineMention }
     }
