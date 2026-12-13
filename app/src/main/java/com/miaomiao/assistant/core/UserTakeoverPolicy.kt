@@ -17,9 +17,10 @@ class UserTakeoverPolicy {
     private var lastObservedNow = Long.MIN_VALUE
 
     @Synchronized
-    fun onUserActivity(now: Long) {
+    fun onUserActivity(now: Long, touch: Boolean = false) {
         val t = normalizeNow(now)
-        if (t < selfActionUntil) return
+        // 自动写入后的文本回声可以忽略，但不能吞掉用户同时发生的触摸。
+        if (!touch && t < selfActionUntil) return
         lastActivityAt = t
     }
 

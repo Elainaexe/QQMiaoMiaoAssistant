@@ -123,7 +123,7 @@ object ChatMemoryStore {
     @Synchronized
     fun profile(cfg: AppConfig, conversation: ChatMemoryConversation): ChatMemoryProfile {
         prepare(cfg)
-        return readProfiles(cfg)[conversation.key] ?: ChatMemoryProfile(conversation)
+        return readProfiles(cfg)[conversation.key] ?: ChatMemoryProfile(conversation, maxMessages = ChatMemoryPolicy.defaultCapacity(conversation.isGroup))
     }
 
     @Synchronized

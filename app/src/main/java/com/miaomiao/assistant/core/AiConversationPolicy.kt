@@ -43,7 +43,8 @@ object AiConversationPolicy {
         val selected = if (boundary >= 0) turns.drop(boundary) else turns
         val messages = selected.flatten()
         // 先从完整档案找边界再检索，防止边界恰好没被检索出来而带回更旧的污染话题。
-        val relevant = if (persistent) ChatMemoryPolicy.relevantMessages(messages, incoming)
+        val relevant = if (persistent && contact.isNotBlank()) ChatMemoryPolicy.privateContext(messages, incoming)
+            else if (persistent) ChatMemoryPolicy.relevantMessages(messages, incoming)
             else messages.takeLast(ChatMemoryPolicy.MAX_CONTEXT_MESSAGES)
         return Context(relevant, false,
             if (boundary >= 0) "从最近一次新话题承接" else "按需承接近期往来")

@@ -5,6 +5,16 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class UserTakeoverPolicyTest {
+    @Test fun touchWinsEvenDuringSelfWriteEchoWindow() {
+        val p = UserTakeoverPolicy()
+        p.onSelfAction(1000)
+        p.onUserActivity(1100, touch = true)
+        assertTrue(p.state(1200, 3).yielding)
+        p.onUserActivity(1500, touch = true)
+        assertTrue(p.state(4400, 3).yielding)
+        assertFalse(p.state(4500, 3).yielding)
+    }
+
     @Test fun userActivityYieldsUntilGraceExpires() {
         val p = UserTakeoverPolicy()
         p.onUserActivity(1_000)

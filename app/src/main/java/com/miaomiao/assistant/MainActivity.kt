@@ -1155,7 +1155,7 @@ class MainActivity : Activity() {
         p = memoryPage
         p.addView(sectionTitle("聊天记忆（本地，可选）"))
         p.addView(checkBox("启用聊天记忆总开关").also { cbAiMemory = it })
-        p.addView(hint("新群默认开启，每个群可单独关闭或清空；私聊需手动选择。新档案默认保存 300 条，已有档案的开关和容量保持原值。私聊保存近期往来，并整理明确的个人事实、学习、项目和计划；群聊只保存助手实际回复过的近期对话，不建立成员个人档案。未知类型、敏感消息、演示模式和紧急停止不会写入。\n记忆保存在本机；回复时相关上下文会发送给你配置的 AI 服务，配置导出不含聊天正文。"))
+        p.addView(hint("新群默认开启，每个群可单独关闭或清空；私聊需手动选择。新群默认保存 300 条，新选私聊默认 1000 条，已有档案的开关和容量保持原值。私聊只保存助手已回复的往来，并整理明确的个人事实、学习、项目和计划；群聊只保存助手实际回复过的近期对话，不建立成员个人档案。未知类型、敏感消息、演示模式和紧急停止不会写入。\n记忆保存在本机；回复时相关上下文会发送给你配置的 AI 服务，配置导出不含聊天正文。"))
         p.addView(Button(this).apply {
             text = "管理各聊天记忆（逐个开关）"
             setOnClickListener {
@@ -2638,10 +2638,12 @@ class MainActivity : Activity() {
         body.addView(com.miaomiao.assistant.ui.UiAnnotations.label(infoText("最多保存消息条数（4～1000，偶数；来信和回复各算一条）")))
         body.addView(capacity)
         body.addView(Button(this).apply {
-            text = "设为默认 300 条"
-            setOnClickListener { capacity.setText(ChatMemoryPolicy.DEFAULT_MESSAGES.toString()) }
+            val limit = ChatMemoryPolicy.defaultCapacity(conversation.isGroup)
+            text = "设为默认 $limit 条"
+            setOnClickListener { capacity.setText(limit.toString()) }
         })
-        body.addView(hint("新聊天默认保存 300 条，旧聊天容量保留；最多 1000 条往来、128 条长期信息。每次回复最多参考 30 条往来和 12 条长期信息。"))
+        body.addView(hint(if (conversation.isGroup) "群聊每次最多参考 30 条往来。" else
+            "最多保存 1000 条往来和 128 条长期信息。优先最近 20 轮，按话题补充旧对话。每次最多发送 64 条历史消息（合计 8000 字符）和 12 条长期信息给配置的 AI 服务。"))
         val status = infoText(ChatMemoryStore.updatedLabel(profile))
         body.addView(status)
         body.addView(Button(this).apply {

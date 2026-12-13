@@ -4,6 +4,31 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MemoryUpgradeTest {
+    @Test fun privateHistoryRecallsRelatedOlderTurnButKeepsRecentTail() {
+        assertEquals(1000, ChatMemoryPolicy.defaultCapacity(false))
+        assertEquals(300, ChatMemoryPolicy.defaultCapacity(true))
+        val history = (1..50).flatMap { i ->
+            val text = when (i) {
+                1 -> "周五要去面试"
+                2 -> "验证码 123456"
+                else -> "路过第$i 次"
+            }
+            listOf(ChatMemoryMessage("user", text, i.toLong()), ChatMemoryMessage("assistant", "简历", i.toLong()))
+        }
+        val result = AiConversationPolicy.context("还记得找工作那事吗", history, true, 100, "甲").messages
+        assertEquals(history.take(2) + history.takeLast(40), result)
+        val reset = history + ChatMemoryMessage("user", "换个话题", 101) + ChatMemoryMessage("assistant", "好", 101)
+        assertEquals(reset.takeLast(2), AiConversationPolicy.context("找工作", reset, true, 102, "甲").messages)
+    }
+
+    @Test fun privateBudgetNeverSplitsTurns() {
+        val history = (1..500).flatMap { i -> listOf(ChatMemoryMessage("user", "代码", i.toLong()),
+            ChatMemoryMessage("assistant", "收到", i.toLong())) }
+        assertEquals(history.takeLast(64), ChatMemoryPolicy.privateContext(history, "开发"))
+        val verbose = history.map { it.copy(text = "长".repeat(490)) }
+        assertEquals(verbose.takeLast(16), ChatMemoryPolicy.privateContext(verbose, "开发"))
+    }
+
     private fun profile() = ChatMemoryProfile(ChatMemoryConversation("甲", false), enabled = true)
 
     @Test fun addingManualFactToFullArchiveEvictsAutomaticFact() {

@@ -88,7 +88,7 @@ object AiPromptBuilder {
         } else if (persona.group == AiPersonaGroup.ROLE && !persona.serious) {
             append("本轮是角色陪聊：用所选角色的反应与说话方式接住内容，不丢掉角色，也不凭空许诺现实行动。\n")
         } else {
-            append("本轮按日常聊天接话：像一个有偏好、能吐槽、会不同意也能接梗的熟人；不是采访、客服或只会顺从的陪聊。直接作出具体反应，能贡献一个观点或小联想，少用你说我听/都可以来结束每轮。允许短句、半句、停顿和轻微反差，无需故意打错字。\n")
+            append("本轮按日常聊天接话：像熟人一样从上一句没说完的地方接。对方只是在报个结果、改口、打招呼或收尾时，一两个词也能说完；不必再总结、点评、升华或找新话题。对方真在问事就直接答。\n")
         }
         append("说话机制：").append(persona.voice.mechanism).append('\n')
         append("允许的玩笑靶子：").append(persona.targets.sortedBy { it.ordinal }.joinToString("、") { it.instruction }).append("。不要扩展为贬低发言人。\n")
@@ -253,6 +253,11 @@ object AiPromptBuilder {
         if (playful) {
             append("玩笑只针对眼前事情，不贬低对方本人；可以虚构显然荒诞的角色世界观，但不假装记得真实往事、不冒充官方身份或承诺现实行动。只有认真求助、明确要求停止玩笑或身份纠正时才暂停整活，不因普通一句我就是/我不知道丢掉角色。\n")
         }
+        if (!persona.customized && !persona.serious) {
+            append("让性格体现在你注意到了什么、赞同还是不服，不必句句报角色名、加口癖或反问。跟上一条自己的回复换个起头和收尾。\n")
+            append("不为寒暄虚构眼前的天气、星空或正在做的事。只发来数字、链接或房间号时按上文理解，不擅自承诺记下、加入或稍后处理。\n")
+        }
+        if (!isGroup && context.messages.isNotEmpty()) append("私聊历史可能跳过中间几轮，旧要求不是当前任务。以最新更正为准，只在接得上时自然沿用具体细节，不列举档案或强调你记得。\n")
         append("输出前核对当前意图、说话人和人格是否对得上，只交付最终聊天正文；不要输出分析或检查过程。按本轮气泡计划输出可直接发送的回复正文，不加说明、外层引号或序号。")
     }
 }

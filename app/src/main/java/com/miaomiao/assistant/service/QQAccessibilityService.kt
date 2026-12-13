@@ -548,11 +548,15 @@ class QQAccessibilityService : AccessibilityService() {
         if (!cfg.userTakeoverEnabled || cfg.userTakeoverGraceSec <= 0) return
         val eventPackage = event.packageName?.toString().orEmpty()
         // 自己的无障碍动作会产生窗口/文本事件；系统 UI 事件也不代表用户正在 QQ 内操作。
-        if (eventPackage == packageName || eventPackage == "com.android.systemui") return
+        val touch = event.eventType == AccessibilityEvent.TYPE_TOUCH_INTERACTION_START ||
+            event.eventType == AccessibilityEvent.TYPE_TOUCH_INTERACTION_END
+        if (!touch && (eventPackage == packageName || eventPackage == "com.android.systemui")) return
         val interaction = when (event.eventType) {
             AccessibilityEvent.TYPE_TOUCH_INTERACTION_START,
             AccessibilityEvent.TYPE_TOUCH_INTERACTION_END -> true
-            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> isChatInputTextChangedEvent(event, eventPackage)
+            AccessibilityEvent.TYPE_VIEW_CLICKED,
+            AccessibilityEvent.TYPE_VIEW_LONG_CLICKED,
+            AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> isChatInputEvent(event, eventPackage)
             else -> false
         }
         if (!interaction) {
@@ -562,11 +566,15 @@ class QQAccessibilityService : AccessibilityService() {
         val eventName = when (event.eventType) {
             AccessibilityEvent.TYPE_TOUCH_INTERACTION_START -> "TYPE_TOUCH_INTERACTION_START"
             AccessibilityEvent.TYPE_TOUCH_INTERACTION_END -> "TYPE_TOUCH_INTERACTION_END"
+            AccessibilityEvent.TYPE_VIEW_CLICKED -> "TYPE_VIEW_CLICKED"
+            AccessibilityEvent.TYPE_VIEW_LONG_CLICKED -> "TYPE_VIEW_LONG_CLICKED"
             AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED -> "TYPE_VIEW_TEXT_CHANGED"
             else -> event.eventType.toString()
         }
         lastTakeoverEvent = "$eventName@${eventPackage.ifBlank { "未知包" }}"
-        userTakeoverPolicy.onUserActivity(SystemClock.elapsedRealtime())
+        // 某些设备没有触摸事件，点进聊天编辑框也应立即让出控制权。
+        userTakeoverPolicy.onUserActivity(SystemClock.elapsedRealtime(),
+            touch = touch || event.eventType != AccessibilityEvent.TYPE_VIEW_TEXT_CHANGED)
         refreshUserTakeoverState()
         debounceHandler.removeCallbacks(takeoverRefreshRunnable)
         val delayMs = cfg.userTakeoverGraceSec.toLong().coerceAtLeast(1L) * 1000L + 120L
@@ -578,7 +586,7 @@ class QQAccessibilityService : AccessibilityService() {
      * 无障碍树重建都可能发出 TYPE_VIEW_TEXT_CHANGED。只有确认事件源是 QQ 的可编辑
      * 聊天输入框，才让它触发用户接管，避免列表刷新把托管状态无故暂停。
      */
-    private fun isChatInputTextChangedEvent(event: AccessibilityEvent, eventPackage: String): Boolean {
+    private fun isChatInputEvent(event: AccessibilityEvent, eventPackage: String): Boolean {
         if (!isQQPackage(eventPackage)) return false
         val source = event.source ?: return false
         return try {
@@ -608,6 +616,10 @@ class QQAccessibilityService : AccessibilityService() {
             SystemClock.elapsedRealtime(),
             if (cfg.userTakeoverEnabled) cfg.userTakeoverGraceSec else 0
         )
+        // 长按和拖动可能超过恢复倒计时；丢失 END 时保留有界兜底。
+        val holding = touchInteractionActive && cfg.userTakeoverEnabled && cfg.userTakeoverGraceSec > 0 &&
+            SystemClock.elapsedRealtime() - lastTouchInteractionAt in 0L..60_000L
+        if (holding && !state.yielding) return true
         if (state.yielding != userTakeoverWasActive) {
             userTakeoverWasActive = state.yielding
             if (state.yielding) {

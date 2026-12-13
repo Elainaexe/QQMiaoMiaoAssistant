@@ -63,6 +63,69 @@ object ChatMemoryPolicy {
     const val MAX_CONTEXT_FACTS = 12
     const val MAX_FACT_TEXT = 160
     const val MAX_CONTEXT_MESSAGES = 30
+    const val PRIVATE_CONTEXT_MESSAGES = 64
+    private const val PRIVATE_CONTEXT_CHARS = 8000
+    fun defaultCapacity(group: Boolean) = if (group) DEFAULT_MESSAGES else MAX_MESSAGES
+
+    // 本地话题索引仅用于排序，不推断联系人属性，也不上传标签。
+    private val topics = mapOf(
+        "学业" to "期末|考试|复习|备考|成绩|挂科|考研",
+        "课程" to "上课|作业|选课|老师|课程",
+        "毕业" to "论文|毕业|答辩|毕设",
+        "求职" to "简历|面试|找工作|招聘|入职|实习",
+        "工作" to "加班|同事|老板|上班|下班|开会",
+        "开发" to "编程|代码|开发|调试|报错|程序|bug",
+        "设备" to "电脑|手机|平板|显卡|耳机|键盘",
+        "游戏" to "开黑|游戏|上分|排位|组队|联机",
+        "影音" to "电影|追剧|番剧|动漫|动画片",
+        "音乐" to "听歌|歌单|音乐|演唱会|吉他|钢琴",
+        "阅读" to "看书|小说|读书|漫画",
+        "创作" to "画画|绘画|写作|摄影|剪辑",
+        "运动" to "跑步|健身|游泳|打球|锻炼",
+        "出行" to "旅游|旅行|机票|酒店|高铁|出差",
+        "饮食" to "吃饭|晚餐|午饭|早餐|外卖|做饭|火锅|忌口",
+        "饮品" to "奶茶|咖啡|饮料|果茶",
+        "作息" to "失眠|睡觉|熬夜|早起|睡眠",
+        "日程" to "安排|计划|约好|打算|行程",
+        "纪念日" to "生日|纪念日|礼物",
+        "居住" to "租房|搬家|宿舍|房租",
+        "宠物" to "养猫|养狗|猫粮|狗粮|宠物"
+    ).mapValues { Regex(it.value, RegexOption.IGNORE_CASE) }
+
+    internal fun topicTags(text: String): Set<String> = topics.filterValues { it.containsMatchIn(text) }.keys
+
+    /** 输入已经按会话隔离、过滤敏感轮次并裁过换话题边界。优先保留连续近况。 */
+    fun privateContext(messages: List<ChatMemoryMessage>, incoming: String): List<ChatMemoryMessage> {
+        val turns = messages.chunked(2).filter { it.size == 2 && it[0].role == "user" && it[1].role == "assistant" }
+        val recent = (turns.size - 20).coerceAtLeast(0)
+        val selected = sortedSetOf<Int>()
+        var remaining = PRIVATE_CONTEXT_CHARS
+        fun include(index: Int): Boolean {
+            val cost = turns[index].sumOf { it.text.length }
+            if (cost > remaining || selected.size >= PRIVATE_CONTEXT_MESSAGES / 2) return false
+            selected.add(index)
+            remaining -= cost
+            return true
+        }
+        for (i in turns.lastIndex downTo recent) if (!include(i)) break
+        if (recent > 0 && remaining > 0 && recent in selected) {
+            val terms = searchTerms(incoming.take(1000))
+            val tags = topicTags(incoming.take(1000))
+            val ranked = (0 until recent).mapNotNull { i ->
+                val text = turns[i].first().text
+                val hits = if (terms.size < 12) terms.count { text.contains(it, ignoreCase = true) }
+                    else searchTerms(text).count { it in terms }
+                val related = tags.count { topics.getValue(it).containsMatchIn(text) }
+                val score = hits * 3 + related * 2
+                if (score == 0) null else i to score
+            }.sortedWith(compareByDescending<Pair<Int, Int>> { it.second }.thenByDescending { it.first })
+            for ((i, _) in ranked) {
+                if (selected.size >= PRIVATE_CONTEXT_MESSAGES / 2) break
+                include(i)
+            }
+        }
+        return selected.flatMap { turns[it] }
+    }
     private val credentials = Regex("验证码|校验码|动态密码|身份证|银行卡|API\\s*KEY|api[_-]?key|密钥|密码|token|secret|sk-[a-zA-Z0-9]{10,}", RegexOption.IGNORE_CASE)
     private val identityNumber = Regex("(?<!\\d)\\d{17}[\\dXx](?!\\d)")
     private val factPatterns = listOf(

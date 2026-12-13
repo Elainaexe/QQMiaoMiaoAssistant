@@ -412,6 +412,7 @@ class ChatMonitor {
         lastOpenAttemptAt = now
         lastOpenedKey = rowKey
         lastOpenedName = target.name
+        openedTargetSeen = false
         // Defensive normalization at the list-to-chat handoff. Some QQ builds
         // expose the row description through a path that bypasses the parser's
         // normal preview extraction; a draft is never an incoming message.
@@ -603,6 +604,7 @@ class ChatMonitor {
 
     /** 息屏挂机：刚从消息列表点进某个未读会话，等聊天打开后回最新一条 */
     private var openedFromList = false
+    private var openedTargetSeen = false
 
     /** 息屏挂机：在列表页点未读会话的最小间隔（防空转） */
     private var lastOpenAttemptAt = 0L
@@ -981,6 +983,7 @@ class ChatMonitor {
         value.replace('\n', ' ').replace('\r', ' ').trim().take(40)
 
     private fun clearOpenedListContext() {
+        openedTargetSeen = false
         lastOpenedName = ""
         lastOpenedPreview = ""
         lastOpenedPreviewWasAssistant = false
@@ -1978,6 +1981,14 @@ class ChatMonitor {
             }
             HistoryLog.add("自动回复：当前回复范围=$label（$detail）；优先检查顶部活跃会话，空闲时短程翻页，定期深扫")
         }
+        // 已核实目标页又回到列表，不能按打开超时拉黑该行，也不要再次按返回。
+        if (openedFromList && openedTargetSeen) {
+            HistoryLog.add("自动回复：已从目标聊天回到列表，结束本次定位，等待列表稳定")
+            openedFromList = false
+            rowRetry.remove(lastOpenedKey)
+            clearOpenedListContext()
+            return
+        }
         // 上次点入迟迟没进到聊天页
         if (openedFromList && now - openedFromListAt > OPEN_TIMEOUT_MS) {
             openedFromList = false
@@ -1993,7 +2004,6 @@ class ChatMonitor {
                     "自动回复：这一行点进去没到聊天页（已试 ${rowRetry[lastOpenedKey] ?: 1} 种点击方式），" +
                         "这次先跳过它：${lastOpenedKey.take(40)}"
                 )
-                HistoryLog.add("自动回复：换一种点击方式还是失败（已试 ${rowRetry[lastOpenedKey] ?: 1} 种）")
             } else {
                 HistoryLog.add(
                     "自动回复：这一行没点开，但当时 QQ 不在前台（多半是临时故障），" +
@@ -2297,6 +2307,9 @@ class ChatMonitor {
 
     /** 聊天页：把刚点入会话里的最新一条回掉，然后返回列表；QQ 自己停着的聊天页只回真正的新消息 */
     private fun tickInChat(svc: QQAccessibilityService, cfg: AppConfig, r: ScanResult, now: Long) {
+        if (openedFromList && r.pageChatName.isNotBlank() && sameReplyTarget(r.pageChatName, lastOpenedName)) {
+            openedTargetSeen = true
+        }
         if (svc.isUserTakeoverActive()) return
     // COMMON-BEGIN: monitor.group-samples
         if (r.isGroup == true) GroupReplyRuntime.noteMentionPriority(r.chatName, groupPriorityBlock(svc, r) != null)
@@ -2375,6 +2388,7 @@ class ChatMonitor {
                 openedFromList = true
                 openedFromListAt = now
                 lastOpenedName = r.chatName
+                openedTargetSeen = true
                 lastOpenedPreview = ""
                 lastOpenedMentionEvidenceText = if (nativePending) "[有人@我]" else inlinePending?.text.orEmpty()
                 lastOpenedUnreadCount = 1
