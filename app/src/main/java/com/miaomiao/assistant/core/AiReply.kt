@@ -126,6 +126,7 @@ object AiReply {
                  previewHistory: List<ChatMemoryMessage> = emptyList(), previewPersona: PersonaProvider.AiPersona? = null,
                  personaSnapshot: PersonaProvider.AiPersona? = null, burst: IncomingBurst? = null, replyPlan: AiBubblePolicy.Plan? = null,
                  participation: GroupParticipationPolicy.Decision? = null,
+                 onGroupSkip: (String) -> Unit = {},
                  onFailure: ((AiFailurePolicy.Failure) -> Unit)? = null): String? {
         if (!ready(cfg)) return null
         if (incoming.isBlank() || MessageDescriptionParser.isAutomaticReceipt(incoming)) return null
@@ -213,6 +214,14 @@ object AiReply {
             "群名命中=${memeReference.groupTopic ?: "无"}；模式=${if (memeReference.listing) "举例" else if (memeReference.byTopic) "成员点梗" else "来信匹配"}；" +
             "命中=${memeReference.hits.size}(${memeReference.hits.joinToString { it.entry.id + if (it.entry.id in memeReference.windowIds) "@上文" else "@来信" }})；" +
             "注入=${memeReference.selected.size} 条 ${memeReference.text.length} 字；跳过=${memeReference.skipped.joinToString().ifEmpty { if (cfg.aiMemeEnabled) "无" else "已关闭" }}")
+        val liveGroup = isGroup == true && !preview
+        val directHit = GroupReplyQuality.grounded(memeReference)
+        if (liveGroup) GroupReplyQuality.skipReason(user, directHit, GroupReplyRuntime.mentionsMe(cfg, chat, user),
+            observed?.messages?.count { !AiGroupParticipation.isMediaOnly(it.text) &&
+                !UnreadMessageSelector.trailingMedia(it.text) } ?: 0)?.let {
+            onGroupSkip(it)
+            return null
+        }
         val tsundereScene = TsundereVoice.scene(user)
         val tsundereActions = if (TsundereVoice.applies(persona, cfg.aiTsundere)) TsundereVoice.recentActions(recentSelf) else emptyList()
         val tsundereModelChanged = TsundereVoice.modelSwitched(cfg.aiBaseUrl, AiEndpoint.modelName(cfg.aiBaseUrl, cfg.aiModel), preview)
@@ -262,7 +271,8 @@ object AiReply {
             HistoryLog.add("AI 群上下文[$logChat]：观察窗 ${it.messages.size} 条（${it.speakers} 人）；尝试=${it.attempted} 条；${it.reason}；${it.diagnostic}；最多${GroupObservedContext.MAX_MESSAGES}条/${GroupObservedContext.MAX_CHARS}字/120秒；临时资料，不写入记忆")
             HistoryLog.add("AI 群记忆[$logChat]：${focus.reason}；原观察=${observed.messages.size}条；同成员=${context.messages.size}条；观察去重后=${shortHistory.size}条；相关标签=${hints.tags.size}；防重复=${styleHistory.size}条")
         }
-        val originalMessages = AiPromptBuilder.messages(prompt, shortHistory, user, brief, burst, bubblePlan, unsentDraft, groupContext)
+        val finalBrief = if (liveGroup) brief + "\n" + GroupReplyQuality.guidance(directHit) else brief
+        val originalMessages = AiPromptBuilder.messages(prompt, shortHistory, user, finalBrief, burst, bubblePlan, unsentDraft, groupContext)
     // COMMON-END: reply.observed-context
         val label = "${if (preview) "试聊" else if (isGroup == true) "群聊" else "私聊"} · $logChat"
         HistoryLog.add("AI 口吻[$label]：${persona.name}；${if (persona.serious) "认真回应" else persona.group.label}；接话=${AiChatStylePolicy.turn(user, context.messages, persona.takeIf { cfg.aiBanterEnabled }).move}")
@@ -307,6 +317,13 @@ object AiReply {
             HistoryLog.add("AI回复：${result.problem}，增加正文预算后重试一次")
             result = complete(messages, retry = true, phase = "正文补救")
         }
+        fun passed(content: String?): Boolean {
+            if (!liveGroup || content?.contains(GroupReplyQuality.PASS, ignoreCase = true) != true) return false
+            runStatus.record(false, requests, null, System.currentTimeMillis())
+            onGroupSkip("模型判断缺少接话依据")
+            return true
+        }
+        if (passed(result.content)) return null
         var answer = result.content?.let(::cleanAnswer)?.takeIf { it.isNotEmpty() }
         if (answer == null) {
             runStatus.record(preview, requests, AiFailurePolicy.Failure(result.code, result.problem), System.currentTimeMillis())
@@ -348,8 +365,9 @@ object AiReply {
             HistoryLog.add("AI回复复核[$label]：${problems.joinToString { it.code }.ifEmpty { "内容与角色二次审稿" }}；${if (requests < 3) "审稿/重写一次" else "请求预算已用完"}")
             // 给重写提供明确待修稿，避免模型在没有看到原答案时重新抽到同一错误。
             val retryMessages = jsonMessages(AiPromptBuilder.reviewMessages(originalMessages, answer, hint))
-            val revised = if (requests < 3) complete(retryMessages, retry = true, phase = "审稿").content?.let(::cleanAnswer)
-                ?.takeIf { it.isNotBlank() } else null
+            val revision = if (requests < 3) complete(retryMessages, retry = true, phase = "审稿").content else null
+            if (passed(revision)) return null
+            val revised = revision?.let(::cleanAnswer)?.takeIf { it.isNotBlank() }
             val chosen = AiChatStylePolicy.better(answer, revised, preferRevisedOnTie = contentReview != null, evaluate = ::issues)
             if (chosen == null) {
                 val failure = latestFailure ?: AiFailurePolicy.Failure(-3, "回复复核未得到可用正文")
@@ -364,6 +382,11 @@ object AiReply {
         }
 
     // COMMON-BEGIN: reply.final-repair
+        if (liveGroup && !directHit && GroupReplyQuality.guessesMeaning(user, answer)) {
+            runStatus.record(false, requests, null, System.currentTimeMillis())
+            onGroupSkip("缺少梗依据，放弃猜测错字或追问暗号")
+            return null
+        }
         val repaired = if (cfg.aiBanterEnabled && !playfulAddress) AiBigfishBehavior.repair(persona, user, answer, recentSelf, context.messages, turnLevel, cfg.aiTsundere) else null
         if (repaired != null) {
             answer = repaired

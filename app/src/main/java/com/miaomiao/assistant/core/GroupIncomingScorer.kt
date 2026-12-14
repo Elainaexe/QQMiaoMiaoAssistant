@@ -20,7 +20,7 @@ object GroupIncomingScorer {
             it.right > it.left && !MessageDescriptionParser.isAutomaticReceipt(it.text) && !isAssistant(it.text) }
             .sortedBy { it.top }.distinctBy { Triple(it.top / 24, it.text, it.sender) }
         val matching = visible.filter { GroupSpeakerPolicy.sameBody(it.text, expected.incoming) }
-        if (expected.addressedToMe && matching.isNotEmpty() && (matching.size != 1 ||
+        if ((expected.addressedToMe || expected.sender != null) && matching.isNotEmpty() && (matching.size != 1 ||
                 expected.sender != null && matching.first().sender?.let { it != expected.sender } == true))
             return base.copy(latestIncoming = null)
         val target = matching.singleOrNull() ?: run {

@@ -623,6 +623,7 @@ class QQAccessibilityService : AccessibilityService() {
         if (state.yielding != userTakeoverWasActive) {
             userTakeoverWasActive = state.yielding
             if (state.yielding) {
+                chatMonitor.interruptGroupRead()
                 AchievementTracker.recordTakeover(this, cfg)
                 HistoryLog.add("你先操作，我先停手（$lastTakeoverEvent）：暂停 ${cfg.userTakeoverGraceSec} 秒")
             } else if (cfg.userTakeoverEnabled && cfg.userTakeoverGraceSec > 0) {
@@ -1994,6 +1995,12 @@ class QQAccessibilityService : AccessibilityService() {
         return node
     }
 
+    fun chatInputEmpty(root: AccessibilityNodeInfo): Boolean {
+        val input = findInputNode(root) ?: return false
+        return try { input.text.isNullOrBlank() || (Build.VERSION.SDK_INT >= 26 && input.isShowingHintText) }
+        finally { input.recycle() }
+    }
+
     private fun findInputNode(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
         // Modal forwarding sheets may retain a background chat in the same tree.
         val titles = root.findAccessibilityNodeInfosByViewId("$PKG_QQ:id/kbs")
@@ -2727,6 +2734,7 @@ class QQAccessibilityService : AccessibilityService() {
                 }
             } else {
                 // 仅当前页+就地组合不应为了保活强行拉起 QQ。
+                chatMonitor.interruptGroupRead()
                 if (!activeDecision.pullQqToFront) {
                     notePilotPaused("本次设置没有选择需要自动回到 QQ 的触发方式")
                     return

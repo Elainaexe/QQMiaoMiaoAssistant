@@ -254,6 +254,23 @@ class GroupConversationSamples {
         return Observation(bubbles.size, visible.size, rejected, entry.context.size, shouldRebuild)
     }
 
+    /** Merge only at a verified page boundary, without changing the live viewport or traffic. */
+    @Synchronized internal fun prependHistory(chat: String, history: List<Message>): Int {
+        val entry = entries[com.miaomiao.assistant.util.ReplyIdentity.normalizeChat(chat)] ?: return 0
+        val current = entry.context.toList()
+        val prior = current.dropLast(entry.contextViewport.size)
+        val common = (minOf(prior.size, history.size) downTo 1).firstOrNull { n ->
+            prior.takeLast(n).zip(history.takeLast(n)).all { (a, b) ->
+                a.text == b.text && a.sender == b.sender && a.outgoing == b.outgoing
+            }
+        } ?: 0
+        if (common != prior.size) return 0
+        val added = history.dropLast(common).takeLast((60 - current.size).coerceAtLeast(0))
+        added.asReversed().forEach { entry.context.addFirst(it.copy(at = current.firstOrNull()?.at ?: it.at,
+            isNew = false, liveAppend = false)) }
+        return added.size
+    }
+
     @Synchronized fun isRebuilt(chat: String): Boolean = entries[com.miaomiao.assistant.util.ReplyIdentity.normalizeChat(chat)]?.rebuilt == true
 
     @Synchronized fun clear() { entries.clear() }

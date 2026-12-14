@@ -55,6 +55,7 @@ class ChatMonitor {
             }
             return false
         }
+        interruptGroupRead()
         if (step.requestBack) {
             val ok = svc.performAutomationBack()
             HistoryLog.add("自动回复：遇到群公告（$evidence），请求返回 ${step.attempts}/3（${if (ok) "已请求" else "被拒绝"}），本轮不读正文")
@@ -983,6 +984,7 @@ class ChatMonitor {
         value.replace('\n', ' ').replace('\r', ' ').trim().take(40)
 
     private fun clearOpenedListContext() {
+        groupRead.stop()
         openedTargetSeen = false
         lastOpenedName = ""
         lastOpenedPreview = ""
@@ -1110,6 +1112,7 @@ class ChatMonitor {
      * 直接回一句再返回列表，整个流程从第 1 秒就全乱了。（实测日志：开局 1 秒就出现"点入跳过"）
      */
     fun resetListBaseline() {
+        groupRead.stop()
     // COMMON-BEGIN: monitor.mention-reset
         pendingGroupMentions.clear()
         mediaProbes.clear()
@@ -1279,6 +1282,10 @@ class ChatMonitor {
 
     /** 窗口内容变化时调用（内部限频） */
     fun onContentChanged(svc: QQAccessibilityService, cfg: AppConfig, root: AccessibilityNodeInfo?) {
+        if (openedFromList || groupRead.active || messageListRequiredAfterQqLaunch) {
+            root?.recycle()
+            return
+        }
         val now = System.currentTimeMillis()
         if (!AssistantRuntime.running || !cfg.autoReplyEnabled || cfg.emergencyStop || cfg.silentMode) {
             finishSleepRound()
@@ -1378,6 +1385,7 @@ class ChatMonitor {
         svc: QQAccessibilityService, cfg: AppConfig, text: String, expectedChat: String,
         occurrenceId: String, finalAttempt: Boolean
     ): Boolean {
+        if (openedFromList || groupRead.active || messageListRequiredAfterQqLaunch) return false
         val root = svc.currentRoot() ?: return false
         try {
             if (svc.classifyPage(root) != QQAccessibilityService.Page.CHAT) return false
@@ -1456,18 +1464,18 @@ class ChatMonitor {
         } else {
             windowOpenedAt?.let { System.currentTimeMillis() - it >= OPEN_RENDER_MS } == true
         }
-        if (readyToRemember && sameReplyTarget(pageChatName, title) &&
+        if (!groupRead.active && readyToRemember && sameReplyTarget(pageChatName, title) &&
             type.isGroup != null && type.evidence != null && type.evidence != "user") {
             if (rememberedEntry(title)?.isGroup == true && !type.isGroup) {
                 HistoryLog.add("自动回复：改正记忆，「${title.take(24)}」是私聊（依据：${type.reason}）")
             }
             rememberChatType(svc, title, type.isGroup, type.evidence)
         }
-        if (readyToRemember && sameReplyTarget(pageChatName, title)) {
+        if (!groupRead.active && readyToRemember && sameReplyTarget(pageChatName, title)) {
             val cfg = svc.appConfig()
             ChatMemoryStore.noteChat(cfg, title, type.isGroup)
             if (type.isGroup == true && cfg.autoReplyEnabled && AiReply.ready(cfg)) {
-                AiReply.observeGroupPage(title,
+                if (mentionSearchPages == 0 && !mentionJump.attempted) AiReply.observeGroupPage(title,
                     UnreadMessageSelector.visibleIncomingTexts(page.bubbles, screenWidth, screenHeight), System.currentTimeMillis())
     // COMMON-BEGIN: monitor.scan-group-context
                 // Current-page and notification replies can dispatch without tickInChat.
@@ -1592,6 +1600,7 @@ class ChatMonitor {
         if (svc.isReplyPending() && !AutoReplyEngine.isAiPending()) return
         val root = svc.currentRoot()
         if (root == null) {
+            interruptGroupRead()
             recoverPage(svc, QqPageRecoveryPolicy.Kind.ROOT_MISSING, null, now)
             return
         }
@@ -1607,6 +1616,7 @@ class ChatMonitor {
             // root 边界异常时阈值会退化成 0，顶部搜索框就被当成聊天输入框，
             // 于是**消息列表页被误判成聊天页**（回会话名 / 永久卡在错页面）。
             val page = svc.classifyPage(root, pageNodes)
+            if (page != QQAccessibilityService.Page.CHAT) interruptGroupRead()
             if (page != QQAccessibilityService.Page.CHAT &&
                 (svc.isReplyPending() || AutoReplyEngine.isAiPending())) {
                 notePaused("回复处理中，暂缓列表扫描和页面恢复", now)
@@ -1620,6 +1630,10 @@ class ChatMonitor {
                         HistoryLog.add("自动回复：QQ 已回到前台并位于消息列表，恢复会话扫描")
                     }
                     QQAccessibilityService.Page.CHAT, QQAccessibilityService.Page.MUTED_CHAT -> {
+                        if (page == QQAccessibilityService.Page.CHAT && !svc.chatInputEmpty(root)) {
+                            notePaused("输入框有草稿或暂时不可读，等待你处理或返回列表", now)
+                            return
+                        }
                         if (now - lastNavHelpAt >= 2500L) {
                             lastNavHelpAt = now
                             HistoryLog.add("自动回复：QQ 从后台重新拉起后停在会话页，先返回消息列表")
@@ -1662,7 +1676,9 @@ class ChatMonitor {
                         return
                     }
                     val r = scanMessages(svc, root, pageNodes)
-                    if (r == null) tickUnreadableChat(svc, now) else tickInChat(svc, cfg, r, now)
+                    if (r == null && groupRead.active) interruptGroupRead()
+                    else if (r == null) tickUnreadableChat(svc, now)
+                    else tickInChat(svc, cfg, r, now, root, pageNodes)
                 }
                 QQAccessibilityService.Page.MUTED_CHAT -> {
                     if (!openedFromList && !activeDecision.scanList) return
@@ -1787,6 +1803,7 @@ class ChatMonitor {
     }
 
     fun finishSleepRound() {
+        interruptGroupRead()
         replyHandoff.reset()
         announcementRecovery.reset()
         pageRecovery.reset()
@@ -2305,8 +2322,83 @@ class ChatMonitor {
         }
     }
 
-    /** 聊天页：把刚点入会话里的最新一条回掉，然后返回列表；QQ 自己停着的聊天页只回真正的新消息 */
-    private fun tickInChat(svc: QQAccessibilityService, cfg: AppConfig, r: ScanResult, now: Long) {
+    private val groupRead = GroupHistoryReader()
+
+    fun interruptGroupRead() {
+        if (!groupRead.active) return
+        HistoryLog.add("AI 群预读：操作中断或未能核对原屏，取消本轮，回列表后再选信")
+        requireMessageListAfterQqLaunch()
+    }
+
+    private fun readGroupHistory(svc: QQAccessibilityService, cfg: AppConfig, r: ScanResult,
+                                 root: AccessibilityNodeInfo, nodes: List<ChatPageReader.Node>,
+                                 incoming: String? = null, sender: String? = null): Boolean {
+        if (incoming != null && groupRead.visited(AssistantRuntime.generation, r.chatName)) return false
+        val gate = GroupReplyRuntime.replies
+        val allowed = gate.blacklistDecision(r.chatName, cfg.activeGroupBlacklist).allowed &&
+            gate.whitelistDecision(r.chatName, cfg.aiGroupWhitelist, cfg.groupLists.white).allowed
+        if (incoming != null && !allowed) return false
+        val valid = allowed && openedFromList && r.isGroup == true && sameReplyTarget(r.pageChatName, lastOpenedName) &&
+            ReplyModePolicy.usesAi(cfg.replyMode) && cfg.aiGroupMode > 0 && AiReply.ready(cfg) &&
+            !svc.isReplyPending() && !AutoReplyEngine.isAiPending() && !svc.isUserTakeoverActive()
+        if (!valid || (groupRead.active && !svc.chatInputEmpty(root))) {
+            if (groupRead.active) interruptGroupRead()
+            else if (!svc.isUserTakeoverActive()) {
+                HistoryLog.add("AI 群预读：会话或空输入框未确认，保留草稿，取消本轮")
+                requireMessageListAfterQqLaunch()
+            }
+            return true
+        }
+        // Use an isolated snapshot so old rows cannot drive formation, unread or rhythm counters.
+        val clock = android.os.SystemClock.elapsedRealtime()
+        val page = GroupConversationSamples().run {
+            observe(r.chatName, r.visibleBubbles, r.screenWidth, r.screenHeight, clock,
+                ignoredSenders = cfg.groupIgnoredSenders, contextOnly = true) {
+                svc.isRecentAssistantMessage(it.text, r.chatName) || it.text == svc.lastWrittenText()
+            }
+            context(r.chatName, clock)
+        }
+        val step = if (incoming != null)
+            groupRead.begin(AssistantRuntime.generation, r.chatName, page, incoming, sender, clock)
+        else groupRead.advance(AssistantRuntime.generation, r.chatName, page, clock, interrupted = false)
+        when (step) {
+            GroupHistoryReader.Step.WAIT -> return true
+            GroupHistoryReader.Step.CANCEL -> interruptGroupRead()
+            GroupHistoryReader.Step.READY -> {
+                if (groupRead.active) {
+                    val added = GroupReplyRuntime.samples.prependHistory(r.chatName, groupRead.history)
+                    HistoryLog.add("AI 群预读[${r.chatName}]：已核对原屏，补充 $added 条上文")
+                    groupRead.stop()
+                }
+                return false
+            }
+            else -> {
+                val list = ChatPageReader.messageViewport(nodes, r.screenWidth, r.screenHeight)
+                val older = step == GroupHistoryReader.Step.OLDER
+                if (list != null) {
+                    val x = r.screenWidth / 2
+                    val y = (list.top + list.bottom.coerceAtMost(r.screenHeight)) / 2
+                    val d = (y - list.top) / 2 * (if (older) 1 else -1)
+                    val action = if (older) "上翻" else "回到来信"
+                    if (svc.swipeList(x, y - d, x, y + d, "群预读$action")) {
+                        HistoryLog.add("AI 群预读[${r.chatName}]：$action，期间不处理历史来信")
+                        return true
+                    }
+                }
+                if (incoming != null && !svc.isUserTakeoverActive()) {
+                    groupRead.stop()
+                    HistoryLog.add("AI 群预读：无法安全翻页，仅使用屏内资料")
+                    return false
+                }
+                interruptGroupRead()
+            }
+        }
+        return true
+    }
+
+    private fun tickInChat(svc: QQAccessibilityService, cfg: AppConfig, r: ScanResult, now: Long,
+                           root: AccessibilityNodeInfo, nodes: List<ChatPageReader.Node>) {
+        if (groupRead.active && readGroupHistory(svc, cfg, r, root, nodes)) return
         if (openedFromList && r.pageChatName.isNotBlank() && sameReplyTarget(r.pageChatName, lastOpenedName)) {
             openedTargetSeen = true
         }
@@ -2411,6 +2503,12 @@ class ChatMonitor {
     // COMMON-END: monitor.formation-wait
         if (openedFromList) {
             if (now - openedFromListAt < OPEN_RENDER_MS) return // 给正文一点渲染时间
+            // Looking up an older mention may itself scroll before the context reader starts.
+            if (r.isGroup == true && !svc.chatInputEmpty(root)) {
+                notePaused("群聊输入框有草稿或暂时不可读，取消定位和预读", now)
+                requireMessageListAfterQqLaunch()
+                return
+            }
             if ((rowRetry[lastOpenedKey] ?: 1) > 1) {
                 HistoryLog.add("自动回复：换一种点击方式，成功了（第 $lastStrategyUsed 种）")
             }
@@ -2561,6 +2659,9 @@ class ChatMonitor {
                 backToList(svc)
                 return
             }
+            if (lastOpenedRowContent != null && r.isGroup == true && ReplyModePolicy.usesAi(cfg.replyMode) && cfg.aiGroupMode > 0 &&
+                (cfg.aiGroupMode != 1 || mentionEvidence) &&
+                AiReply.ready(cfg) && readGroupHistory(svc, cfg, r, root, nodes, incomingText, sender)) return
             if (r.isGroup == true && mentionEvidence) GroupReplyRuntime.mentionBacklog.offer(r.chatName, incomingText, now)
             if (priority.bubble == null && !mentionEvidence && tryVisibleGroupFormation(svc, cfg, r, now)) return
     // COMMON-END: monitor.formation-before-dispatch

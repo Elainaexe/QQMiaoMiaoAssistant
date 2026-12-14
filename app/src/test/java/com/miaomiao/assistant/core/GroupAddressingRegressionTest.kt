@@ -112,13 +112,14 @@ class GroupAddressingRegressionTest {
             listOf("肥肥的鱼")).text)
         assertEquals("你好", GroupMentionReply.apply("你好", "沙湖", false).text)
         assertEquals("@沙湖 你好", GroupMentionReply.apply("@沙湖 你好", "沙湖", true).text)
-        assertEquals("@沙湖 @别人 你好", GroupMentionReply.apply("@别人 你好", "沙湖", true).text)
+        assertEquals("@沙湖 你好", GroupMentionReply.apply("@别人 你好", "沙湖", true).text)
+        assertEquals("@沙 湖 你好", GroupMentionReply.apply("＠沙 湖 @乙，你好", "沙 湖", true).text)
     }
 
-    @Test fun manualMentionShortensLongNamesAndCleansMistakenPronounMention() {
+    @Test fun manualMentionPreservesFullNamesAndCleansMistakenPronounMention() {
         val result = GroupMentionReply.apply("@我干嘛 有事直说", "甲".repeat(24) + "？", true)
-        assertEquals("@" + "甲".repeat(12) + "… 我干嘛 有事直说", result.text)
-        assertEquals("@甲 你好", GroupMentionReply.apply("你好", "甲？", true).text)
+        assertEquals("@" + "甲".repeat(24) + "？ 我干嘛 有事直说", result.text)
+        assertEquals("@甲？ 你好", GroupMentionReply.apply("你好", "甲？", true).text)
     }
 
     @Test fun olderMentionWithUnknownSenderCannotBorrowLatestPreviewSender() {
@@ -127,6 +128,15 @@ class GroupAddressingRegressionTest {
         assertEquals("沙湖", GroupSpeakerPolicy.selectedSender(target, false, "沙湖: @鱼 在吗"))
         assertNull(GroupSpeakerPolicy.selectedSender(target, true, "沙湖: @鱼 在吗"))
         assertEquals("甲", GroupSpeakerPolicy.selectedSender(target.copy(sender = "甲"), false, "乙: 普通新消息"))
+    }
+
+    @Test fun noUnverifiedMentionOrEmptyReplyEscapes() {
+        for (sender in listOf(null, "我", "全体成员", "甲@乙", "助手")) {
+            assertEquals("明天见", GroupMentionReply.apply("@丙 ＠乙，明天见", sender, true, listOf("助手")).text)
+            assertEquals("", GroupMentionReply.apply("＠丙", sender, true).text)
+        }
+        assertEquals("", GroupMentionReply.apply("@沙 湖", "沙 湖", true).text)
+        assertEquals("@丙 明天见", GroupMentionReply.apply("@丙 明天见", null, false).text)
     }
 
     @Test fun unknownUnsafeOrOwnSenderCannotBeManuallyMentioned() {
