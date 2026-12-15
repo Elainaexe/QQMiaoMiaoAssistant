@@ -29,6 +29,7 @@ class AiPersonaCatalogTest {
         val hint = PersonaDelivery.instruction(cat, "@助手 你也开麦", listOf("好喵"))
         assertTrue(hint.contains("不用喵字"))
         assertTrue(hint.contains("不能替账号开麦"))
+        assertTrue(PersonaDelivery.instruction(cat, "刚回来", emptyList()).contains("偶尔带一次喵"))
         assertTrue(PersonaDelivery.instruction(cat, "好像", emptyList()).contains("指代不明"))
     }
 

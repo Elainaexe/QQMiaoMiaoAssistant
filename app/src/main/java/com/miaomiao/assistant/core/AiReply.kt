@@ -418,7 +418,7 @@ object AiReply {
                 BanterPolicy.adequate(answer, turnLevel) -> "合格"
                 else -> "偏软"
             }
-            HistoryLog.add("AI 吐槽[$label]：档位=${BanterPolicy.label(turnLevel)}(${turnLevel})；动作=${acts.size}${acts.joinToString("") { "+$it" }}；判定=$verdict")
+            HistoryLog.add("AI 吐槽[$label]：配置=${BanterPolicy.label(cfg.aiBanterLevel)}(${cfg.aiBanterLevel})；本轮=${BanterPolicy.label(turnLevel)}($turnLevel)；动作=${acts.size}${acts.joinToString("") { "+$it" }}；判定=$verdict")
         }
         val normalized = comparisonText(answer)
         if (normalized.isNotEmpty() && normalized in builtinReplyTexts) {
