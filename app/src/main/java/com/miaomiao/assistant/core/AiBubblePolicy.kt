@@ -52,7 +52,8 @@ object AiBubblePolicy {
         val addressedToMe: Boolean = false,
         val sender: String? = null,
         val group: Boolean = false,
-        val verifiedMentionAt: Long? = null
+        val verifiedMentionAt: Long? = null,
+        val selectedAt: Long? = null
     ) {
         /** Written only by the pre-click evidence check; never implies that a send was retried. */
         @Volatile var blockReason: String? = null

@@ -14,6 +14,10 @@ object GroupReplyRuntime {
         SelfIdentity.names(cfg.myNickname, chat, PersonaProvider.reply(cfg), cfg.aiGroupAliases,
             visibleSpeakers.ifEmpty { samples.context(chat, System.currentTimeMillis()).mapNotNull { it.sender } })
     fun mentionsMe(cfg: AppConfig, chat: String, text: String): Boolean = SelfIdentity.isMe(text, selfIdentity(cfg, chat).allNames)
+    fun turnIdentity(cfg: AppConfig, chat: String, speakers: Collection<String> = emptyList()): GroupTurnSelector.Identity {
+        val members = speakers.ifEmpty { samples.context(chat, System.currentTimeMillis()).mapNotNull { it.sender } }
+        return GroupTurnSelector.Identity(selfIdentity(cfg, chat, members), PersonaProvider.reply(cfg), cfg.aiGroupAliases, members)
+    }
     private val mentionPriority = LinkedHashSet<String>()
     @Synchronized fun noteMentionPriority(chat: String, pending: Boolean) {
         if (pending) mentionPriority.add(chat) else mentionPriority.remove(chat)
@@ -93,14 +97,16 @@ object GroupReplyRuntime {
                sender: String? = null): GroupParticipationPolicy.Decision {
         load(cfg)
         val now = System.currentTimeMillis()
-        val self = selfIdentity(cfg, chat)
+        val identityInfo = turnIdentity(cfg, chat)
+        val self = identityInfo.self
         val effectiveMention = mentioned || SelfIdentity.isMe(text, self.allNames)
         val nickname = self.primaryName
         if (GroupReplyPolicy.addressedElsewhere(text, effectiveMention, self.allNames)) {
             HistoryLog.add("AI 群对象[$chat]：@对象=${StructuredJson.encode(MentionDetector.singleRecipient(text))}；没有叫本账号的证据，旁观")
             return GroupParticipationPolicy.Decision(GroupParticipationPolicy.Action.SKIP, "正文 @ 了其他或尚未确认的对象，不冒认对方在叫自己")
         }
-        if (!effectiveMention && GroupParticipationPolicy.address(text, nickname, PersonaProvider.reply(cfg), cfg.aiGroupAliases) == null &&
+        val address = identityInfo.address(text)
+        if (!effectiveMention && address == null &&
             GroupReplyPolicy.continuesOtherMention(samples.context(chat, now), text, sender,
                 self.allNames, now)) {
             HistoryLog.add("AI 群对象[$chat]：紧邻的 @ 对话有明确对象；本账号旁观")
@@ -108,7 +114,8 @@ object GroupReplyRuntime {
         }
         if (!effectiveMention && chat in mentionPriority)
             return GroupParticipationPolicy.Decision(GroupParticipationPolicy.Action.SKIP, "尚有 @ 原文待处理，普通消息让位")
-        if (cfg.aiGroupMode == GroupReplyPolicy.UNRESTRICTED) return GroupReplyPolicy.unrestrictedTurn(text, effectiveMention)
+        if (cfg.aiGroupMode == GroupReplyPolicy.UNRESTRICTED)
+            return GroupReplyPolicy.unrestrictedTurn(text, effectiveMention).copy(address = address)
         // AI/rule gates recheck membership independently; a participation SKIP must not
         // turn an AI-only blacklist into a veto of explicitly independent local rules.
         val persona = PersonaProvider.reply(cfg)
@@ -116,7 +123,6 @@ object GroupReplyRuntime {
         val quiet = persona.serious || GroupParticipationPolicy.quietScene(text) ||
             recent.takeLast(10).any { GroupParticipationPolicy.quietScene(it.text) }
         val formation = samples.formation(chat, text, now)?.takeIf { formationBlock(identity, it, now) == null }
-        val address = GroupParticipationPolicy.address(text, nickname, persona, cfg.aiGroupAliases)
         val confirmedSender = GroupSpeakerPolicy.cleanName(sender) ?: recent.filter { GroupSpeakerPolicy.sameBody(it.text, text) }
             .map { it.sender }.distinct().singleOrNull()
         val meta = GroupParticipationPolicy.metaDirected(text, confirmedSender, recent, now, nickname, persona, cfg.aiGroupAliases)

@@ -141,7 +141,7 @@ object UnreadMessageSelector {
     }
 
     /** Visible left-side message bubbles are the conservative incoming-message view. */
-    private fun incomingBubbles(bubbles: List<Bubble>, screenWidth: Int): List<Bubble> =
+    internal fun incomingBubbles(bubbles: List<Bubble>, screenWidth: Int): List<Bubble> =
         bubbles.asSequence()
             .filter { it.left >= 0 && it.left < screenWidth * 0.45f }
             // QQ sometimes exposes a left-side message node with the bounds of

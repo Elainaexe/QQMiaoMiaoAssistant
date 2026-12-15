@@ -198,7 +198,7 @@ object AiReply {
     // COMMON-BEGIN: reply.prompt
         if (isGroup == true) {
             val speaker = burst?.senders?.lastOrNull()?.let(GroupSpeakerPolicy::cleanName)
-            HistoryLog.add("AI 群发言人[$logChat]：${speaker?.let { "本轮发言人=${StructuredJson.encode(it)}；只接最后一句" } ?: "未知；不从群名或旧预览猜测"}")
+            HistoryLog.add("AI 群发言人[$logChat]：${speaker?.let { "本轮发言人=${StructuredJson.encode(it)}；只接选中来信" } ?: "未知；不从群名或旧预览猜测"}")
         }
         val memeLibrary = com.miaomiao.assistant.core.meme.MemeRuntime.library(cfg.applicationContext)
         val memeConversation = historyKey(chat, isGroup)
@@ -216,7 +216,8 @@ object AiReply {
             "注入=${memeReference.selected.size} 条 ${memeReference.text.length} 字；跳过=${memeReference.skipped.joinToString().ifEmpty { if (cfg.aiMemeEnabled) "无" else "已关闭" }}")
         val liveGroup = isGroup == true && !preview
         val directHit = GroupReplyQuality.grounded(memeReference)
-        if (liveGroup) GroupReplyQuality.skipReason(user, directHit, GroupReplyRuntime.mentionsMe(cfg, chat, user),
+        if (liveGroup) GroupReplyQuality.skipReason(user, directHit,
+            GroupReplyRuntime.mentionsMe(cfg, chat, user) || participation?.address != null,
             observed?.messages?.count { !AiGroupParticipation.isMediaOnly(it.text) &&
                 !UnreadMessageSelector.trailingMedia(it.text) } ?: 0)?.let {
             onGroupSkip(it)
@@ -436,6 +437,20 @@ object AiReply {
         HistoryLog.add("AI 请求汇总[$label]：本轮 $requests 次（生成、补救与审稿合计）")
         runStatus.record(preview, requests, null, System.currentTimeMillis())
         return answer
+    }
+
+    fun chooseGroupTurn(cfg: AppConfig, chat: String, turns: List<GroupTurnSelector.Turn>): GroupTurnSelector.Turn? {
+        val plan = AiRequestPolicy.plan(cfg.aiBaseUrl, cfg.aiModel, "off", cfg.aiThinkingEffort,
+            "", false, false, AiConversationPolicy.LengthPlan("", 12, 0.0))
+        val result = request(cfg, jsonMessages(GroupTurnSelector.prompt(turns)), plan, chat, "群选信", AiUsageKind.REVIEW)
+        val choice = GroupTurnSelector.choice(turns, result.content)
+        val reason = when {
+            choice != null -> "选中第 ${turns.indexOf(choice) + 1} 条"
+            result.content?.trim() == "0" -> "模型选择旁听"
+            else -> "无有效编号，旁听（状态=${result.code}）"
+        }
+        HistoryLog.add("AI 群选信[$chat]：候选=${turns.size}；$reason")
+        return choice
     }
 
     private fun jsonMessages(messages: List<Pair<String, String>>): JSONArray = JSONArray().apply {

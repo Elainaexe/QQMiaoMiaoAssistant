@@ -33,6 +33,7 @@ object GroupParticipationPolicy {
     private val ending = "[啊呀呢嘛吧哟喵~～!！?？。…\\s]*"
     private fun names(nickname: String, persona: PersonaProvider.AiPersona, extra: List<String>): List<String> =
         (extra + listOf(nickname, persona.name, persona.selfName) +
+            (if (SelfIdentity.normalizeName(nickname) in setOf("肥肥的鱼", "肥肥鱼")) listOf("大肥鱼") else emptyList()) +
             if (persona.id == "bigfish") listOf("大肥鱼", "小肥鱼", "肥鱼", "肥鱼鱼", "鱼鱼", "臭肥鱼",
                 "傻肥鱼", "笨蛋肥鱼", "肥鱼娘", "本鱼", "看板鲸", "大鲸鱼", "蓝鲸") else emptyList())
             .mapNotNull(GroupSpeakerPolicy::cleanName).filter { it.length >= 2 }.distinct()
@@ -46,7 +47,7 @@ object GroupParticipationPolicy {
             if (Regex("^(?:喂[，,、：:\\s]*)?$n(?:生气了?|破防了?|睡着了?|醒了?|呢|干嘛|在干嘛)$ending$").matches(body)) return Address.STATE
             if (Regex("^(?:喂[，,、：:\\s]*)?$n$ending$").matches(body) ||
                 Regex("^(?:喂[，,、：:\\s]*)?(?:$call[，,、：:\\s]*$n|$n[，,、：:\\s]*$call)$ending$").matches(body)) return Address.CALL
-            if (addressed(body, name) || Regex("^(?:喂[，,、：:\\s]*)?$n[，,、：:\\s]*$call").containsMatchIn(body)) return Address.PREFIX
+            if (addressed(body, name) || Regex("^(?:喂[，,、：:\\s]*)?$n[，,、：:\\s]*(?:$call|你(?:觉得|知道|能不能|怎么|会不会|在|说)|帮我)").containsMatchIn(body)) return Address.PREFIX
         }
         // Single-character built-in names require an explicit call verb, never ordinary discussion.
         if (persona.id == "bigfish" && Regex("^[鱼鲸]$call$ending$").matches(body)) return Address.CALL

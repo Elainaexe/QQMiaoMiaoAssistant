@@ -3,7 +3,8 @@ package com.miaomiao.assistant.core
 /** One bounded, ordered utterance. Repeated text at different positions is deliberately preserved. */
 data class IncomingBurst(val texts: List<String>, val occurrenceIds: List<String> = texts.map { "" },
                          val evidence: String, val complete: Boolean, val missing: Int?,
-                         val senders: List<String?> = emptyList(), val verifiedMentionAt: Long? = null) {
+                         val senders: List<String?> = emptyList(), val verifiedMentionAt: Long? = null,
+                         val selectedAt: Long? = null) {
     init {
         require(texts.isNotEmpty() && texts.size <= 5 && texts.all { it.isNotBlank() } && occurrenceIds.size == texts.size)
         require(if (complete) missing == 0 else missing == null || missing > 0)
