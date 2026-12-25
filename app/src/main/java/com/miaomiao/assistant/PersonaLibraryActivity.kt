@@ -87,7 +87,6 @@ class PersonaLibraryActivity : Activity() {
         field(body, "role", "一句话定位（最多 40 字）", card.role)
         var register = card.register
         var relation = card.relation
-        var disclose = card.allowSelfDisclosure
         var banter = card.allowBanter
         section("说话方式") { p ->
             field(p, "mechanism", "表达机制（最多 200 字）", card.mechanism, 4)
@@ -109,7 +108,6 @@ class PersonaLibraryActivity : Activity() {
         section("口味与边界") { p ->
             field(p, "tastes", "偏好 · 最多 5 条", card.tastes, 3)
             field(p, "avoid", "边界 · 最多 120 字", card.avoid, 3)
-            p.addView(checkBox("用角色口吻承认 AI 身份（关闭也不能冒充真人）").apply { isChecked = disclose; setOnCheckedChangeListener { _, v -> disclose = v; dirty = true } })
             p.addView(checkBox("允许整活与吐槽").apply { isChecked = banter; setOnCheckedChangeListener { _, v -> banter = v; dirty = true } })
         }
         body.addView(hint("派生底稿：${card.deriveFrom.ifBlank { "空白" }}。保存后可回到 AI 人格页连续试聊并采纳为示例。"))
@@ -128,7 +126,7 @@ class PersonaLibraryActivity : Activity() {
                 val updated = card.copy(name = value("name"), role = value("role"), mechanism = value("mechanism"),
                     selfCall = value("self"), callPeer = value("peer"), suffix = value("suffix"), emojiHints = value("emoji"),
                     examples = examples, tastes = value("tastes"), avoid = value("avoid"), register = register, relation = relation,
-                    allowSelfDisclosure = disclose, allowBanter = banter, stickerHabit = card.stickerHabit)
+                    allowBanter = banter, stickerHabit = card.stickerHabit)
                 cfg.saveCard(updated); cfg.aiPersonaPreset = updated.key; cfg.aiPersonaInheritMain = false
             }.onSuccess { list() }.onFailure { Toast.makeText(this, it.message, Toast.LENGTH_LONG).show() }
         }

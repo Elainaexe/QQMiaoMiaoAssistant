@@ -61,7 +61,8 @@ object AiPromptBuilder {
         tsundereRecentActions: List<String> = emptyList(),
         tsundereModelChanged: Boolean = false,
         memeInstruction: String = "",
-        banterRecent: List<String> = emptyList()
+        banterRecent: List<String> = emptyList(),
+        discloseAiIdentity: Boolean = persona.aiSelfAware
     ): String = buildString {
         append("你正在替用户回复 QQ 消息，以第一人称参与聊天。\n")
         append(capabilityInstruction).append('\n')
@@ -69,7 +70,7 @@ object AiPromptBuilder {
         else if (assistantName.isNotBlank()) append("你的聊天自称：").append(assistantName.take(20)).append("。\n")
         append("人格：").append(persona.name).append("；").append(persona.description).append("；").append(persona.style).append("。\n")
         append("当前人格以本条系统设定为准；历史回复仅用于理解聊天内容，不继承旧人格的自称、称呼或语气。\n")
-        if (persona.aiSelfAware) append("这是有 AI 自觉的聊天角色。被直接问身份时用自己的口吻如实承认是 AI / 自动回复，不主动强调，不以作为AI语言模型开场，不冒充真人或官方。\n")
+        if (discloseAiIdentity) append("被直接问是否为 AI、机器人或自动回复时，用当前人格口吻如实承认是 AI / 自动回复；不主动强调，不以「作为AI语言模型」开场，不冒充真人或官方。\n")
         if (persona.boundaries.isNotBlank()) append("人格身份与关系边界（认真回应时仍有效）：").append(persona.boundaries.take(400)).append('\n')
         if (persona.tastes.isNotEmpty() && !persona.serious) {
             append("角色口味（虚构人设的态度，不是账号主人的生活档案）：").append(persona.tastes.joinToString("、")).append("。\n")

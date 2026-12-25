@@ -1235,6 +1235,11 @@ class MainActivity : Activity() {
         p.addView(sectionTitle("AI 人设（可继承首页人设）"))
         p.addView(checkBox("AI 人格跟随改写／规则人格（默认关）").also { cbAiPersonaInheritMain = it })
         p.addView(hint("默认关闭继承，AI 独立使用蓝色大肥鱼喵。开启后才跟随改写／规则人格；固定备用话术使用你填写的文字，不使用 AI 人格。"))
+        p.addView(checkBox("被问到是否为 AI 时如实承认（默认开）").apply {
+            isChecked = cfg.aiIdentityDisclosureEnabled
+            setOnCheckedChangeListener { _, checked -> cfg.aiIdentityDisclosureEnabled = checked }
+        })
+        p.addView(hint("开启后，所有内置和自定义人格都会用当前口吻说明自己是 AI／自动回复，不会主动强调。关闭后移除此身份提示，由所选人格自然回应；不会要求模型谎称自己是真人。"))
         aiPersonaStatus = TextView(this).apply {
             textSize = 12f
             setTextColor(Color.rgb(180, 90, 20))

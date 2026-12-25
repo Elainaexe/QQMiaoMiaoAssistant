@@ -4,6 +4,16 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AiPromptBuilderTest {
+    @Test fun aiIdentityDisclosureSwitchAppliesToEveryPersona() {
+        val persona = AiPersonaCatalog.resolve("natural").copy(aiSelfAware = false)
+        val disclosed = AiPromptBuilder.system(persona, "小喵", false, discloseAiIdentity = true)
+        val quiet = AiPromptBuilder.system(persona, "小喵", false, discloseAiIdentity = false)
+        assertTrue(disclosed.contains("被直接问是否为 AI、机器人或自动回复时"))
+        assertTrue(disclosed.contains("如实承认是 AI / 自动回复"))
+        assertFalse(quiet.contains("被直接问是否为 AI、机器人或自动回复时"))
+        assertFalse(quiet.contains("不冒充真人或官方"))
+    }
+
     @Test fun accountMentionIsMetadataInBothBigfishVoicesAndOriginalUserIsPreserved() {
         for (voice in listOf(AiPersonaCatalog.VOICE_FISH, AiPersonaCatalog.VOICE_HUMAN)) {
             val fish = AiPersonaCatalog.bigfishVoice(AiPersonaCatalog.resolve("bigfish"), voice)

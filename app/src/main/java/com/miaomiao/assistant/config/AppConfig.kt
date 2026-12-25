@@ -889,6 +889,10 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
     var aiPersonaTastes: String
         get() = AiPersonaTastes.normalize(sp.getString(KEY_AI_PERSONA_TASTES, "").orEmpty())
         set(v) = sp.edit().putString(KEY_AI_PERSONA_TASTES, AiPersonaTastes.normalize(v)).apply()
+    /** Direct identity questions are answered transparently across built-in and custom AI personas. */
+    var aiIdentityDisclosureEnabled: Boolean
+        get() = sp.getBoolean("ai_identity_disclosure_enabled", true)
+        set(v) = sp.edit().putBoolean("ai_identity_disclosure_enabled", v).apply()
     var aiPromptExtra: String
         get() = sp.getString(KEY_AI_PROMPT_EXTRA, "") ?: ""
         set(v) = sp.edit().putString(KEY_AI_PROMPT_EXTRA, v).apply()

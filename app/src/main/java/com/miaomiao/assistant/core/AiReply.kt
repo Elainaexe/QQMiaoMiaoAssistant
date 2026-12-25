@@ -247,7 +247,8 @@ object AiReply {
             tsundereRecentActions = tsundereActions,
             tsundereModelChanged = tsundereModelChanged,
             memeInstruction = memeReference.text,
-            banterRecent = recentSelf)
+            banterRecent = recentSelf,
+            discloseAiIdentity = cfg.aiIdentityDisclosureEnabled)
     // COMMON-END: reply.prompt
         val normalBrief = AiPromptBuilder.brief(persona, chat, isGroup == true, length.instruction, context, facts, recentSelf, user, localTime, register, groupRhythm, cfg.aiBanterEnabled, turnLevel) +
             if (MessageDescriptionParser.mediaPreview(user) == MessageDescriptionParser.MediaPreview.STICKER) "\n本条是表情消息，方括号内只是表情名称，不是对方报告的事实。看不到图片，不把感冒了之类的表情名当成对方真的生病；根据当下语境接一个反应。" else ""
