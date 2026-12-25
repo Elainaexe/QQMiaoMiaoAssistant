@@ -146,7 +146,8 @@ class GroupConversationSamples {
                              var rebuilt: Boolean = false)
     private val entries = LinkedHashMap<String, Entry>()
     data class Observation(val bubbles: Int, val visible: Int, val rejected: Map<String, Int>,
-                           val cached: Int, val rebuilt: Boolean = false) {
+                           val cached: Int, val rebuilt: Boolean = false,
+                           val incoming: List<Message> = emptyList()) {
         val summary: String get() = "气泡=$bubbles；有效=$visible；过滤=" +
             rejected.entries.joinToString("/") { "${it.key}${it.value}" }.ifEmpty { "无" } +
             "；缓存=$cached" + if (rebuilt) "；观察窗重建=屏内快照" else ""
@@ -192,11 +193,16 @@ class GroupConversationSamples {
         // start timestamp. A second observe must not delete that newer sample as
         // future data or give appended messages an earlier timestamp.
         val observedAt = maxOf(now, old?.observedAt ?: now)
+        fun sameIncoming(a: Pair<String?, String>, b: Pair<String?, String>): Boolean =
+            a.second == b.second && (a.first == b.first || a.first == null || b.first == null)
+        val sameViewport = old != null && old.viewport.size == visible.size &&
+            old.viewport.zip(visible).all { sameIncoming(it.first, it.second) }
         val overlap = if (old == null) 0 else (minOf(old.viewport.size, visible.size) downTo 1)
-            .firstOrNull { old.viewport.takeLast(it) == visible.take(it) } ?: 0
+            .firstOrNull { count -> old.viewport.takeLast(count).zip(visible.take(count))
+                .all { sameIncoming(it.first, it.second) } } ?: 0
         val fresh = if (contextOnly) emptyList() else when {
             old == null -> visible.takeLast(unread.coerceIn(0, visible.size))
-            old.viewport == visible -> emptyList()
+            sameViewport -> emptyList()
             overlap > 0 -> visible.drop(overlap)
             else -> visible.takeLast(unread.coerceIn(0, visible.size)) // A disjoint page may be old history.
         }
@@ -252,7 +258,8 @@ class GroupConversationSamples {
         while (entry.messages.isNotEmpty() && observedAt - entry.messages.first().at !in 0..120_000) entry.messages.removeFirst()
         while (entry.messages.size > 60) entry.messages.removeFirst()
         while (entries.size > 50) entries.remove(entries.keys.first())
-        return Observation(bubbles.size, visible.size, rejected, entry.context.size, shouldRebuild)
+        return Observation(bubbles.size, visible.size, rejected, entry.context.size, shouldRebuild,
+            fresh.map { (sender, text) -> Message(text, sender, observedAt, old != null && overlap > 0) })
     }
 
     /** Merge only at a verified page boundary, without changing the live viewport or traffic. */

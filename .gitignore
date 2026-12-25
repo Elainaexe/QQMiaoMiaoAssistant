@@ -43,6 +43,8 @@ dist/
 *.keystore
 *.jks
 keystore.properties
+# 例外：测试包固定签名，只用于 debug/测试包，提交以便所有构建环境签名一致
+!keystore/miaomiao-test.jks
 
 # 日志 / 系统
 *.log

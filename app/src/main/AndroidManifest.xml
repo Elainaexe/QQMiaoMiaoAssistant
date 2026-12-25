@@ -23,7 +23,6 @@
     <!-- 息屏挂机：压黑期间持部分唤醒锁，防止 Doze 冻结定时任务 -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- 可选的后台保活权限，仅在用户手动选择时请求。 -->
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!--
       包可见性声明（Android 11+ / targetSdk 30+ 必须写）。
@@ -71,7 +70,7 @@
 
     <application
         android:name=".AssistantApplication"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:fullBackupContent="@xml/backup_rules"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:icon="@mipmap/ic_launcher"
@@ -158,7 +157,7 @@
         <!-- 开机自愈：开机后若发现假息屏残留压黑，补恢复亮度 -->
         <receiver
             android:name=".service.BootReceiver"
-            android:exported="true">
+            android:exported="false">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>

@@ -162,6 +162,9 @@ class MainActivity : Activity() {
     private lateinit var cbGroupInterject: CheckBox
     private lateinit var etGroupAliases: EditText
     private lateinit var etGroupIgnoredSenders: EditText
+    private lateinit var etGroupBusySpeakers: EditText
+    private lateinit var etGroupBusyMessages: EditText
+    private lateinit var etGroupBusyWindow: EditText
     // COMMON-END: ui.group-fields
     private lateinit var aiGroupModeGroup: RadioGroup
     private lateinit var cbAiPrivateOnly: CheckBox
@@ -1096,8 +1099,13 @@ class MainActivity : Activity() {
         p.addView(hint("建议关闭 QQ 群里的「元宝总结／AI 总结」：它会在聊天里插播总结卡片并 @ 成员，容易被当成新来信，也可能把真正的 @ 顶上去。关闭入口一般在群设置 → 群机器人／AI 总结（不同 QQ 版本名称略有差异）；关不掉时，把它的显示昵称加到上面的忽略名单。"))
         p.addView(checkBox("允许跟队形：至少两人、三次复制同一句话").also { cbGroupFollow = it })
         p.addView(checkBox("允许偶尔插话：名单群热聊时参与一句").also { cbGroupInterject = it })
-        p.addView(hint("群聊 AI 每轮只发一条完整回复，私聊的分气泡设置不影响群聊。群聊优先处理已定位的 @ 原气泡，普通消息以当前最新来信为准，不保证逐条回复所有未读。跟队形和偶尔插话仅在「自由陪聊」方式下生效。"))
-        p.addView(hint("先定位 @ 原消息，需要时先用 QQ 原生入口定位屏外 @，再最多上翻六屏／十秒；找不到会短暂保留再试一次，不拿旧预览冒充正文。只回 @ 模式仍严格只回 @。标准策略不再见未读就答；队形只复制不超过 80 字的原文，支持换行，不跟纯数字、+1、单表情，三分钟最多一次，同文十分钟不重复。同一已确认成员两分钟内呼叫后的‘怎么不理人’可承接：距上次回复至少 30 秒，同句五分钟只回一次，仍受防刷屏和小时上限限制。插话只在启用群名单限制时生效，热聊概率 15%，距上次插话至少 90 秒、距上次 AI 至少 60 秒，同时遵守更长的自设间隔，独立每小时两次。群聊 AI 一次发完整；规则和固定备用话术不占群 AI 次数，仍受全局发送限制。"))
+        p.addView(sectionTitle("忙群判断（达到人数和条数才自动加 @）"))
+        p.addView(rowEdit("忙群最少发言人数", "默认 3；2–20 人，1–2 人的安静群直接说，不加 @", 1) { etGroupBusySpeakers = it })
+        p.addView(rowEdit("忙群最少来信条数", "默认 6；2–60 条，统计窗口内的普通来信", 1) { etGroupBusyMessages = it })
+        p.addView(rowEdit("活跃统计窗口（秒）", "默认 120；10–120 秒", 1) { etGroupBusyWindow = it })
+        p.addView(hint("群活跃度按最近窗口内左侧可见的普通来信统计；仅本轮明确点名、并且人数和条数同时达到时才自动加 @，1–2 人的安静群直接说。只读统计，不额外请求 AI。"))
+        p.addView(hint("AI 的「自然分条回复」设置对群聊和私聊都生效（插话仍固定一条短句）。群聊优先处理已定位的 @ 原气泡，普通消息以当前最新来信为准，不保证逐条回复所有未读。跟队形在「自由陪聊」和「无限制」方式下生效（自由陪聊策略为保守时不跟）；偶尔插话仅在「自由陪聊」方式下生效。"))
+        p.addView(hint("先定位 @ 原消息，需要时先用 QQ 原生入口定位屏外 @，再最多上翻六屏／十秒；找不到会短暂保留再试一次，不拿旧预览冒充正文。只回 @ 模式仍严格只回 @。标准策略不再见未读就答；队形只复制不超过 80 字的原文，支持换行，不跟纯数字、+1、单表情，三分钟最多一次，同文十分钟不重复。同一已确认成员两分钟内呼叫后的‘怎么不理人’可承接：距上次回复至少 30 秒，同句五分钟只回一次，仍受防刷屏和小时上限限制。插话只在启用群名单限制时生效，热聊概率 15%，距上次插话至少 90 秒、距上次 AI 至少 60 秒，同时遵守更长的自设间隔，独立每小时两次。群聊 AI 和私聊一样遵循自然分条设置；规则和固定备用话术不占群 AI 次数，仍受全局发送限制。"))
         p.addView(hint("请填写下方自己的 QQ 昵称。留空时，只有 QQ 列表 @ 标记或原生定位确认过的单一昵称，才能在本次挂机的同一群内继续识别；不会把 @ 其他成员当作叫你。人格名、自称和大肥鱼别名可作普通点名，不绕过只回 @ 模式。"))
     // COMMON-END: ui.group-participation
         p.addView(sectionTitle("各群聊方式遵循的群名单"))
@@ -1574,6 +1582,9 @@ class MainActivity : Activity() {
             cbGroupInterject.isChecked = cfg.aiGroupInterjectEnabled
             etGroupAliases.setText(cfg.aiGroupAliases.joinToString("\n"))
             etGroupIgnoredSenders.setText(cfg.groupIgnoredSenders.joinToString("\n"))
+            etGroupBusySpeakers.setText(cfg.aiGroupBusySpeakers.toString())
+            etGroupBusyMessages.setText(cfg.aiGroupBusyMessages.toString())
+            etGroupBusyWindow.setText(cfg.aiGroupBusyWindowSec.toString())
         }
     // COMMON-END: ui.group-load
         if (::etAiGroupCooldown.isInitialized) etAiGroupCooldown.setText(cfg.aiGroupCooldownSec.toString())
@@ -1753,6 +1764,18 @@ class MainActivity : Activity() {
             cfg.aiGroupInterjectEnabled = cbGroupInterject.isChecked
             cfg.aiGroupAliases = com.miaomiao.assistant.core.GroupParticipationPolicy.aliases(etGroupAliases.text.toString())
             cfg.groupIgnoredSenders = com.miaomiao.assistant.core.GroupAutomationPolicy.names(etGroupIgnoredSenders.text.toString())
+            if (::etGroupBusySpeakers.isInitialized) {
+                cfg.aiGroupBusySpeakers = etGroupBusySpeakers.text.toString().toIntOrNull() ?: cfg.aiGroupBusySpeakers
+                setTextIfChanged(etGroupBusySpeakers, cfg.aiGroupBusySpeakers.toString())
+            }
+            if (::etGroupBusyMessages.isInitialized) {
+                cfg.aiGroupBusyMessages = etGroupBusyMessages.text.toString().toIntOrNull() ?: cfg.aiGroupBusyMessages
+                setTextIfChanged(etGroupBusyMessages, cfg.aiGroupBusyMessages.toString())
+            }
+            if (::etGroupBusyWindow.isInitialized) {
+                cfg.aiGroupBusyWindowSec = etGroupBusyWindow.text.toString().toIntOrNull() ?: cfg.aiGroupBusyWindowSec
+                setTextIfChanged(etGroupBusyWindow, cfg.aiGroupBusyWindowSec.toString())
+            }
         }
     // COMMON-END: ui.group-save
         if (::etAiGroupCooldown.isInitialized) cfg.aiGroupCooldownSec = etAiGroupCooldown.text.toString().toIntOrNull() ?: cfg.aiGroupCooldownSec
@@ -2186,8 +2209,6 @@ class MainActivity : Activity() {
     private fun openBatteryOptimizationSettings() {
         // 只响应用户的手动点击，关闭提醒后仍能直接进入对应系统设置。
         val intents = listOfNotNull(
-            if (!isBatteryOptimizationExempt()) Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-                Uri.parse("package:$packageName")) else null,
             Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS),
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
         )

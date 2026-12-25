@@ -81,12 +81,13 @@ class ConversationScanSchedule {
         return false
     }
 
-    fun next(now: Long, atTop: Boolean, pendingOutsideViewport: Boolean = false): Action {
+    fun next(now: Long, atTop: Boolean, pendingOutsideViewport: Boolean = false,
+             localCandidates: Boolean = true): Action {
         if (atTop && (!initialized || returning)) reachedTop(now)
         if (!initialized || returning) return Action.RETURN_TOP
-        // 新消息重排顶部锚点、完成一次回复，都不能清掉顶部停留时间。
-        if (watching && now < watchUntil) return Action.WATCH_TOP
         if (watching) {
+            // 顶部有可回复行才值得停着看；全是冷却/不可回复时直接向下找，不干等顶部观察窗。
+            if (now < watchUntil && localCandidates) return Action.WATCH_TOP
             watching = false
             startedAt = now
             pages = 0

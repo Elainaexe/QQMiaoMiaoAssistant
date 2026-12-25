@@ -51,6 +51,18 @@ class GroupFloodRegressionTest {
             assertNull(GroupTurnSelector.choice(options, bad))
     }
 
+    @Test fun groupChoicePromptCarriesRecentContextAsDataButOnlyCandidatesAreSelectable() {
+        val turns = listOf(GroupTurnSelector.Turn("几点见", "甲", "id1", 1000, GroupTurnSelector.Kind.ORDINARY))
+        val context = listOf(GroupConversationSamples.Message("先把时间定下来", "乙", 900))
+        val prompt = GroupTurnSelector.prompt(turns, context).last().second
+        assertTrue(prompt.contains("近期上下文"))
+        assertTrue(prompt.contains("先把时间定下来"))
+        assertTrue(prompt.contains("候选来信"))
+        assertTrue(prompt.contains("几点见"))
+        assertEquals(turns.single(), GroupTurnSelector.choice(turns, "1"))
+        assertNull(GroupTurnSelector.choice(turns, "0"))
+    }
+
     @Test fun queuedMentionKeepsOriginalObservationTimeAndNotificationsDoNotInventIt() {
         val queue = DeferredIncoming()
         queue.offerChat("群", true, "@鱼 在吗", 1000, occurrenceId = "a", sender = "甲", priority = true, verified = true)
@@ -160,6 +172,31 @@ class GroupFloodRegressionTest {
         assertEquals("priority_mention", selected.evidence)
         queue.consumeSelected("群", true, selected, 2000)
         assertEquals((75..79).map { "普通$it" }, queue.peekBatch("群", true, 2000)!!.texts)
+    }
+
+    @Test fun groupNoReplyCooldownIgnoresChatterAndReleasesOnFreshMentionOrExpiry() {
+        GroupReplyRuntime.clearMentionPriority()
+        try {
+            GroupReplyRuntime.noteNoReply("冷却群", 1_000, mentioned = true)
+            assertTrue(GroupReplyRuntime.noReplyCooling("冷却群", 2_000, true))
+            assertTrue(GroupReplyRuntime.noReplyCooling("冷却群", 10_999, true))
+            assertFalse(GroupReplyRuntime.noReplyCooling("冷却群", 11_000, true))
+            GroupReplyRuntime.noteNoReply("冷却群", 30_000, mentioned = false)
+            assertTrue(GroupReplyRuntime.noReplyCooling("冷却群", 31_000, false))
+            assertFalse(GroupReplyRuntime.noReplyCooling("冷却群", 32_000, true))
+            GroupReplyRuntime.noteNoReply("冷却群", 40_000, mentioned = true)
+            assertTrue(GroupReplyRuntime.noReplyCooling("冷却群", 41_000, false))
+            assertFalse(GroupReplyRuntime.noReplyCooling("冷却群", 42_000, true))
+        } finally { GroupReplyRuntime.clearMentionPriority() }
+    }
+
+    @Test fun copyPasteFollowsUnrestrictedModeButKeepsConservativeFreeChatOff() {
+        assertTrue(GroupReplyPolicy.formationModeAllowed(GroupReplyPolicy.UNRESTRICTED, 0))
+        assertTrue(GroupReplyPolicy.formationModeAllowed(GroupReplyPolicy.UNRESTRICTED, 1))
+        assertTrue(GroupReplyPolicy.formationModeAllowed(2, 1))
+        assertFalse(GroupReplyPolicy.formationModeAllowed(2, 0))
+        assertFalse(GroupReplyPolicy.formationModeAllowed(1, 1))
+        assertFalse(GroupReplyPolicy.formationModeAllowed(0, 1))
     }
 
     @Test fun timelineDoesNotDropEarlyMentionInLargeAppend() {

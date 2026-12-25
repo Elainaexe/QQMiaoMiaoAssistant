@@ -8,6 +8,7 @@ internal class GroupHistoryReader {
     enum class Step { OLDER, RETURN, WAIT, READY, CANCEL }
     private var generation = -1L
     private val visited = mutableSetOf<String>()
+    private val attempts = mutableMapOf<String, Int>()
     private var chat = ""
     private var original = emptyList<Message>()
     private var started = 0L
@@ -27,19 +28,27 @@ internal class GroupHistoryReader {
         original = emptyList()
     }
 
+    /** An interrupted first read may retry once in the same run; a confirmed read is never repeated. */
+    fun abandon() {
+        if (chat.isNotBlank() && (attempts[chat] ?: 0) < 2) visited.remove(chat)
+        stop()
+    }
+
     fun begin(run: Long, name: String, page: List<Message>, incoming: String, sender: String?, now: Long): Step {
         if (generation != run) {
             stop()
             visited.clear()
+            attempts.clear()
             generation = run
         }
         val key = ReplyIdentity.normalizeChat(name)
-        if (key.isBlank() || key in visited) return Step.READY
+        if (key.isBlank() || key in visited || (attempts[key] ?: 0) >= 2) return Step.READY
         val index = page.indices.singleOrNull {
             !page[it].outgoing && GroupSpeakerPolicy.sameBody(page[it].text, incoming) &&
                 (sender == null || page[it].sender == null || page[it].sender == sender)
         } ?: return Step.READY
         visited.add(key)
+        attempts[key] = (attempts[key] ?: 0) + 1
         before = page.take(index).count { useful(it) }
         if (before >= 6) return Step.READY
         chat = key
@@ -60,7 +69,7 @@ internal class GroupHistoryReader {
     fun advance(run: Long, name: String, page: List<Message>, now: Long, interrupted: Boolean): Step {
         if (!active || interrupted || run != generation || ReplyIdentity.normalizeChat(name) != chat ||
             now - started !in 0..9_000) return Step.CANCEL
-        if (now - moved < 750 || page.isEmpty()) return Step.WAIT
+        if (now - moved < 350 || page.isEmpty()) return Step.WAIT
         val restored = page.size == original.size && page.zip(original).all { same(it.first, it.second) }
         if (down > 0 && restored) return Step.READY
         if (down == 0) {

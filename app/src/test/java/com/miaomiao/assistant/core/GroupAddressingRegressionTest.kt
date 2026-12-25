@@ -90,6 +90,23 @@ class GroupAddressingRegressionTest {
         assertTrue(AiBubblePolicy.continuationBlockReason(expected, cancelled.latestIncoming, cancelled.visibleOutgoing)!!.startsWith("INCOMING_CHANGED"))
     }
 
+    @Test fun newerMentionDoesNotCancelVerifiedMentionAlreadyInFlight() {
+        val now = System.currentTimeMillis()
+        val target = bubble("@肥肥的鱼 奖励他看凡人修仙传", 500, "甲")
+        val next = bubble("@肥肥的鱼 你是谁家的肥鱼呀", 900, "乙")
+        val expected = AiBubblePolicy.Continuation(target.text, "", false, true, "甲", true,
+            verifiedMentionAt = now)
+        val visible = GroupIncomingScorer.replyEvidence(listOf(target, next), 1080, 2344, expected,
+            listOf("肥肥的鱼")) { false }
+        assertEquals(target.text, visible.latestIncoming)
+        assertNull(AiBubblePolicy.continuationBlockReason(expected, visible.latestIncoming, visible.visibleOutgoing))
+        val scrolled = GroupIncomingScorer.replyEvidence(listOf(next), 1080, 2344, expected,
+            listOf("肥肥的鱼")) { false }
+        assertEquals(target.text, scrolled.latestIncoming)
+        assertNull(AiBubblePolicy.continuationBlockReason(expected, scrolled.latestIncoming, scrolled.visibleOutgoing))
+        assertTrue(GroupIncomingScorer.maySendPinnedSnapshot(listOf(next), 1080, 2344, expected, now))
+    }
+
     @Test fun missingOrWrongSpeakerTargetCannotReceiveMentionCancellationExemption() {
         val expected = AiBubblePolicy.Continuation("@鱼 在吗", "", false, true, "沙湖", true)
         for (page in listOf(listOf(bubble("别人的话", 700)),
@@ -105,6 +122,22 @@ class GroupAddressingRegressionTest {
         val evidence = GroupIncomingScorer.replyEvidence(page, 1080, 2344, expected, listOf("鱼")) { false }
         assertEquals("@鱼 你看这里", evidence.latestIncoming)
         assertNotNull(AiBubblePolicy.continuationBlockReason(expected, evidence.latestIncoming, evidence.visibleOutgoing))
+    }
+
+    @Test fun sentReplyContinuationFinishesDespiteNewerMessagesButStopsOnAuthorCancellation() {
+        val target = bubble("旧普通消息", 300, "甲")
+        val sent = bubble("已发出的第一句", 700, "助手", left = 700)
+        val expected = AiBubblePolicy.Continuation(target.text, "已发出的第一句", false, group = true, sender = "甲")
+        val page = listOf(target, sent, bubble("新来的话", 1100, "乙"))
+        val evidence = GroupIncomingScorer.replyEvidence(page, 1080, 2344, expected, listOf("鱼")) { it == "已发出的第一句" }
+        assertEquals(target.text, evidence.latestIncoming)
+        assertNull(AiBubblePolicy.continuationBlockReason(expected, evidence.latestIncoming, evidence.visibleOutgoing))
+        val cancelled = GroupIncomingScorer.replyEvidence(page + bubble("先别回了", 1300, "甲"),
+            1080, 2344, expected, listOf("鱼")) { it == "已发出的第一句" }
+        assertNotNull(AiBubblePolicy.continuationBlockReason(expected, cancelled.latestIncoming, cancelled.visibleOutgoing))
+        val hidden = GroupIncomingScorer.replyEvidence(listOf(target, bubble("新来的话", 1100, "乙")),
+            1080, 2344, expected, listOf("鱼")) { false }
+        assertNotNull(AiBubblePolicy.continuationBlockReason(expected, hidden.latestIncoming, hidden.visibleOutgoing))
     }
 
     @Test fun manualMentionUsesSenderInsteadOfTheMentionedAccount() {
@@ -136,7 +169,8 @@ class GroupAddressingRegressionTest {
             assertEquals("", GroupMentionReply.apply("＠丙", sender, true).text)
         }
         assertEquals("", GroupMentionReply.apply("@沙 湖", "沙 湖", true).text)
-        assertEquals("@丙 明天见", GroupMentionReply.apply("@丙 明天见", null, false).text)
+        // 未点名时统一清掉模型自加的 @ 前缀，不再原样保留。
+        assertEquals("明天见", GroupMentionReply.apply("@丙 明天见", null, false).text)
     }
 
     @Test fun unknownUnsafeOrOwnSenderCannotBeManuallyMentioned() {

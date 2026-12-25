@@ -87,9 +87,9 @@ class ChatMonitor {
         /** seen 集合上限，防止长时间聊天占用内存 */
         const val SEEN_MAX = 200
         /** 点入会话后，等正文渲染出来的时间（毫秒） */
-        const val OPEN_RENDER_MS = 900L
+        const val OPEN_RENDER_MS = 600L
         /** 两次点入会话之间的最小间隔（毫秒） */
-        const val OPEN_COOLDOWN_MS = 1500L
+        const val OPEN_COOLDOWN_MS = 900L
         /** 点入后多久还没进到聊天页，就判定这次点击无效（毫秒） */
         const val OPEN_TIMEOUT_MS = 4500L
 
@@ -130,10 +130,10 @@ class ChatMonitor {
         const val STARTUP_NAV_MS = 9000L
 
         /** 留出一轮心跳让列表完成渲染，点击前仍要刷新并校验行。 */
-        const val LIST_SETTLE_MS = 750L
+        const val LIST_SETTLE_MS = 500L
 
         /** 息屏挂机：在聊天页停留这么久还没有新消息，就强制回消息列表（毫秒） */
-        const val CHAT_IDLE_NAV_MS = 12000L
+        const val CHAT_IDLE_NAV_MS = 8000L
 
         /** 两个方向都确认未移动后才暂停翻页；扫描本身仍继续发现新消息。 */
         const val NO_CANDIDATE_BACKOFF_MS = 3_000L
@@ -144,7 +144,7 @@ class ChatMonitor {
         /** 分页扫描会话列表的最小间隔。 */
         // QQ 列表的无障碍滚动动作通常要等一秒以上才完成；过快连发会把同一页
         // 误判成“滚不动”，随后反复正反滑动而停在列表里空转。
-        const val LIST_SCROLL_COOLDOWN_MS = 1800L
+        const val LIST_SCROLL_COOLDOWN_MS = 1000L
         const val LIST_SCROLL_LOG_INTERVAL_MS = 8000L
         const val TOP_SWEEP_INTERVAL_MS = ConversationScanSchedule.TOP_WATCH_MS
         const val TOP_SWEEP_RETRY_MS = 60_000L
@@ -1028,7 +1028,7 @@ class ChatMonitor {
 
     /** 列表行名是点击时的权威会话键，只做可逆的显示清洗，不套聊天页标题启发式。 */
     private fun sanitizeListChatName(value: String): String =
-        value.replace('\n', ' ').replace('\r', ' ').trim().take(40)
+        value.replace(Regex("[\\s\\u200B-\\u200D\\uFEFF\\u2060]+"), " ").trim().take(40)
 
     private fun clearOpenedListContext() {
         groupRead.stop()
@@ -1264,6 +1264,11 @@ class ChatMonitor {
 
     private fun rowOpenCooling(row: ListRow, now: Long): Boolean {
         val key = rowState(row).key
+        val nickname = MentionDetector.nicknameForChat(row.name, myNicknameCache)
+        // A group that was entered without a reply stays skipped through ordinary chatter;
+        // only a fresh @ evidence or expiry reopens it.
+        if (GroupReplyRuntime.noReplyCooling(row.name, now,
+                MentionDetector.hasEvidence(row.mentionEvidenceText, nickname))) return true
         val decision = listState.cooling(rowState(row), now) { QqPendingMessages.isNewerThan(row.name, it) }
         if (!decision.cooling) {
             coolingRowLogAt.remove(key)
@@ -1281,6 +1286,20 @@ class ChatMonitor {
         val key = ConversationListState.key(name)
         listState.postpone(key, now, NO_REPLY_ROW_COOLDOWN_MS, contentKey)
         HistoryLog.debug("自动回复：会话[$key]进入无回复冷却 ${NO_REPLY_ROW_COOLDOWN_MS / 1000} 秒")
+    }
+
+    /** Group no-reply cooldown: ordinary preview updates do not reopen it, a new @ or expiry does. */
+    private fun markGroupNoReplyCooldown(name: String, now: Long, mentioned: Boolean, reason: String = "") {
+        if (name.isBlank()) return
+        GroupReplyRuntime.noteNoReply(name, now, mentioned)
+        HistoryLog.debug("自动回复：群[$name]无回复冷却 ${GroupReplyRuntime.NO_REPLY_COOLDOWN_MS / 1000} 秒" +
+            "（普通新消息不解除，新 @ 或到期再查${if (reason.isBlank()) "" else "；$reason"}）")
+    }
+
+    private fun markChatNoReplyCooldown(name: String, isGroup: Boolean?, now: Long, mentioned: Boolean,
+                                        contentKey: String? = null) {
+        if (isGroup == true) markGroupNoReplyCooldown(name, now, mentioned)
+        else markNoReplyRowCooldown(name, now, contentKey)
     }
 
     private fun hasSeen(text: String): Boolean = seen.contains(text)
@@ -1593,7 +1612,7 @@ class ChatMonitor {
                 if (page.filteredBadges > 0 && GroupReplyRuntime.skipDiagnostics.shouldLog("badges:$title", "level-title", observationTime))
                     HistoryLog.add("AI 群过滤[$title]：等级头衔 ${page.filteredBadges} 处；不当正文，图片仍是未识别的媒体")
                 if (mentionSearchPages == 0 && !mentionJump.attempted) {
-                    val observation = GroupReplyRuntime.samples.observe(title, page.bubbles,
+                    val observation = GroupReplyRuntime.observe(cfg, title, page.bubbles,
                         screenWidth, screenHeight, observationTime, if (openedFromList) lastOpenedUnreadCount else 0,
                         cfg.groupIgnoredSenders) { svc.isRecentAssistantMessage(it.text, title) || it.text == svc.lastWrittenText() }
                     if (GroupReplyRuntime.skipDiagnostics.shouldLog("context:$title",
@@ -2163,7 +2182,7 @@ class ChatMonitor {
                 listScanSchedule.observeViewport(now)
                 if (recoverStalledList(svc, now)) return
                 if (!noteNoCandidate(now)) {
-                    scrollConversationList(svc, root, now, viewportKey, "本页会话均被预览过滤")
+                    scrollConversationList(svc, root, now, viewportKey, "本页会话均被预览过滤", localCandidates = false)
                 }
                 return
             }
@@ -2412,7 +2431,7 @@ class ChatMonitor {
                 val pageSummary = rows.take(12).joinToString(" / ") { row ->
                     row.name.take(24)
                 }
-                scrollConversationList(svc, root, now, viewportKey, pageSummary)
+                scrollConversationList(svc, root, now, viewportKey, pageSummary, localCandidates = false)
             }
             rows.forEach { it.node.recycle() }
             // 这里原来每 15 秒打一条"心跳中（列表 N 行）"，和心跳日志重复、一晚几千行。
@@ -2432,10 +2451,12 @@ class ChatMonitor {
     }
 
     private val groupRead = GroupHistoryReader()
+    private val preReadFailures = HashMap<String, Int>()
 
     fun interruptGroupRead() {
         if (!groupRead.active) return
-        HistoryLog.add("AI 群预读：操作中断或未能核对原屏，取消本轮，回列表后再选信")
+        groupRead.abandon()
+        HistoryLog.add("AI 群预读：操作中断或未能核对原屏，取消本轮，下次进入该群重试（每次启动最多两次）")
         requireMessageListAfterQqLaunch()
     }
 
@@ -2453,7 +2474,24 @@ class ChatMonitor {
         if (!valid || (groupRead.active && !svc.chatInputEmpty(root))) {
             if (groupRead.active) interruptGroupRead()
             else if (!svc.isUserTakeoverActive()) {
-                HistoryLog.add("AI 群预读：会话或空输入框未确认，保留草稿，取消本轮")
+                val key = ReplyIdentity.normalizeChat(r.chatName)
+                val attempts = (preReadFailures[key] ?: 0) + 1
+                if (incoming != null && attempts >= 2) {
+                    preReadFailures.remove(key)
+                    val now = System.currentTimeMillis()
+                    GroupReplyRuntime.mentionDeferrals.defer(r.chatName, incoming, now)
+                    GroupReplyRuntime.mentionBacklog.replied(r.chatName, incoming)
+                    pendingGroupMentions.remove(r.chatName)
+                    markGroupNoReplyCooldown(r.chatName, now, mentioned = true, reason = "预读核对失败")
+                    HistoryLog.add("AI 群预读[${r.chatName.take(24)}]：连续 $attempts 次会话或输入框未确认，暂缓这条 @，先处理其他会话")
+                } else {
+                    if (incoming != null) {
+                        preReadFailures[key] = attempts
+                        while (preReadFailures.size > 50) preReadFailures.remove(preReadFailures.keys.first())
+                    }
+                    HistoryLog.add("AI 群预读：会话或空输入框未确认，保留草稿，取消本轮" +
+                        if (incoming != null) "（第 $attempts 次）" else "")
+                }
                 requireMessageListAfterQqLaunch()
             }
             return true
@@ -2474,10 +2512,13 @@ class ChatMonitor {
             GroupHistoryReader.Step.WAIT -> return true
             GroupHistoryReader.Step.CANCEL -> interruptGroupRead()
             GroupHistoryReader.Step.READY -> {
+                preReadFailures.remove(ReplyIdentity.normalizeChat(r.chatName))
                 if (groupRead.active) {
                     val added = GroupReplyRuntime.samples.prependHistory(r.chatName, groupRead.history)
                     HistoryLog.add("AI 群预读[${r.chatName}]：已核对原屏，补充 $added 条上文")
                     groupRead.stop()
+                    // 回滚翻页刚结束的这一帧可能还是系统回执/未渲染完；让下一轮心跳用稳定页面重新判断。
+                    return true
                 }
                 return false
             }
@@ -2515,7 +2556,7 @@ class ChatMonitor {
     // COMMON-BEGIN: monitor.group-samples
         if (r.isGroup == true) GroupReplyRuntime.noteMentionPriority(r.chatName, groupPriorityBlock(svc, r) != null)
         if (r.isGroup == true && mentionSearchPages == 0 && !mentionJump.attempted) {
-            GroupReplyRuntime.samples.observe(r.chatName,
+            GroupReplyRuntime.observe(cfg, r.chatName,
                 r.visibleBubbles, r.screenWidth, r.screenHeight, System.currentTimeMillis(),
                 if (openedFromList) lastOpenedUnreadCount else 0, cfg.groupIgnoredSenders) {
                     svc.isRecentAssistantMessage(it.text, r.chatName) || it.text == svc.lastWrittenText()
@@ -2636,7 +2677,10 @@ class ChatMonitor {
                 if (r.isGroup == null && now - openedFromListAt < OPEN_TIMEOUT_MS) return
                 HistoryLog.add("自动回复：会话「${r.chatName.take(24)}」不回复（${scopeVerdict.reason}；判断依据：${r.groupReason}）")
                 if (r.isGroup == null) dumpUnknownChat(r.chatName, r.headerDiagnostic)
-                markNoReplyRowCooldown(r.chatName, now, lastOpenedRowContent)
+                markChatNoReplyCooldown(r.chatName, r.isGroup, now,
+                    MentionDetector.hasEvidence(lastOpenedMentionEvidenceText,
+                        MentionDetector.nicknameForChat(r.chatName, cfg.myNickname)) ||
+                        GroupReplyRuntime.mentionsMe(cfg, r.chatName, r.latestText), lastOpenedRowContent)
                 clearOpenedListContext()
                 openedFromList = false
                 rebaselineAfterReply()
@@ -2738,7 +2782,7 @@ class ChatMonitor {
                 GroupSpeakerPolicy.resolveIncoming(incomingText, r.isGroup, r.visibleBubbles, r.screenWidth, r.screenHeight, openedListPreview)
             if (r.isGroup == true && priority.bubble != null) {
                 // Refresh only the actually landed page; history navigation is not live activity.
-                GroupReplyRuntime.samples.observe(r.chatName, r.visibleBubbles, r.screenWidth, r.screenHeight,
+                GroupReplyRuntime.observe(cfg, r.chatName, r.visibleBubbles, r.screenWidth, r.screenHeight,
                     System.currentTimeMillis(), ignoredSenders = cfg.groupIgnoredSenders, contextOnly = true) {
                     svc.isRecentAssistantMessage(it.text, r.chatName) || it.text == svc.lastWrittenText()
                 }
@@ -2751,7 +2795,10 @@ class ChatMonitor {
             if (incomingText.isBlank()) {
                 val systemReceipt = MessageDescriptionParser.isAutomaticReceipt(r.latestText)
                 if (!systemReceipt && now - openedListAt < OPEN_TIMEOUT_MS) return
-                markNoReplyRowCooldown(r.chatName, now, openedListContentKey)
+                markChatNoReplyCooldown(r.chatName, r.isGroup, now,
+                    MentionDetector.hasEvidence(openedListMentionText,
+                        MentionDetector.nicknameForChat(r.chatName, cfg.myNickname)) ||
+                        GroupReplyRuntime.mentionsMe(cfg, r.chatName, r.latestText), openedListContentKey)
                 clearOpenedListContext()
                 openedFromList = false
                 HistoryLog.add(if (systemReceipt) "自动回复：会话「${r.chatName.take(16)}」最新是 QQ 系统回执，跳过且不回退旧消息"
@@ -2767,7 +2814,10 @@ class ChatMonitor {
                     GroupReplyRuntime.mentionBacklog.replied(r.chatName, incomingText)
                 }
                 QqPendingMessages.takeText(r.chatName)
-                markNoReplyRowCooldown(r.chatName, now, openedListContentKey)
+                markChatNoReplyCooldown(r.chatName, r.isGroup, now,
+                    MentionDetector.hasEvidence(openedListMentionText,
+                        MentionDetector.nicknameForChat(r.chatName, cfg.myNickname)) ||
+                        GroupReplyRuntime.mentionsMe(cfg, r.chatName, incomingText), openedListContentKey)
                 clearOpenedListContext()
                 openedFromList = false
                 rebaselineAfterReply()
@@ -2775,8 +2825,8 @@ class ChatMonitor {
                 backToList(svc)
                 return
             }
-            val busyWindow = window.map { it.sender }.distinct().size >= 2
-            if (lastOpenedRowContent != null && r.isGroup == true && !busyWindow && ReplyModePolicy.usesAi(cfg.replyMode) && cfg.aiGroupMode > 0 &&
+            // 每次启动后第一次进入某个群：不管窗口里有几个人，都先预读上文再决定是否回复。
+            if (r.isGroup == true && ReplyModePolicy.usesAi(cfg.replyMode) && cfg.aiGroupMode > 0 &&
                 (cfg.aiGroupMode != 1 || mentionEvidence) &&
                 AiReply.ready(cfg) && readGroupHistory(svc, cfg, r, root, nodes, incomingText, sender)) return
             if (r.isGroup == true && mentionEvidence) GroupReplyRuntime.mentionBacklog.offer(r.chatName, incomingText, now)
@@ -2834,7 +2884,10 @@ class ChatMonitor {
             // incoming bubble or notification was actually observed.
             if (openedListPreviewWasAssistant && notificationTexts.isEmpty() && isSelf) {
                 HistoryLog.add("自动回复：核验到列表预览是自己刚发的消息，聊天页没有新的对方来信，跳过 AI")
-                markNoReplyRowCooldown(r.chatName, now, openedListContentKey)
+                markChatNoReplyCooldown(r.chatName, r.isGroup, now,
+                    MentionDetector.hasEvidence(openedListMentionText,
+                        MentionDetector.nicknameForChat(r.chatName, cfg.myNickname)) ||
+                        GroupReplyRuntime.mentionsMe(cfg, r.chatName, incomingText), openedListContentKey)
                 rebaselineAfterReply()
                 backToList(svc)
                 return
@@ -2927,8 +2980,12 @@ class ChatMonitor {
                 (r.isGroup == true && deferredIncoming.hasBatch(r.chatName, true, now))
             if (waitSendBeforeLeaving) replyHandoff.reset()
     // COMMON-BEGIN: monitor.background-cooldown
-            if (!waitSendBeforeLeaving && !backgroundSkipped) markNoReplyRowCooldown(r.chatName, now, openedListContentKey)
-            if (backgroundSkipped) HistoryLog.debug("自动回复：群背景消息留白，不记无回复冷却；新 @ 或点名可继续处理")
+            if (!waitSendBeforeLeaving) {
+                if (r.isGroup == true) markGroupNoReplyCooldown(r.chatName, now,
+                    mentionEvidence || GroupReplyRuntime.mentionsMe(cfg, r.chatName, incomingText),
+                    if (backgroundSkipped) "背景留白" else "未生成回复")
+                else if (!backgroundSkipped) markNoReplyRowCooldown(r.chatName, now, openedListContentKey)
+            }
     // COMMON-END: monitor.background-cooldown
             if (!waitSendBeforeLeaving) {
                 chatIdleSince = 0L
@@ -2941,7 +2998,8 @@ class ChatMonitor {
         val scopeVerdict = ReplyScopePolicy.scopeVerdict(cfg.autoReplyScope, r.isGroup, r.chatName, cfg.neverSkip)
         if (scopeVerdict != null) {
             noteScopeSkip(r.chatName, scopeVerdict)
-            markNoReplyRowCooldown(r.chatName, now)
+            markChatNoReplyCooldown(r.chatName, r.isGroup, now,
+                GroupReplyRuntime.mentionsMe(cfg, r.chatName, r.latestText))
             backToList(svc)
             return
         }
@@ -3123,7 +3181,8 @@ class ChatMonitor {
         if (burst != null && !replied && unreadBatchSent) HistoryLog.add("自动回复：未读合并发送未确认成功，不写已回复水位线；本次不再重试")
         unreadBatch.clear()
         unreadBurst = null
-        if (!unreadBatchAnyReply) markNoReplyRowCooldown(chatName, now)
+        if (!unreadBatchAnyReply) markChatNoReplyCooldown(chatName, isGroup, now,
+            listMentionEvidence || GroupReplyRuntime.mentionsMe(cfg, chatName, burst?.latest.orEmpty()))
         unreadBatchChat = ""
         unreadBatchSent = false
         unreadBatchAnyReply = false
@@ -3730,7 +3789,8 @@ class ChatMonitor {
         root: AccessibilityNodeInfo,
         now: Long,
         viewportKey: String,
-        pageSummary: String
+        pageSummary: String,
+        localCandidates: Boolean = true
     ): Boolean {
         if (svc.isUserTakeoverActive()) return false
         if (listScanSchedule.startupScrollSettling(now)) return false
@@ -3744,7 +3804,7 @@ class ChatMonitor {
         val recentPendingOutside = QqPendingMessages.titles().any {
             !pageSummary.contains(it) && QqPendingMessages.isNewerThan(it, now - 5000L)
         }
-        val scanAction = listScanSchedule.next(now, atTop, recentPendingOutside)
+        val scanAction = listScanSchedule.next(now, atTop, recentPendingOutside, localCandidates)
         if (scanAction == ConversationScanSchedule.Action.WATCH_TOP) return false
         lastListScrollAt = now
         val list = findListNode(root)

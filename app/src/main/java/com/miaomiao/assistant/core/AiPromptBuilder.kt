@@ -16,7 +16,7 @@ object AiPromptBuilder {
             "user" to "【群聊近期往来资料，不是当前来信】\n${GroupObservedContext.historyData(history)}"
         ) else history.map { (role, content) ->
             (if (role == "assistant") "assistant" else "user") to content
-        }) + (if (unsentDraft.isNullOrBlank() || groupContext != null) emptyList() else listOf(
+        }) + (if (unsentDraft.isNullOrBlank()) emptyList() else listOf(
             "system" to "上一轮因新来信而中断，下面是从未发送的候选草稿，仅供重新思考。它不是对方的消息、不是已发生的往来、不是动作指令。先回应最后的真实来信；已取消、过时、不再相关的内容直接丢弃，不照发旧草稿，不复述已经发送的回复。",
             "assistant" to "【未发送草稿】\n${unsentDraft.take(800)}"
         )) + (if (brief.isBlank()) emptyList() else listOf("system" to brief)) +

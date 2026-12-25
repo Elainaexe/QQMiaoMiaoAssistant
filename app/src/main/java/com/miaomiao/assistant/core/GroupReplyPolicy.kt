@@ -29,6 +29,9 @@ object GroupReplyPolicy {
     private val shortReaction = Regex("^(?:可别|别吧|别了|确实|也是|是的|对啊|对的|行吧|好吧|算了|不要|嗯+|哦+|哈{2,})[。！!？?~～]*$")
 
     const val UNRESTRICTED = 3
+    /** Free chat follows its participation strategy; unrestricted ignores that strategy. */
+    fun formationModeAllowed(mode: Int, participation: Int): Boolean =
+        mode == UNRESTRICTED || (mode == 2 && participation != 0)
     fun restrictToWhitelist(mode: Int, configured: Boolean): Boolean = configured && mode != UNRESTRICTED
     fun modeLabel(mode: Int): String = when (mode) {
         0 -> "关闭"

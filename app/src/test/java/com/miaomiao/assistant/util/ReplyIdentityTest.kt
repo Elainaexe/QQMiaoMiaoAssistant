@@ -26,6 +26,12 @@ class ReplyIdentityTest {
         assertEquals("彳亍", ReplyIdentity.normalizeChat("彳亍(1条通知)"))
     }
 
+    @Test fun whitespaceAndZeroWidthVariantsShareOneChatKey() {
+        assertEquals("群名 二次元の游戏殿堂", ReplyIdentity.normalizeChat("群名\n \u200B二次元の游戏殿堂"))
+        assertEquals("群名 二次元の游戏殿堂", ReplyIdentity.normalizeChat("群名   二次元の游戏殿堂"))
+        assertEquals("群名 二次元の游戏殿堂", ReplyIdentity.normalizeChat("  群名\u2060\t二次元の游戏殿堂  "))
+    }
+
     @Test fun sameTextInDistinctUnreadOccurrencesGetsDistinctIdentity() {
         assertNotEquals(
             ReplyIdentity.key("会话", "重复来信", "unread:100:latest"),

@@ -236,13 +236,13 @@ class GroupObservedContextTest {
         assertEquals(1, GroupObservedContext.history(other, "什么", "乙", snapshot, 2000).size)
     }
 
-    @Test fun groupPromptKeepsUnknownHistoryAsDataAndDropsCanceledDraft() {
+    @Test fun groupPromptKeepsUnknownHistoryAsDataAndMarksTheUnsentDraftAsCancelable() {
         val snapshot = GroupObservedContext.Snapshot(listOf(message("群友的话")), sender = "乙")
         val prompt = AiPromptBuilder.messages("system", listOf("user" to "旧成员的话", "assistant" to "旧话题回复"),
             "太贪吃了", unsentDraft = "已经取消的旧答案", groupContext = snapshot)
         assertEquals("user" to "太贪吃了", prompt.last())
-        assertTrue(prompt.none { it.first == "assistant" })
-        assertTrue(prompt.none { it.second.contains("已经取消的旧答案") })
+        assertTrue(prompt.any { it.first == "assistant" && it.second.startsWith("【未发送草稿】") && it.second.contains("已经取消的旧答案") })
+        assertTrue(prompt.any { it.first == "system" && it.second.contains("不是已发生的往来") && it.second.contains("不照发旧草稿") })
         assertTrue(prompt.any { it.first == "user" && it.second.contains("旧话题回复") && it.second.contains("self") })
     }
 }

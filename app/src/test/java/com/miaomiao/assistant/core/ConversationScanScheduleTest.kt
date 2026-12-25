@@ -130,6 +130,13 @@ class ConversationScanScheduleTest {
         assertEquals(Action.WATCH_TOP, scan.next(86_000, true))
     }
 
+    @Test fun topWatchYieldsToDownwardSearchWhenNoLocalCandidateIsUsable() {
+        val scan = ConversationScanSchedule()
+        scan.reachedTop(1_000)
+        assertEquals(Action.WATCH_TOP, scan.next(1_001, true))
+        assertEquals(Action.SCAN_DOWN, scan.next(1_002, true, localCandidates = false))
+    }
+
     @Test fun confirmedSinglePageCanKeepCheckingWithoutAnyScrollLoop() {
         val idle = ListScrollPolicy.IdleViewport()
         val scan = ConversationScanSchedule()

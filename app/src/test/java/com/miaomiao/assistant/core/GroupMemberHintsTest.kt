@@ -107,7 +107,8 @@ class GroupMemberHintsTest {
             GroupIncomingScorer.replyEvidence(listOf(row), 1080, 2300, turn, listOf("助手")) { false }.latestIncoming
         assertEquals(expected.incoming, latest(bubble("其他消息")))
         assertNotEquals(expected.incoming, latest(bubble("其他消息"), expected.copy(verifiedMentionAt = 1)))
-        assertNotEquals(expected.incoming, latest(bubble("其他消息", null)))
+        // 租约有效时，后续普通消息（包括昵称暂时读不到）继续让位，不当作来信变化。
+        assertEquals(expected.incoming, latest(bubble("其他消息", null)))
         assertNotEquals(expected.incoming, latest(bubble("别回了", "甲")))
         assertNotEquals(expected.incoming, latest(bubble(expected.incoming)))
     }

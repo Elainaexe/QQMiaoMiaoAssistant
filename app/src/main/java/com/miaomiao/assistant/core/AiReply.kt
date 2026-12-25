@@ -165,7 +165,14 @@ object AiReply {
         val scopedHistory = focus?.history ?: availableHistory
         val context = if (focus?.currentOnly == true) AiConversationPolicy.Context(emptyList(), true, focus.reason)
             else AiConversationPolicy.context(incoming, scopedHistory, memoryContext.enabled, now, chat.takeIf { isGroup == false }.orEmpty())
-        val recentSelf = if (focus == null) priorReplies else context.messages.filter { it.role == "assistant" }.map { it.text }
+        // Keep the duplicate and rhythm guards independent from the narrowed group focus.
+        // A focus can legitimately be current-only (for example after a rebuilt page or
+        // while the previous bubble is off-screen); using only that context made recentSelf
+        // empty and allowed the same opening to be generated again. The session/memory ring
+        // is the authoritative recent-self buffer, while focused assistant turns are a small
+        // supplement when an older profile was selected.
+        val recentSelf = (priorReplies + context.messages.filter { it.role == "assistant" }.map { it.text })
+            .filter { it.isNotBlank() }.distinct().takeLast(8)
         val styleHistory = if (focus == null) recentSelf else priorReplies.takeLast(3)
         val hints = if (observed != null && !context.currentOnly)
             GroupMemberHints.derive(incoming, observed, availableHistory, now) else GroupMemberHints.Hints()
@@ -215,14 +222,19 @@ object AiReply {
             "命中=${memeReference.hits.size}(${memeReference.hits.joinToString { it.entry.id + if (it.entry.id in memeReference.windowIds) "@上文" else "@来信" }})；" +
             "注入=${memeReference.selected.size} 条 ${memeReference.text.length} 字；跳过=${memeReference.skipped.joinToString().ifEmpty { if (cfg.aiMemeEnabled) "无" else "已关闭" }}")
         val liveGroup = isGroup == true && !preview
+    // COMMON-BEGIN: reply.mention-lease
+        val pinnedMention = liveGroup && !burst?.senders?.lastOrNull().isNullOrBlank() &&
+            burst?.verifiedMentionAt?.let { now - it in 0..15_000L } == true
         val directHit = GroupReplyQuality.grounded(memeReference)
-        if (liveGroup) GroupReplyQuality.skipReason(user, directHit,
+        val observedCount = observed?.messages?.count { !AiGroupParticipation.isMediaOnly(it.text) &&
+            !UnreadMessageSelector.trailingMedia(it.text) } ?: 0
+        if (liveGroup && !pinnedMention) GroupReplyQuality.skipReason(user, directHit,
             GroupReplyRuntime.mentionsMe(cfg, chat, user) || participation?.address != null,
-            observed?.messages?.count { !AiGroupParticipation.isMediaOnly(it.text) &&
-                !UnreadMessageSelector.trailingMedia(it.text) } ?: 0)?.let {
+            observedCount)?.let {
             onGroupSkip(it)
             return null
         }
+    // COMMON-END: reply.mention-lease
         val tsundereScene = TsundereVoice.scene(user)
         val tsundereActions = if (TsundereVoice.applies(persona, cfg.aiTsundere)) TsundereVoice.recentActions(recentSelf) else emptyList()
         val tsundereModelChanged = TsundereVoice.modelSwitched(cfg.aiBaseUrl, AiEndpoint.modelName(cfg.aiBaseUrl, cfg.aiModel), preview)
@@ -265,14 +277,14 @@ object AiReply {
         } + (if (playfulAddress) "\n本轮是外号呼叫或昵称玩笑，去掉外号后没有明确辱骂/求骂：用当前人格嘴硬顶一句再接内容；不升级到亲属、性或智力辱骂，不套用大量档硬脏话下限。" else "") +
             if (accountMention) AiPromptBuilder.accountMentionBrief(user, accountNickname, persona) else ""
     // COMMON-END: reply.group-brief
-        val unsentDraft = if (preview || isGroup == true) null else interruptedReplies.peek(chat, isGroup, AssistantRuntime.generation, selectedPersona, now)
+        val unsentDraft = if (preview) null else interruptedReplies.peek(chat, isGroup, AssistantRuntime.generation, selectedPersona, now)
         if (unsentDraft != null) HistoryLog.add("AI 续接[$logChat]：参考上一轮未发送草稿，按新来信重写，不原样补发")
     // COMMON-BEGIN: reply.observed-context
         groupContext?.let {
             HistoryLog.add("AI 群上下文[$logChat]：观察窗 ${it.messages.size} 条（${it.speakers} 人）；尝试=${it.attempted} 条；${it.reason}；${it.diagnostic}；最多${GroupObservedContext.MAX_MESSAGES}条/${GroupObservedContext.MAX_CHARS}字/120秒；临时资料，不写入记忆")
             HistoryLog.add("AI 群记忆[$logChat]：${focus.reason}；原观察=${observed.messages.size}条；同成员=${context.messages.size}条；观察去重后=${shortHistory.size}条；相关标签=${hints.tags.size}；防重复=${styleHistory.size}条")
         }
-        val finalBrief = if (liveGroup) brief + "\n" + GroupReplyQuality.guidance(directHit) else brief
+        val finalBrief = if (liveGroup) brief + "\n" + GroupReplyQuality.guidance(directHit, pinnedMention, observedCount < 2) else brief
         val originalMessages = AiPromptBuilder.messages(prompt, shortHistory, user, finalBrief, burst, bubblePlan, unsentDraft, groupContext)
     // COMMON-END: reply.observed-context
         val label = "${if (preview) "试聊" else if (isGroup == true) "群聊" else "私聊"} · $logChat"
@@ -320,6 +332,14 @@ object AiReply {
         }
         fun passed(content: String?): Boolean {
             if (!liveGroup || content?.contains(GroupReplyQuality.PASS, ignoreCase = true) != true) return false
+    // COMMON-BEGIN: reply.pinned-pass
+            if (pinnedMention) {
+                val failure = AiFailurePolicy.Failure(-3, "已定位 @ 的定向回复未得到正文")
+                runStatus.record(false, requests, failure, System.currentTimeMillis())
+                onFailure?.invoke(failure)
+                return true
+            }
+    // COMMON-END: reply.pinned-pass
             runStatus.record(false, requests, null, System.currentTimeMillis())
             onGroupSkip("模型判断缺少接话依据")
             return true
@@ -367,8 +387,11 @@ object AiReply {
             // 给重写提供明确待修稿，避免模型在没有看到原答案时重新抽到同一错误。
             val retryMessages = jsonMessages(AiPromptBuilder.reviewMessages(originalMessages, answer, hint))
             val revision = if (requests < 3) complete(retryMessages, retry = true, phase = "审稿").content else null
-            if (passed(revision)) return null
-            val revised = revision?.let(::cleanAnswer)?.takeIf { it.isNotBlank() }
+    // COMMON-BEGIN: reply.mention-review
+            if (!pinnedMention && passed(revision)) return null
+            val revised = revision?.takeUnless { pinnedMention &&
+                it.contains(GroupReplyQuality.PASS, ignoreCase = true) }?.let(::cleanAnswer)?.takeIf { it.isNotBlank() }
+    // COMMON-END: reply.mention-review
             val chosen = AiChatStylePolicy.better(answer, revised, preferRevisedOnTie = contentReview != null, evaluate = ::issues)
             if (chosen == null) {
                 val failure = latestFailure ?: AiFailurePolicy.Failure(-3, "回复复核未得到可用正文")
@@ -383,7 +406,7 @@ object AiReply {
         }
 
     // COMMON-BEGIN: reply.final-repair
-        if (liveGroup && !directHit && GroupReplyQuality.guessesMeaning(user, answer)) {
+        if (liveGroup && !pinnedMention && !directHit && GroupReplyQuality.guessesMeaning(user, answer)) {
             runStatus.record(false, requests, null, System.currentTimeMillis())
             onGroupSkip("缺少梗依据，放弃猜测错字或追问暗号")
             return null
@@ -439,10 +462,11 @@ object AiReply {
         return answer
     }
 
-    fun chooseGroupTurn(cfg: AppConfig, chat: String, turns: List<GroupTurnSelector.Turn>): GroupTurnSelector.Turn? {
+    fun chooseGroupTurn(cfg: AppConfig, chat: String, turns: List<GroupTurnSelector.Turn>,
+                        context: List<GroupConversationSamples.Message> = emptyList()): GroupTurnSelector.Turn? {
         val plan = AiRequestPolicy.plan(cfg.aiBaseUrl, cfg.aiModel, "off", cfg.aiThinkingEffort,
             "", false, false, AiConversationPolicy.LengthPlan("", 12, 0.0))
-        val result = request(cfg, jsonMessages(GroupTurnSelector.prompt(turns)), plan, chat, "群选信", AiUsageKind.REVIEW)
+        val result = request(cfg, jsonMessages(GroupTurnSelector.prompt(turns, context)), plan, chat, "群选信", AiUsageKind.REVIEW)
         val choice = GroupTurnSelector.choice(turns, result.content)
         val reason = when {
             choice != null -> "选中第 ${turns.indexOf(choice) + 1} 条"

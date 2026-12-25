@@ -13,9 +13,9 @@ object GroupMentionReply {
         sender: String?,
         addressedToMe: Boolean,
         selfNames: List<String> = emptyList(),
-        maxChars: Int = Int.MAX_VALUE
+        maxChars: Int = Int.MAX_VALUE,
+        audience: GroupAudience? = null
     ): Outcome {
-        if (!addressedToMe) return Outcome(answer, skipReason = "非点名或@我消息")
         val rawSender = sender?.trim().orEmpty()
         val name = GroupSpeakerPolicy.cleanName(rawSender)
         var replyBody = answer.trimStart().replace(mistakenMention, "")
@@ -28,6 +28,9 @@ object GroupMentionReply {
                 ?: replyBody.drop(1).trimStart()
         }
         if (replyBody.isEmpty()) return Outcome("", skipReason = "只有点名没有正文")
+        if (audience?.busy == false) return Outcome(replyBody,
+            skipReason = "安静群 ${audience.speakers} 人/${audience.messages} 条，不加 @")
+        if (!addressedToMe) return Outcome(replyBody, skipReason = "本轮没有点名或 @ 我，不加 @")
         if (name == null || name.length > MAX_NAME) return Outcome(replyBody, skipReason = "发言人为空、无效或超长")
         if ('@' in name || '＠' in name || name == "全体成员")
             return Outcome(replyBody, skipReason = "发言人名称容易误点名")

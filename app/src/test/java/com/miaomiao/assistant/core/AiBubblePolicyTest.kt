@@ -16,6 +16,13 @@ class AiBubblePolicyTest {
         assertEquals(5, AiBubblePolicy.plan(true, 1000, 99).incomingCount)
     }
 
+    @Test fun naturalSplittingAppliesToGroupAndPrivateRepliesButNotInterjections() {
+        assertEquals(AiBubblePolicy.plan(true, 3, 0), AiBubblePolicy.replyPlan(true, 3, false, 0))
+        assertEquals(AiBubblePolicy.plan(true, 1, 99), AiBubblePolicy.replyPlan(true, 1, false, 99))
+        assertEquals(1, AiBubblePolicy.replyPlan(true, 3, true, 0).targetCount)
+        assertEquals(1, AiBubblePolicy.replyPlan(false, 3, false, 0).targetCount)
+    }
+
     @Test fun modelLinesSurviveCleanupAndDispatchForThreeToSevenBubbles() {
         for (incoming in 1..5) {
             val plan = AiBubblePolicy.plan(true, incoming, 99)

@@ -150,7 +150,10 @@
       "reply.log-chat",
       "reply.address-diagnostics",
       "reply.context-selection",
-      "reply.group-history"
+      "reply.group-history",
+      "reply.mention-lease",
+      "reply.pinned-pass",
+      "reply.mention-review"
     ],
     "core/AutoReplyEngine.kt": [
       "engine.group-speaker",
@@ -183,7 +186,15 @@
       "engine.fallback-mention-reply",
       "engine.rule-mention-guard",
       "engine.fallback-mention-guard",
-      "engine.mention-deferral"
+      "engine.mention-deferral",
+      "engine.mention-generation-result",
+      "engine.mention-generation-finish",
+      "engine.choice-rhythm",
+      "engine.generation-result",
+      "engine.generation-guard",
+      "engine.generation-policy",
+      "engine.delayed-result",
+      "engine.settings-result"
     ],
     "core/ChatMonitor.kt": [
       "monitor.mention-open",

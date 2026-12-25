@@ -4,10 +4,13 @@ package com.miaomiao.assistant.util
 object ReplyIdentity {
     const val FALLBACK_TTL_MS = 10 * 60_000L
     private val aggregateTail = Regex("[（(]\\d+\\s*条(?:新)?(?:消息|通知)[)）]\\s*$")
+    private val spacing = Regex("[\\s\\u200B-\\u200D\\uFEFF\\u2060]+")
 
-    /** QQ 通知聚合标题和列表行统一使用同一个会话键。 */
-    fun normalizeChat(name: String): String =
-        aggregateTail.replace(name.trim(), "").trim().ifBlank { name.trim() }
+    /** QQ 通知聚合标题和列表行统一使用同一个会话键；换行/连续空格与零宽字符按单个空格比较。 */
+    fun normalizeChat(name: String): String {
+        val collapsed = spacing.replace(name, " ").trim()
+        return aggregateTail.replace(collapsed, "").trim().ifBlank { collapsed }
+    }
 
     fun key(chat: String, text: String, occurrenceId: String? = null): String =
         normalizeChat(chat) + "\u0001" + if (occurrenceId.isNullOrBlank()) {

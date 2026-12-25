@@ -39,7 +39,6 @@ import com.miaomiao.assistant.core.TextProcessor
 import com.miaomiao.assistant.core.UserTakeoverPolicy
 import com.miaomiao.assistant.core.QqPageEvidence
 import com.miaomiao.assistant.core.QqMomentDraftRunner
-import com.miaomiao.assistant.core.number
 import com.miaomiao.assistant.core.PersonaProvider
 import com.miaomiao.assistant.service.FakeScreenOffService
 import com.miaomiao.assistant.ui.FloatingWindow
@@ -986,17 +985,33 @@ class QQAccessibilityService : AccessibilityService() {
                 com.miaomiao.assistant.core.ChatPageReader.Environment(
                     FakeScreenOffService.isAlive(), isQQForeground(), isQQPackage(root.packageName?.toString())))
     // COMMON-BEGIN: service.mention-send-evidence
+            val identity = com.miaomiao.assistant.core.GroupReplyRuntime.turnIdentity(cfg, expectedChat,
+                page?.bubbles.orEmpty().mapNotNull { it.sender })
+            val isDirected: (String) -> Boolean = {
+                com.miaomiao.assistant.core.SelfIdentity.isMe(it, identity.self.allNames) || identity.address(it) != null
+            }
             val evidence = if (continuation.group) com.miaomiao.assistant.core.GroupIncomingScorer.replyEvidence(
                 page?.bubbles.orEmpty(), width, height, continuation,
-                com.miaomiao.assistant.core.GroupReplyRuntime.selfIdentity(cfg, expectedChat,
-                    page?.bubbles.orEmpty().mapNotNull { it.sender }).allNames
+                identity.self.allNames, isDirected
             ) { isRecentAssistantMessage(it, expectedChat) } else
                 com.miaomiao.assistant.core.UnreadMessageSelector.replyEvidence(
                     page?.bubbles.orEmpty(), width, height, continuation.incoming, continuation.previousReply
                 ) { isRecentAssistantMessage(it, expectedChat) }
+            val reason = evidence.blockReason ?: com.miaomiao.assistant.core.AiBubblePolicy.continuationBlockReason(
+                continuation, evidence.latestIncoming, evidence.visibleOutgoing)
+            if (reason != null) {
+                if (reason.startsWith("INCOMING_UNREADABLE") && continuation.pinnedUnreadableRetryCount() >= 3 &&
+                    com.miaomiao.assistant.core.GroupIncomingScorer.maySendPinnedSnapshot(
+                        page?.bubbles.orEmpty(), width, height, continuation,
+                        System.currentTimeMillis())) {
+                    HistoryLog.add("自动回复[$expectedChat]：@ 租约仍有效、页面没有更新 @ 或撤回证据，重读三次后沿用已核验正文")
+                    return null
+                }
+                continuation.blockReason = reason
+                return reason
+            }
+            continuation.clearPinnedUnreadableRetries()
     // COMMON-END: service.mention-send-evidence
-            com.miaomiao.assistant.core.AiBubblePolicy.continuationBlockReason(
-                continuation, evidence.latestIncoming, evidence.visibleOutgoing)?.let { continuation.blockReason = it; return it }
         }
         return null
     }
@@ -1035,7 +1050,9 @@ class QQAccessibilityService : AccessibilityService() {
                     return@fill
                 }
                 sendBlockReason(root, expectedChat, text, continuation, expectedPersona)?.let { reason ->
-                    val retryDelay = com.miaomiao.assistant.core.AiBubblePolicy.beforeFillRetry(reason, unreadableRetries)
+                    continuation?.blockReason = reason
+                    val retryDelay = continuation?.retryDelay(reason, unreadableRetries, beforeFill = true)
+                        ?: if (continuation == null) com.miaomiao.assistant.core.AiBubblePolicy.beforeFillRetry(reason, unreadableRetries) else null
                     if (continuation != null && retryDelay != null) {
                         handedOff = true
                         HistoryLog.add("自动回复[$expectedChat]：$reason，${retryDelay} 毫秒后重新核对会话和来信（第 ${unreadableRetries + 1} 次）")
@@ -1046,7 +1063,7 @@ class QQAccessibilityService : AccessibilityService() {
                         return@fill
                     }
                     if (reason.startsWith("INCOMING_UNREADABLE"))
-                        HistoryLog.add("自动回复[$expectedChat]：累计等待2.5秒后仍无法确认来信，停止旧发送，不绕过会话与来信核验")
+                        HistoryLog.add("自动回复[$expectedChat]：多次重读后仍无法确认来信，停止旧发送，不绕过会话与来信核验")
                     HistoryLog.add("自动回复取消[$expectedChat]：$reason")
                     return@fill
                 }
@@ -1127,11 +1144,13 @@ class QQAccessibilityService : AccessibilityService() {
                             return@click
                         }
                         sendBlockReason(currentRoot, expectedChat, text, continuation, expectedPersona)?.let { reason ->
-                            val retryDelay = com.miaomiao.assistant.core.AiBubblePolicy.evidenceRetryDelay(reason, unreadableRetries)
+                            continuation?.blockReason = reason
+                            val retryDelay = continuation?.retryDelay(reason, unreadableRetries, beforeFill = false)
+                                ?: if (continuation == null) com.miaomiao.assistant.core.AiBubblePolicy.evidenceRetryDelay(reason, unreadableRetries) else null
                             if (continuation != null && retryDelay != null) {
                                 clearPendingReplyDraft(currentRoot, text)
                                 retryHandoff = true
-                                HistoryLog.add("自动回复[$expectedChat]：点击前无法确认最新来信，${retryDelay} 毫秒后重读（${unreadableRetries + 1}/4）")
+                                HistoryLog.add("自动回复[$expectedChat]：点击前无法确认最新来信，${retryDelay} 毫秒后重读（第 ${unreadableRetries + 1} 次）")
                                 mainHandler.postDelayed({
                                     fillAndSend(text, expectedChat, onResult, 0, continuation, runId,
                                         expectedPersona, actionIdentity, unreadableRetries + 1, clickRetries)
@@ -1139,7 +1158,7 @@ class QQAccessibilityService : AccessibilityService() {
                                 return@click
                             }
                             if (reason.startsWith("INCOMING_UNREADABLE"))
-                                HistoryLog.add("自动回复[$expectedChat]：累计等待2.5秒后仍无法确认来信，停止旧发送，不绕过会话与来信核验")
+                                HistoryLog.add("自动回复[$expectedChat]：多次重读后仍无法确认来信，停止旧发送，不绕过会话与来信核验")
                             if (continuation != null || reason == "助手已停止" || reason == "你正在操作手机" ||
                                 reason == "总开关关了、演示模式或已紧急停止" || reason == "人格或 AI 回复设置已改变"
                             ) {

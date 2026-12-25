@@ -23,6 +23,16 @@ class GroupHistoryReaderTest {
         assertEquals(Step.OLDER, start(run = 2))
     }
 
+    @Test fun interruptedFirstReadRetriesOncePerRunThenStops() {
+        assertEquals(Step.OLDER, start())
+        reader.abandon()
+        assertEquals(Step.OLDER, start())
+        reader.abandon()
+        assertEquals(Step.READY, start())
+        reader.stop()
+        assertEquals(Step.OLDER, start(run = 2))
+    }
+
     @Test fun enoughPriorRowsAvoidGestureButLaterRowsDoNotCount() {
         assertEquals(Step.READY, start(page = rows(2, 3, 4, 5, 6, 7, 8)))
         assertEquals(Step.OLDER, start(run = 2, page = rows(8, 9, 10, 11, 12, 13, 14)))
@@ -97,12 +107,17 @@ class GroupHistoryReaderTest {
         assertFalse(GroupReplyQuality.guessesMeaning("几号集合", "周三，还是老地方"))
     }
 
-    @Test fun sparseContextAllowsRequestsButNotUnpromptedCommentary() {
-        assertNotNull(GroupReplyQuality.skipReason("吃得真好", false, false, 1))
+    @Test fun sparseContextLeavesClearStatementsToTheModelButKeepsVagueOnesSkipped() {
+        // 自包含的陈述不再被本地硬跳过，交给 sparseContext 提示约束模型；含糊短评仍本地拦下。
+        assertNull(GroupReplyQuality.skipReason("吃得真好", false, false, 1))
+        assertNull(GroupReplyQuality.skipReason("刷战锤视频", false, false, 0))
         assertNull(GroupReplyQuality.skipReason("明天几点开会", false, false, 0))
         assertNull(GroupReplyQuality.skipReason("@小鱼 过来", false, true, 0))
         assertNotNull(GroupReplyQuality.skipReason("@小鱼 接个梗", false, true, 0))
+        assertNotNull(GroupReplyQuality.skipReason("太有生活了", false, false, 1))
         assertNull(GroupReplyQuality.skipReason("吃得真好", false, false, 2))
+        assertTrue(GroupReplyQuality.guidance(directHit = false, sparseContext = true).contains("可核对的上文很少"))
+        assertFalse(GroupReplyQuality.guidance(directHit = false).contains("可核对的上文很少"))
     }
 
     @Test fun ordinaryTargetCannotBorrowSomeoneElsesMessageOrMentionPriority() {

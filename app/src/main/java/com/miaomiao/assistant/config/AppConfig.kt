@@ -745,6 +745,15 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
     var aiGroupInterjectEnabled: Boolean
         get() = sp.getBoolean("ai_group_interject_enabled", true)
         set(v) = sp.edit().putBoolean("ai_group_interject_enabled", v).apply()
+    var aiGroupBusySpeakers: Int
+        get() = sp.getInt("ai_group_busy_speakers", 3).coerceIn(2, 20)
+        set(v) = sp.edit().putInt("ai_group_busy_speakers", v.coerceIn(2, 20)).apply()
+    var aiGroupBusyMessages: Int
+        get() = sp.getInt("ai_group_busy_messages", 6).coerceIn(2, 60)
+        set(v) = sp.edit().putInt("ai_group_busy_messages", v.coerceIn(2, 60)).apply()
+    var aiGroupBusyWindowSec: Int
+        get() = sp.getInt("ai_group_busy_window_sec", 120).coerceIn(10, 120)
+        set(v) = sp.edit().putInt("ai_group_busy_window_sec", v.coerceIn(10, 120)).apply()
     // COMMON-END: config.group-participation
     // COMMON-BEGIN: config.group-mode
     var aiGroupMode: Int
@@ -1285,6 +1294,9 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         put("ai_group_participation", aiGroupParticipation)
         put("ai_group_follow_enabled", aiGroupFollowEnabled)
         put("ai_group_interject_enabled", aiGroupInterjectEnabled)
+        put("ai_group_busy_speakers", aiGroupBusySpeakers)
+        put("ai_group_busy_messages", aiGroupBusyMessages)
+        put("ai_group_busy_window_sec", aiGroupBusyWindowSec)
     // COMMON-END: config.group-export
         put(KEY_AI_GROUP_MODE, aiGroupMode)
         put(KEY_AI_GROUP_WHITELIST, JSONArray(aiGroupWhitelist))
@@ -1471,6 +1483,9 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
         aiGroupParticipation = o.optInt("ai_group_participation", aiGroupParticipation)
         aiGroupFollowEnabled = o.optBoolean("ai_group_follow_enabled", aiGroupFollowEnabled)
         aiGroupInterjectEnabled = o.optBoolean("ai_group_interject_enabled", aiGroupInterjectEnabled)
+        aiGroupBusySpeakers = o.optInt("ai_group_busy_speakers", aiGroupBusySpeakers)
+        aiGroupBusyMessages = o.optInt("ai_group_busy_messages", aiGroupBusyMessages)
+        aiGroupBusyWindowSec = o.optInt("ai_group_busy_window_sec", aiGroupBusyWindowSec)
     // COMMON-END: config.group-import
         aiGroupMode = o.optInt(KEY_AI_GROUP_MODE, aiGroupMode)
         o.optJSONArray(KEY_AI_GROUP_WHITELIST)?.let { aiGroupWhitelist = jsonToStringList(it) }

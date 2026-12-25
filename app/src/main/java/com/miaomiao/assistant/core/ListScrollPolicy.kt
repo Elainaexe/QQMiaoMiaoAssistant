@@ -2,8 +2,8 @@ package com.miaomiao.assistant.core
 
 /** 动作发出不代表列表移动；必须等待新快照，失败的真实手势才算边界证据。 */
 object ListScrollPolicy {
-    const val SETTLE_MS = 1500L
-    const val MAX_CONFIRM_MS = 5000L
+    const val SETTLE_MS = 800L
+    const val MAX_CONFIRM_MS = 3000L
     enum class Outcome { WAIT, MOVED, RETRY_GESTURE, BOTTOM, REVERSE, TOP_ACTION_FAILED, UNOBSERVABLE }
 
     data class GestureRange(val top: Int, val bottom: Int)

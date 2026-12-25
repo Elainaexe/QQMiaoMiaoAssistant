@@ -51,13 +51,14 @@ class ListScrollPolicyTest {
         assertFalse(idle.boundary("top", false, 10000))
     }
 
-    @Test fun temporarilyUnreadableViewportReleasesPendingScrollAfterFiveSeconds() {
+    @Test fun temporarilyUnreadableViewportReleasesPendingScrollAfterTimeout() {
         val boundary = ListScrollPolicy.BoundaryConfirmation()
         assertEquals(ListScrollPolicy.Outcome.WAIT, boundary.observe("a", "a", 1000, 2500, true, true, false))
-        assertEquals(ListScrollPolicy.Outcome.WAIT, boundary.observe("a", "", 1000, 5999, true, true, false))
-        assertEquals(ListScrollPolicy.Outcome.UNOBSERVABLE, boundary.observe("a", "", 1000, 6000, true, true, false))
+        assertEquals(ListScrollPolicy.Outcome.WAIT, boundary.observe("a", "", 1000, 1000 + ListScrollPolicy.MAX_CONFIRM_MS - 1, true, true, false))
+        assertEquals(ListScrollPolicy.Outcome.UNOBSERVABLE,
+            boundary.observe("a", "", 1000, 1000 + ListScrollPolicy.MAX_CONFIRM_MS, true, true, false))
         // Missing snapshots are not evidence for either edge on the next attempt.
-        assertEquals(ListScrollPolicy.Outcome.WAIT, boundary.observe("a", "a", 7000, 8500, true, true, false))
+        assertEquals(ListScrollPolicy.Outcome.WAIT, boundary.observe("a", "a", 7000, 7000 + ListScrollPolicy.SETTLE_MS, true, true, false))
         assertEquals(ListScrollPolicy.Outcome.BOTTOM, boundary.observe("a", "a", 7000, 9000, true, true, false))
     }
 
@@ -81,8 +82,8 @@ class ListScrollPolicyTest {
     }
 
     @Test fun waitsForSettledSnapshotEvenWhenAnimationHasStarted() {
-        assertEquals(ListScrollPolicy.Outcome.WAIT, ListScrollPolicy.observe("a", "b", 1000L, 2000L, true, true))
-        assertEquals(ListScrollPolicy.Outcome.MOVED, ListScrollPolicy.observe("a", "b", 1000L, 2500L, true, true))
+        assertEquals(ListScrollPolicy.Outcome.WAIT, ListScrollPolicy.observe("a", "b", 1000L, 1000L + ListScrollPolicy.SETTLE_MS - 1, true, true))
+        assertEquals(ListScrollPolicy.Outcome.MOVED, ListScrollPolicy.observe("a", "b", 1000L, 1000L + ListScrollPolicy.SETTLE_MS, true, true))
     }
 
     @Test fun nodeAcknowledgementNeedsOneRealGestureBeforeClaimingBottom() {

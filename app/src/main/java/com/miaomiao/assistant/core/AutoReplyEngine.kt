@@ -66,6 +66,12 @@ object AutoReplyEngine {
                 !AssistantSentMessageCache.isLikelyAssistantMessage(text, chat) && !ReplyWatermark.hasReplied(chat, text) &&
                 GroupAutomationPolicy.reason(text, turn.sender, cfg.groupIgnoredSenders) == null &&
                 GroupMediaQuestionPolicy.reason(text, turn.sender, GroupReplyRuntime.samples.context(chat, System.currentTimeMillis())) == null &&
+    // COMMON-BEGIN: engine.choice-rhythm
+                GroupReplyRuntime.rhythm.allow(chat, System.currentTimeMillis(),
+                    GroupTurnFocus.directFollowUp(text, turn.sender,
+                        GroupReplyRuntime.samples.context(chat, System.currentTimeMillis()), System.currentTimeMillis()),
+                    text, turn.sender) &&
+    // COMMON-END: engine.choice-rhythm
                 aiAllowed(cfg, chat, true, text).allowed &&
                 GroupReplyRuntime.decide(cfg, chat, text, false, sender = turn.sender).action == GroupParticipationPolicy.Action.REPLY
         }
@@ -78,7 +84,8 @@ object AutoReplyEngine {
             val selected = runCatching {
                 if (AssistantRuntime.running && AssistantRuntime.generation == runId && !svc.isUserTakeoverActive() &&
                     AiReply.ready(cfg) && cfg.aiBaseUrl == endpoint && cfg.aiModel == model)
-                    AiReply.chooseGroupTurn(cfg, chat, options) else null
+                    AiReply.chooseGroupTurn(cfg, chat, options,
+                        GroupReplyRuntime.samples.context(chat, System.currentTimeMillis())) else null
             }.getOrNull()
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 selectingGroup = false
@@ -157,7 +164,7 @@ object AutoReplyEngine {
         synchronized(pendingReplyKeys) { if (!pendingReplyKeys.add(key)) return false }
         val persona = PersonaProvider.reply(cfg)
         fun blockReason(): String? = when {
-            !cfg.aiGroupFollowEnabled || cfg.aiGroupMode != 2 || cfg.aiGroupParticipation == 0 -> "跟队形设置已改变"
+            !GroupReplyRuntime.formationEnabled(cfg) -> "跟队形设置已改变"
             !SafetyGuard.canSend(cfg) || !SafetyGuard.replyAllowed(cfg, policyChat) ||
                 SafetyGuard.replyBlocked(cfg, text, policyChat) -> "群队形守护条件已改变"
             priorityCheck() != null -> "优先处理 @，本次队形稍后再评估"
@@ -318,9 +325,22 @@ object AutoReplyEngine {
         ProactiveEngine.noteIncoming()
         val groupPolicyChat = chat
     // COMMON-BEGIN: engine.group-decision
-        val groupTurn = if (isGroup == true && cfg.aiGroupMode > 0 && cfg.aiEnabled && cfg.replyMode >= 2) GroupReplyRuntime.decide(cfg, groupPolicyChat, normText,
+        var groupTurn = if (isGroup == true && cfg.aiGroupMode > 0 && cfg.aiEnabled && cfg.replyMode >= 2) GroupReplyRuntime.decide(cfg, groupPolicyChat, normText,
             mentionEvidence || GroupReplyRuntime.mentionsMe(cfg, chat, normText), identity = chat,
             sender = burst?.senders?.lastOrNull() ?: sender) else null
+        if (cfg.aiGroupMode == GroupReplyPolicy.UNRESTRICTED &&
+            groupTurn?.action == GroupParticipationPolicy.Action.REPLY) {
+            val now = System.currentTimeMillis()
+            val targetSender = burst?.senders?.lastOrNull() ?: sender
+            val directed = groupTurn.address != null || burst?.verifiedMentionAt != null ||
+                GroupReplyRuntime.mentionsMe(cfg, chat, normText) || mentionEvidence ||
+                GroupTurnFocus.directFollowUp(normText, targetSender, GroupReplyRuntime.samples.context(chat, now), now)
+            if (directed) GroupReplyRuntime.rhythm.resume(chat, now)
+            if (!GroupReplyRuntime.rhythm.allow(chat, now, directed, normText, targetSender)) {
+                HistoryLog.add("AI 群降温[$chat]：本条普通来信未到四条一次的回复位置，继续旁听")
+                groupTurn = groupTurn.copy(action = GroupParticipationPolicy.Action.SKIP, reason = "群聊降温")
+            }
+        }
     // COMMON-END: engine.group-decision
         val aiDecision = aiAllowed(cfg, chat, isGroup, text, mentionEvidence, groupTurn = groupTurn)
     // COMMON-BEGIN: engine.group-background
@@ -469,7 +489,8 @@ object AutoReplyEngine {
             HistoryLog.add("规则回复[$chat]：收到辱骂，软话术已换成嘴硬回应，原规则仍保留")
             hardened
         } else reply
-        val spoken = manualMentionReply(cfg, chat, unaddressed, isGroup, burst?.senders?.lastOrNull())
+        val spoken = manualMentionReply(cfg, chat, unaddressed, isGroup, normText,
+            burst?.verifiedMentionAt != null || GroupReplyRuntime.mentionsMe(cfg, chat, normText), burst?.senders?.lastOrNull())
         if (spoken.isBlank()) {
             synchronized(pendingReplyKeys) { pendingReplyKeys.remove(pendingKey) }
             return
@@ -497,11 +518,13 @@ object AutoReplyEngine {
             policyCheck = { localReplyBlockReason(svc, cfg, chat, isGroup, normText, mentionEvidence) },
     // COMMON-BEGIN: engine.rule-mention-guard
             continuation = burst?.let { AiBubblePolicy.Continuation(it.latest, "", requiresMultiBubble = false,
-                addressedToMe = isGroup == true && (mentionEvidence || GroupReplyRuntime.mentionsMe(cfg, chat, it.latest)),
+                addressedToMe = isGroup == true && (it.verifiedMentionAt != null || GroupReplyRuntime.mentionsMe(cfg, chat, it.latest)),
                 sender = it.senders.lastOrNull(), group = isGroup == true,
                 verifiedMentionAt = it.verifiedMentionAt, selectedAt = it.selectedAt) }, onSent = {
             if (isGroup == true) GroupReplyRuntime.mentionBacklog.replied(chat, normText)
             if (isGroup == true) ReplyWatermark.markReplied(chat, normText)
+            if (isGroup == true && cfg.aiGroupMode == GroupReplyPolicy.UNRESTRICTED)
+                GroupReplyRuntime.rhythm.sent(chat, System.currentTimeMillis())
     // COMMON-END: engine.rule-mention-guard
             markChatReplyTime(chat)
             ReplyWatermark.markReplied(chat, normText, occurrenceId)
@@ -545,16 +568,24 @@ object AutoReplyEngine {
     // COMMON-END: engine.mode-snapshot
         Thread {
             var sendScheduled = false
+    // COMMON-BEGIN: engine.mention-generation-result
+            var unsentReason = "生成阶段提前结束，见前述日志"
+    // COMMON-END: engine.mention-generation-result
             try {
                 val aiPersona = PersonaProvider.reply(cfg)
     // COMMON-BEGIN: engine.group-generation
-                val bubblePlan = AiBubblePolicy.plan(cfg.aiMultiBubble && isGroup != true, burst?.texts?.size ?: 1, maxBubbles = cfg.aiMaxBubbles)
+                val bubblePlan = AiBubblePolicy.replyPlan(cfg.aiMultiBubble, burst?.texts?.size ?: 1,
+                    groupTurn?.action == GroupParticipationPolicy.Action.INTERJECT, maxBubbles = cfg.aiMaxBubbles)
                 if (isGroup == true) HistoryLog.add("AI 群回复[$chatName]：目标=${burst?.evidence ?: "单条来信"}；发言人=${burst?.senders?.lastOrNull() ?: "未知"}；只回复本条")
     // COMMON-END: engine.group-generation
                 var aiFailure: AiFailurePolicy.Failure? = null
                 var groupSkip: String? = null
                 val generateReply = { AiReply.generate(cfg, text, chatName, isGroup, personaSnapshot = aiPersona, burst = burst,
-                    replyPlan = bubblePlan, participation = groupTurn, onGroupSkip = { groupSkip = it }, onFailure = { aiFailure = it }) }
+    // COMMON-BEGIN: engine.generation-result
+                    replyPlan = bubblePlan, participation = groupTurn,
+                    onGroupSkip = { groupSkip = it; unsentReason = it },
+                    onFailure = { aiFailure = it; unsentReason = it.reason }) }
+    // COMMON-END: engine.generation-result
     // COMMON-BEGIN: engine.group-answer
                 val generated = if (groupTurn?.action == GroupParticipationPolicy.Action.FOLLOW) groupTurn.copyText else generateReply()
                 val reply = generated?.takeIf { groupTurn?.action != GroupParticipationPolicy.Action.INTERJECT ||
@@ -571,11 +602,15 @@ object AutoReplyEngine {
                         else -> "你正在操作手机"
                     }
                     HistoryLog.add("AI回复取消：$reason")
+    // COMMON-BEGIN: engine.generation-guard
+                    unsentReason = reason
+    // COMMON-END: engine.generation-guard
                     return@Thread
                 }
     // COMMON-BEGIN: engine.mode-recheck
                 if (ReplyModePolicy.changed(expectedMode, cfg.replyMode) != null) {
                     HistoryLog.add("AI回复取消：回复模式已改变")
+                    unsentReason = "回复模式已改变"
                     return@Thread
                 }
     // COMMON-END: engine.mode-recheck
@@ -584,22 +619,31 @@ object AutoReplyEngine {
                     markHandled(ReplyIdentity.key(chatName, GroupSpeakerPolicy.identityText(text, burst?.senders?.lastOrNull())))
                     GroupReplyRuntime.mentionDeferrals.defer(chatName, text, System.currentTimeMillis())
                     GroupReplyRuntime.mentionBacklog.replied(chatName, text)
+                    if (isGroup == true) GroupReplyRuntime.noteNoReply(chatName, System.currentTimeMillis(),
+                        mentionEvidence || burst?.verifiedMentionAt != null || GroupReplyRuntime.mentionsMe(cfg, chatName, text))
                     HistoryLog.add("AI 群旁听[$chatName]：$groupSkip，不重试、不转备用话术")
                     return@Thread
                 }
                 val currentAiPolicy = aiAllowed(cfg, chatName, isGroup, text, mentionEvidence, checkRate = false, groupTurn = groupTurn)
                 if (!currentAiPolicy.allowed) {
                     HistoryLog.add("AI回复取消：${currentAiPolicy.reason}（不降级为备用话术）")
+    // COMMON-BEGIN: engine.generation-policy
+                    unsentReason = currentAiPolicy.reason
+    // COMMON-END: engine.generation-policy
                     return@Thread
                 }
                 if (reply == null) {
                     if (groupTurn?.action == GroupParticipationPolicy.Action.INTERJECT) {
+                        if (isGroup == true) GroupReplyRuntime.noteNoReply(chatName, System.currentTimeMillis(),
+                            mentionEvidence || burst?.verifiedMentionAt != null || GroupReplyRuntime.mentionsMe(cfg, chatName, text))
                         HistoryLog.add("AI 插话[$chatName]：未发送，失败或输出不合要求；不重试、不转备用话术")
                         return@Thread
                     }
                     if (aiFailure?.countsAsServiceFailure != false) markAiFailure(cfg)
     // COMMON-BEGIN: engine.pure-ai-failure
                     if (cfg.replyMode == ReplyModePolicy.AI_ONLY) {
+                        if (isGroup == true) GroupReplyRuntime.noteNoReply(chatName, System.currentTimeMillis(),
+                            mentionEvidence || burst?.verifiedMentionAt != null || GroupReplyRuntime.mentionsMe(cfg, chatName, text))
                         HistoryLog.add("AI 失败[$chatName]：${aiFailure?.reason ?: "未生成回复"}；本条不回，未回落规则或备用话术")
                         return@Thread
                     }
@@ -631,7 +675,11 @@ object AutoReplyEngine {
                             sendFallback(svc, cfg, text, chatName, pendingKey, occurrenceId, isGroup, burst, mentionEvidence)
                             sendScheduled = true
                         }
-                        else -> HistoryLog.add("AI回复：没生成（AI 服务没响应或出错），这次不回复")
+                        else -> {
+                            if (isGroup == true) GroupReplyRuntime.noteNoReply(chatName, System.currentTimeMillis(),
+                                mentionEvidence || burst?.verifiedMentionAt != null || GroupReplyRuntime.mentionsMe(cfg, chatName, text))
+                            HistoryLog.add("AI回复：没生成（AI 服务没响应或出错），这次不回复")
+                        }
                     }
                 } else {
                     if (groupTurn?.action != GroupParticipationPolicy.Action.FOLLOW) markAiSuccess()
@@ -640,7 +688,7 @@ object AutoReplyEngine {
                     markChatReplyTime(chat)
                     markPendingWatermarks(chat, text, pendingKey)
     // COMMON-BEGIN: engine.mention-send-call
-                    sendAiBubbles(svc, cfg, reply, chat, text, aiPersona, runId, bubblePlan, isGroup, checkIncoming = true, addressedToMe = isGroup == true && (mentionEvidence || GroupReplyRuntime.mentionsMe(cfg, chat, text)), sender = burst?.senders?.lastOrNull(), actionIdentity = ledgerIdentity(cfg, chat, text, occurrenceId, burst?.senders?.lastOrNull()),
+                    sendAiBubbles(svc, cfg, reply, chat, text, aiPersona, runId, bubblePlan, isGroup, checkIncoming = true, addressedToMe = isGroup == true && (burst?.verifiedMentionAt != null || GroupReplyRuntime.mentionsMe(cfg, chat, text)), sender = burst?.senders?.lastOrNull(), actionIdentity = ledgerIdentity(cfg, chat, text, occurrenceId, burst?.senders?.lastOrNull()),
                         verifiedMentionAt = burst?.verifiedMentionAt, selectedAt = burst?.selectedAt,
     // COMMON-END: engine.mention-send-call
                         policyCheck = {
@@ -671,6 +719,10 @@ object AutoReplyEngine {
                     sendScheduled = true
                 }
             } finally {
+    // COMMON-BEGIN: engine.mention-generation-finish
+                if (!sendScheduled && isGroup == true && burst?.verifiedMentionAt != null)
+                    HistoryLog.add("AI 群 @ 未回[$chatName]：目标=${IncomingBurst.compact(text, 80)}；原因=$unsentReason")
+    // COMMON-END: engine.mention-generation-finish
                 // 生成阶段异常时也必须释放键，否则这条消息会永久卡在“回复流程中”。
                 if (!sendScheduled) synchronized(pendingReplyKeys) { pendingReplyKeys.remove(pendingKey) }
                 aiPending = false
@@ -879,7 +931,8 @@ object AutoReplyEngine {
         val name = ReplyTemplate.resolveName(text, chat)
         val replyBeforeMention = applyPersonalizedTemplate(raw, name, chat, cfg)
     // COMMON-BEGIN: engine.fallback-mention-reply
-        val reply = manualMentionReply(cfg, chat, replyBeforeMention, isGroup, burst?.senders?.lastOrNull())
+        val reply = manualMentionReply(cfg, chat, replyBeforeMention, isGroup, text,
+            burst?.verifiedMentionAt != null || GroupReplyRuntime.mentionsMe(cfg, chat, text), burst?.senders?.lastOrNull())
         if (reply.isBlank()) {
             synchronized(pendingReplyKeys) { pendingReplyKeys.remove(pendingKey) }
             return
@@ -893,11 +946,13 @@ object AutoReplyEngine {
             policyCheck = { localReplyBlockReason(svc, cfg, chat, isGroup, text, mentionEvidence) },
     // COMMON-BEGIN: engine.fallback-mention-guard
             continuation = burst?.let { AiBubblePolicy.Continuation(it.latest, "", requiresMultiBubble = false,
-                addressedToMe = isGroup == true && (mentionEvidence || GroupReplyRuntime.mentionsMe(cfg, chat, it.latest)),
+                addressedToMe = isGroup == true && (it.verifiedMentionAt != null || GroupReplyRuntime.mentionsMe(cfg, chat, it.latest)),
                 sender = it.senders.lastOrNull(), group = isGroup == true,
                 verifiedMentionAt = it.verifiedMentionAt, selectedAt = it.selectedAt) }, onSent = {
             if (isGroup == true) GroupReplyRuntime.mentionBacklog.replied(chat, text)
             if (isGroup == true) ReplyWatermark.markReplied(chat, text)
+            if (isGroup == true && cfg.aiGroupMode == GroupReplyPolicy.UNRESTRICTED)
+                GroupReplyRuntime.rhythm.sent(chat, System.currentTimeMillis())
     // COMMON-END: engine.fallback-mention-guard
             markChatReplyTime(chat)
             ReplyWatermark.markReplied(chat, text, occurrenceId)
@@ -1006,12 +1061,14 @@ object AutoReplyEngine {
             try {
                 Thread.sleep(delay)
                 if (!AssistantRuntime.running || AssistantRuntime.generation != runId) {
+                    continuation?.blockReason = "助手已停止或运行批次已改变"
                     svc.markReplyEnd()
                     HistoryLog.add("自动回复取消：助手已停止")
                     onFinished?.invoke(false)
                     return@Thread
                 }
                 if (svc.isUserTakeoverActive()) {
+                    continuation?.blockReason = "你正在操作手机"
                     svc.markReplyEnd()
                     HistoryLog.add("自动回复取消：你正在操作手机")
                     onFinished?.invoke(false)
@@ -1021,6 +1078,9 @@ object AutoReplyEngine {
                 val policyBlock = ReplyModePolicy.changed(queuedMode, cfg.replyMode) ?: policyCheck?.invoke()
     // COMMON-END: engine.delayed-mode-check
                 if (policyBlock != null) {
+    // COMMON-BEGIN: engine.delayed-result
+                    continuation?.blockReason = policyBlock
+    // COMMON-END: engine.delayed-result
                     svc.markReplyEnd()
                     HistoryLog.add("自动回复取消[$expectedChat]：$policyBlock")
                     onFinished?.invoke(false)
@@ -1029,6 +1089,9 @@ object AutoReplyEngine {
                 val settingsBlock = if (expectedPersona == null) null else AiBubblePolicy.settingsBlockReason(
                     PersonaProvider.reply(cfg) != expectedPersona, cfg.aiEnabled, cfg.replyMode, cfg.aiMultiBubble, continuation)
                 if (settingsBlock != null) {
+    // COMMON-BEGIN: engine.settings-result
+                    continuation?.blockReason = settingsBlock
+    // COMMON-END: engine.settings-result
                     svc.markReplyEnd()
                     HistoryLog.add("AI回复取消：$settingsBlock")
                     onFinished?.invoke(false)
@@ -1044,6 +1107,7 @@ object AutoReplyEngine {
                     onFinished?.invoke(ok)
                 }
             } catch (_: InterruptedException) {
+                continuation?.blockReason = "发送等待已中断"
                 // 忽略：线程被打断则不发送
                 svc.markReplyEnd()
                 onFinished?.invoke(false)
@@ -1053,10 +1117,18 @@ object AutoReplyEngine {
 
     // COMMON-BEGIN: engine.manual-mention-helper
     private fun manualMentionReply(cfg: AppConfig, chat: String, answer: String,
-                                   isGroup: Boolean?, sender: String?): String {
+                                   isGroup: Boolean?, incoming: String, addressedToMe: Boolean,
+                                   sender: String?): String {
         if (isGroup != true) return answer
-        val outcome = GroupMentionReply.apply(answer, sender, true, GroupReplyRuntime.selfIdentity(cfg, chat).allNames)
-        HistoryLog.add("AI 回复@[$chat]：" + (outcome.appliedName?.let { "@$it（手动文本）" } ?: "未添加：${outcome.skipReason}"))
+        val now = System.currentTimeMillis()
+        val audience = GroupAudience.measure(GroupReplyRuntime.samples.recent(chat, now), now,
+            cfg.aiGroupBusySpeakers, cfg.aiGroupBusyMessages, cfg.aiGroupBusyWindowSec * 1000L)
+        val outcome = GroupMentionReply.apply(answer, sender,
+            addressedToMe || GroupReplyRuntime.addressedToMe(cfg, chat, incoming), GroupReplyRuntime.selfIdentity(cfg, chat).allNames,
+            audience = audience)
+        HistoryLog.add("AI 回复@[$chat]：" + (outcome.appliedName?.let {
+            "@$it（手动文本）；忙群 ${audience.speakers} 人/${audience.messages} 条"
+        } ?: "未添加：${outcome.skipReason}"))
         return outcome.text
     }
     // COMMON-END: engine.manual-mention-helper
@@ -1069,7 +1141,8 @@ object AutoReplyEngine {
     // COMMON-END: engine.mention-send-args
     // COMMON-BEGIN: engine.mention-send-plan
         val rawParts = AiBubblePolicy.split(answer, bubblePlan.enabled && cfg.aiMultiBubble, minOf(bubblePlan.targetCount, cfg.aiMaxBubbles))
-        val first = manualMentionReply(cfg, chat, rawParts.firstOrNull().orEmpty(), isGroup, sender)
+        val first = manualMentionReply(cfg, chat, rawParts.firstOrNull().orEmpty(), isGroup, incoming,
+            addressedToMe, sender)
         val parts = if (first.isBlank()) emptyList() else listOf(first) + rawParts.drop(1)
     // COMMON-END: engine.mention-send-plan
         if (parts.isNotEmpty()) HistoryLog.add("准备发送[$chat]（最终文本）：${parts.joinToString(" / ")}")
@@ -1081,8 +1154,13 @@ object AutoReplyEngine {
         val finished = java.util.concurrent.atomic.AtomicBoolean(false)
         fun finish(reason: String? = null) {
             if (!finished.compareAndSet(false, true)) return
+            if (isGroup == true && sent.isEmpty() && reason != null)
+                GroupReplyRuntime.noteNoReply(chat, System.currentTimeMillis(),
+                    addressedToMe || GroupReplyRuntime.mentionsMe(cfg, chat, incoming))
     // COMMON-BEGIN: engine.mention-deferral
-            if (isGroup == true && addressedToMe && reason?.startsWith("INCOMING_") == true) {
+            if (isGroup == true && addressedToMe && sent.isEmpty() && reason != null)
+                HistoryLog.add("AI 群 @ 未回[$chat]：目标=${IncomingBurst.compact(incoming, 80)}；原因=$reason")
+            if (isGroup == true && addressedToMe && sent.isEmpty() && reason?.startsWith("INCOMING_") == true) {
                 GroupReplyRuntime.mentionDeferrals.defer(chat, incoming, System.currentTimeMillis())
                 HistoryLog.add("AI 群 @ 暂缓[$chat]：$reason；同文六十秒内不重复生成，继续其他待办")
             }

@@ -26,4 +26,12 @@ class ChatIdentityPolicyTest {
         assertNull(ChatIdentityPolicy.resolve(prefix, prefix + "发言群", setOf(prefix + "测试群")))
         assertNull(ChatIdentityPolicy.resolve("猫娘", "猫娘测试群"))
     }
+
+    @Test fun newlineAndCollapsedSpacesKeepTheSameLongTruncatedGroup() {
+        val head = "群聊名称一二三四五六七八九十"
+        val page = "$head 二次元の游戏殿堂標題"
+        val list = "$head\n二次元" // 列表名中的换行/截断
+        assertEquals("$head 二次元", ChatIdentityPolicy.resolve(page, list))
+        assertEquals("$head 二次元", ChatIdentityPolicy.resolve(page, "$head   二次元"))
+    }
 }

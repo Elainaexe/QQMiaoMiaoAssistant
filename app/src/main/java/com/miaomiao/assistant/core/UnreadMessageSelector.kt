@@ -5,7 +5,8 @@ object UnreadMessageSelector {
     data class Bubble(val text: String, val top: Int, val left: Int, val right: Int, val sender: String? = null,
                       val senderEvidence: String = "none")
 
-    data class ReplyEvidence(val latestIncoming: String?, val visibleOutgoing: List<String>)
+    data class ReplyEvidence(val latestIncoming: String?, val visibleOutgoing: List<String>,
+                             val blockReason: String? = null)
 
     fun replyEvidence(bubbles: List<Bubble>, screenWidth: Int, screenHeight: Int,
                       isAssistantMessage: (String) -> Boolean): ReplyEvidence =

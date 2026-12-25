@@ -18,6 +18,11 @@ object AiBubblePolicy {
         return Plan(enabled, observed, if (enabled) (observed + offset).coerceIn(1, normalizeLimit(maxBubbles)) else 1)
     }
 
+    /** Natural splitting applies to private and group replies alike; interjections stay one line. */
+    fun replyPlan(multiBubble: Boolean, incomingCount: Int, interjecting: Boolean,
+                  roll: Int = Random.nextInt(100), maxBubbles: Int = MAX_BUBBLES): Plan =
+        plan(multiBubble && !interjecting, incomingCount, roll, maxBubbles)
+
     fun instruction(plan: Plan): String = if (!plan.enabled || plan.targetCount == 1) {
         "本轮气泡计划：只回一条可直接发送的聊天正文，不换行，不加序号或说明。"
     } else {
@@ -57,6 +62,23 @@ object AiBubblePolicy {
     ) {
         /** Written only by the pre-click evidence check; never implies that a send was retried. */
         @Volatile var blockReason: String? = null
+        @Volatile private var pinnedUnreadableFailures: Int = 0
+
+        @Synchronized fun pinnedUnreadableRetryCount(): Int = pinnedUnreadableFailures
+
+        @Synchronized fun clearPinnedUnreadableRetries() { pinnedUnreadableFailures = 0 }
+
+        fun pinned(now: Long) = group && addressedToMe && !sender.isNullOrBlank() &&
+            previousReply.isEmpty() && verifiedMentionAt != null && now - verifiedMentionAt in 0..15_000L
+
+        @Synchronized fun retryDelay(reason: String, retries: Int, beforeFill: Boolean): Long? {
+            if (reason.startsWith("INCOMING_UNREADABLE") && pinned(System.currentTimeMillis())) {
+                val attempt = pinnedUnreadableFailures
+                pinnedUnreadableFailures++
+                return listOf(400L, 800L, 1600L).getOrNull(attempt)
+            }
+            return if (beforeFill) beforeFillRetry(reason, retries) else evidenceRetryDelay(reason, retries)
+        }
     }
 
     /** Only before writing a draft: a transient QQ page transition may settle on its own. */

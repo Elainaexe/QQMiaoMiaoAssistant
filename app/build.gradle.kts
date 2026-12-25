@@ -20,12 +20,21 @@ android {
         applicationId = "com.miaomiao.assistant.basic"
         minSdk = 24
         targetSdk = 34
-        versionCode = 137925
-        versionName = "1.3.78.125"
+        versionCode = 137927
+        versionName = "1.3.78.127"
         buildConfigField("long", "BUILD_TIME_MS", "${System.currentTimeMillis()}L")
     }
 
     signingConfigs {
+        // 固定测试签名：与 Android Studio 默认 debug key 一致，IDE／命令行／代理共用同一把，
+        // 避免不同构建环境各自生成 debug.keystore 导致覆盖安装报“签名冲突”。
+        // 该 key 只用于 debug/测试包，正式版仍走 keystore.properties 里的 release key。
+        create("test") {
+            storeFile = rootProject.file("keystore/miaomiao-test.jks")
+            storePassword = "android"
+            keyAlias = "androiddebugkey"
+            keyPassword = "android"
+        }
         if (keystoreProps.containsKey("storeFile") && keystoreProps.containsKey("keyAlias")) {
             create("release") {
                 storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
@@ -37,6 +46,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.getByName("test")
+        }
         release {
             isMinifyEnabled = false
             proguardFiles(
@@ -79,8 +91,8 @@ dependencies {
 androidComponents {
     onVariants(selector().withBuildType("debug")) { variant ->
         variant.outputs.forEach { output ->
-            val testCode = providers.gradleProperty("testBuild").orElse("1035").get().toInt()
-            require(testCode in 1001..9999) { "testBuild must be 1001..9999 (below release 137925)" }
+            val testCode = providers.gradleProperty("testBuild").orElse("1037").get().toInt()
+            require(testCode in 1001..9999) { "testBuild must be 1001..9999 (below release 137927)" }
             output.versionName.set("1.0.${testCode - 1000}")
             output.versionCode.set(testCode)
         }

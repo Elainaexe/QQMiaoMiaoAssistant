@@ -17,6 +17,18 @@ object GroupTurnFocus {
 
     private fun follows(body: String) = continuation.containsMatchIn(body) || interrupted.matches(body) || correction.containsMatchIn(body)
 
+    /** A continuation belongs to us only when the same member's turn surrounds our recent reply. */
+    fun directFollowUp(incoming: String, sender: String?, messages: List<GroupConversationSamples.Message>,
+                       now: Long): Boolean {
+        if (sender == null || !follows(AiGroupParticipation.body(incoming))) return false
+        val index = messages.indexOfLast { !it.outgoing && it.sender == sender &&
+            GroupSpeakerPolicy.sameBody(it.text, incoming) }
+        if (index < 2) return false
+        val reply = messages[index - 1]
+        val before = messages.take(index - 1).lastOrNull { !it.outgoing } ?: return false
+        return reply.outgoing && now - reply.at in 0..30_000L && before.sender == sender
+    }
+
     private fun boundary(text: String): String? {
         val body = AiGroupParticipation.body(text)
         return AiConversationPolicy.currentReason(body, "") ?: if (body.length >= 24 && request.containsMatchIn(body) &&
