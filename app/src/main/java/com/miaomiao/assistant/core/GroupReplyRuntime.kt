@@ -9,6 +9,11 @@ import kotlin.random.Random
 /** Send-confirmed quotas survive service/process restarts; samples remain transient. */
 object GroupReplyRuntime {
     val rhythm = GroupReplyRhythm()
+    val selectionAbstentions = GroupTurnSelector.Abstentions()
+    fun audience(cfg: AppConfig, chat: String, now: Long): GroupAudience =
+        GroupAudience.measure(samples.recent(chat, now), now,
+            cfg.aiGroupBusySpeakers, cfg.aiGroupBusyMessages, cfg.aiGroupBusyWindowSec * 1000L)
+
     val mentionBacklog = GroupMentionBacklog()
     val mentionDeferrals = GroupMentionDeferrals()
     fun selfIdentity(cfg: AppConfig, chat: String, visibleSpeakers: Collection<String> = emptyList()): SelfIdentity.Resolution =
@@ -55,7 +60,14 @@ object GroupReplyRuntime {
     @Synchronized fun participationBlock(chat: String, action: GroupParticipationPolicy.Action?): String? =
         if (chat in mentionPriority && action in setOf(GroupParticipationPolicy.Action.FOLLOW, GroupParticipationPolicy.Action.INTERJECT))
             "尚有 @ 原文待处理，暂停插话和队形" else null
-    @Synchronized fun clearMentionPriority() { rhythm.clear(); mentionPriority.clear(); mentionBacklog.clear(); mentionDeferrals.clear(); noReplyCooldown.clear() }
+    @Synchronized fun clearMentionPriority() {
+        rhythm.clear()
+        selectionAbstentions.clear()
+        mentionPriority.clear()
+        mentionBacklog.clear()
+        mentionDeferrals.clear()
+        noReplyCooldown.clear()
+    }
     val samples = GroupConversationSamples()
     fun observe(cfg: AppConfig, chat: String, bubbles: List<UnreadMessageSelector.Bubble>, width: Int,
                 height: Int, now: Long, unread: Int = 0, ignoredSenders: List<String> = emptyList(),

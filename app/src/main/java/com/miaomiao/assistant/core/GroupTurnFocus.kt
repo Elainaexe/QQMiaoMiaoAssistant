@@ -21,12 +21,13 @@ object GroupTurnFocus {
     fun directFollowUp(incoming: String, sender: String?, messages: List<GroupConversationSamples.Message>,
                        now: Long): Boolean {
         if (sender == null || !follows(AiGroupParticipation.body(incoming))) return false
-        val index = messages.indexOfLast { !it.outgoing && it.sender == sender &&
-            GroupSpeakerPolicy.sameBody(it.text, incoming) }
-        if (index < 2) return false
+        val index = messages.indices.singleOrNull { !messages[it].outgoing && messages[it].sender == sender &&
+            GroupSpeakerPolicy.sameBody(messages[it].text, incoming) } ?: return false
+        if (index < 2 || index != messages.lastIndex) return false
         val reply = messages[index - 1]
-        val before = messages.take(index - 1).lastOrNull { !it.outgoing } ?: return false
-        return reply.outgoing && now - reply.at in 0..30_000L && before.sender == sender
+        val before = (index - 2 downTo 0).firstOrNull { !messages[it].outgoing }?.let(messages::get) ?: return false
+        return reply.outgoing && now - reply.at in 0..30_000L && before.sender == sender &&
+            before.at <= reply.at && reply.at <= messages[index].at && messages[index].at <= now
     }
 
     private fun boundary(text: String): String? {

@@ -6,7 +6,7 @@ import kotlin.random.Random
 object AiBubblePolicy {
     const val MAX_BUBBLES = 7 // Up to five observed incoming messages, plus two.
 
-    data class Plan(val enabled: Boolean, val incomingCount: Int, val targetCount: Int)
+    data class Plan(val enabled: Boolean, val incomingCount: Int, val targetCount: Int, val flexible: Boolean = false)
 
     fun normalizeLimit(value: Int): Int = value.coerceIn(2, MAX_BUBBLES)
 
@@ -18,13 +18,31 @@ object AiBubblePolicy {
         return Plan(enabled, observed, if (enabled) (observed + offset).coerceIn(1, normalizeLimit(maxBubbles)) else 1)
     }
 
-    /** Natural splitting applies to private and group replies alike; interjections stay one line. */
+    private val detailed = Regex("详细|展开|步骤|教程|解释|分析|比较|对比|代码|证明|计算|列出|总结|写一|写个|写段|实现|示例|排查|生成|为什么|怎么|如何|\\b(?:code|explain|steps|compare|summarize)\\b", RegexOption.IGNORE_CASE)
+
+    /** Group replies use content and observed activity to bound bubbles without padding. */
     fun replyPlan(multiBubble: Boolean, incomingCount: Int, interjecting: Boolean,
-                  roll: Int = Random.nextInt(100), maxBubbles: Int = MAX_BUBBLES): Plan =
-        plan(multiBubble && !interjecting, incomingCount, roll, maxBubbles)
+                  roll: Int = Random.nextInt(100), maxBubbles: Int = MAX_BUBBLES,
+                  group: Boolean = false, incoming: String = "", busy: Boolean = false): Plan {
+        val base = plan(multiBubble && !interjecting, incomingCount, roll, maxBubbles)
+        if (!group) return base
+        val contentRequest = incoming.length >= 80 || detailed.containsMatchIn(incoming)
+        val cap = when {
+            !base.enabled -> 1
+            contentRequest -> if (busy) 2 else 3
+            busy || incomingCount <= 1 -> 1
+            else -> 2
+        }
+        return base.copy(targetCount = minOf(base.targetCount, cap), flexible = true)
+    }
 
     fun instruction(plan: Plan): String = if (!plan.enabled || plan.targetCount == 1) {
-        "本轮气泡计划：只回一条可直接发送的聊天正文，不换行，不加序号或说明。"
+        "本轮气泡计划：只回一条可直接发送的聊天正文，普通闲聊不换行，不加气泡序号或说明。代码、链接和必要的列表格式保留在同一条内。" +
+            if (plan.flexible) "接住当前这句话，回答完就停，不额外补追问或重复总结。必要答案仍要完整。" else ""
+    } else if (plan.flexible) {
+        "本轮群聊最多回复 ${plan.targetCount} 条气泡，有几层必要内容就说几条，每条独占一行。" +
+            "短回应一条就够，回答完就停；不为凑数量补追问、总结、重复立场或另起话题。" +
+            "保留必要的解释、步骤与事实，不省略关键答案；链接、引用和代码保持完整，不加气泡编号。"
     } else {
         "本轮实际读到 ${plan.incomingCount} 条来信，目标回复 ${plan.targetCount} 条气泡。" +
             "直接写出 ${plan.targetCount} 条自然、各有内容的聊天短句，每条独占一行，换行就是下一条气泡，不加序号、标签或说明。" +
@@ -33,7 +51,9 @@ object AiBubblePolicy {
     }
 
     /** Preserve model-authored bubble boundaries through generation and review. */
-    fun clean(answer: String, plan: Plan): String = if (!plan.enabled || plan.targetCount == 1) {
+    fun clean(answer: String, plan: Plan): String = if (protected(answer)) {
+        answer.replace("\r\n", "\n").replace('\r', '\n').trim()
+    } else if (!plan.enabled || plan.targetCount == 1) {
         AiConversationPolicy.cleanReply(answer)
     } else {
         answer.replace("\r\n", "\n").replace('\r', '\n').lineSequence()
@@ -42,7 +62,7 @@ object AiBubblePolicy {
     }
 
     fun countIssue(answer: String, plan: Plan): String? {
-        if (!plan.enabled || plan.targetCount == 1 || protected(answer)) return null
+        if (plan.flexible || !plan.enabled || plan.targetCount == 1 || protected(answer)) return null
         val actual = split(answer, true, plan.targetCount).size
         return if (actual == plan.targetCount) null else
             "按本轮气泡计划重排为 ${plan.targetCount} 条独立短消息，每条独占一行；当前只能分出 $actual 条。保留必要信息，不复读、不凑字、不添加序号。"

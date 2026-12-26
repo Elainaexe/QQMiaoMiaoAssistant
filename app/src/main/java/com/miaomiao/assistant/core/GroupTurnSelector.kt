@@ -44,6 +44,42 @@ object GroupTurnSelector {
     fun direct(turns: List<Turn>): Turn? = turns.firstOrNull { it.kind == Kind.MENTION }
         ?: turns.firstOrNull { it.kind == Kind.CALL }
 
+    /** Only an observed exchange with this same member can bypass remote selection. */
+    fun localFollowUp(turns: List<Turn>, context: List<GroupConversationSamples.Message>, now: Long): Turn? =
+        if (direct(turns) != null) null else turns.filter { it.kind == Kind.ORDINARY && now - it.at in 0..30_000L &&
+            GroupTurnFocus.directFollowUp(it.text, it.sender, context, now) }.singleOrNull()
+
+    /** Cache only explicit model abstentions, scoped to the exact conversation and visible data. */
+    class Abstentions(private val ttlMs: Long = 10_000L, private val capacity: Int = 64) {
+        init { require(ttlMs > 0 && capacity > 0) }
+        data class Window(val chat: String, val generation: Long, val service: List<String>,
+                          val candidates: List<Triple<String, String, Kind>>,
+                          val context: List<GroupConversationSamples.Message>)
+        private val entries = LinkedHashMap<Window, Long>()
+
+        fun window(chat: String, generation: Long, service: List<String>, turns: List<Turn>,
+                   context: List<GroupConversationSamples.Message>) = Window(
+            com.miaomiao.assistant.util.ReplyIdentity.normalizeChat(chat), generation, service.toList(),
+            turns.map { Triple(it.sender, it.text, it.kind) },
+            context.takeLast(12).map { it.copy(liveAppend = false, isNew = false) })
+
+        @Synchronized fun remember(window: Window, now: Long) {
+            entries.entries.removeAll { now - it.value !in 0 until ttlMs }
+            entries.remove(window)
+            entries[window] = now
+            while (entries.size > capacity) entries.remove(entries.keys.first())
+        }
+
+        @Synchronized fun contains(window: Window, now: Long): Boolean {
+            val at = entries[window] ?: return false
+            if (now - at in 0 until ttlMs) return true
+            entries.remove(window)
+            return false
+        }
+
+        @Synchronized fun clear() = entries.clear()
+    }
+
     fun candidates(turns: List<Turn>): List<Turn> = turns.filter {
         it.kind == Kind.ORDINARY && !it.text.contains('@') && !it.text.contains('＠') &&
             !it.text.trimStart().startsWith('>') && !GroupMediaQuestionPolicy.isCancellation(it.text) &&
@@ -69,6 +105,8 @@ object GroupTurnSelector {
             "只输出一条消息的编号或0，不输出解释、成员编号或回复正文。"),
             "user" to StructuredJson.encode(payload))
     }
+
+    fun abstained(code: Int, output: String?): Boolean = code in 200..299 && output?.trim() == "0"
 
     fun choice(turns: List<Turn>, output: String?): Turn? {
         val value = output?.trim() ?: return null

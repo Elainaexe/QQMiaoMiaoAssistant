@@ -20,8 +20,8 @@ android {
         applicationId = "com.miaomiao.assistant.basic"
         minSdk = 24
         targetSdk = 34
-        versionCode = 137928
-        versionName = "1.3.78.128"
+        versionCode = 137929
+        versionName = "1.3.78.129"
         buildConfigField("long", "BUILD_TIME_MS", "${System.currentTimeMillis()}L")
     }
 
@@ -91,8 +91,8 @@ dependencies {
 androidComponents {
     onVariants(selector().withBuildType("debug")) { variant ->
         variant.outputs.forEach { output ->
-            val testCode = providers.gradleProperty("testBuild").orElse("1038").get().toInt()
-            require(testCode in 1001..9999) { "testBuild must be 1001..9999 (below release 137928)" }
+            val testCode = providers.gradleProperty("testBuild").orElse("1039").get().toInt()
+            require(testCode in 1001..9999) { "testBuild must be 1001..9999 (below release 137929)" }
             output.versionName.set("1.0.${testCode - 1000}")
             output.versionCode.set(testCode)
         }

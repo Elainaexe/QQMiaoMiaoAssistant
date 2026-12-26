@@ -181,7 +181,13 @@ object AiReply {
         val persona = AiPersonaCatalog.forIncoming(selectedPersona, incoming,
             hints.plain || (groupContext != null && GroupTurnFocus.correcting(incoming)) || AiChatStylePolicy.banterPaused(incoming, activeHistory))
         val baseLength = AiConversationPolicy.lengthPlan(cfg.aiReplyLength, persona = persona, incoming = incoming, history = context.messages)
-        val bubblePlan = replyPlan ?: AiBubblePolicy.plan(!preview && cfg.aiMultiBubble, burst?.texts?.size ?: 1, maxBubbles = cfg.aiMaxBubbles)
+    // COMMON-BEGIN: reply.bubble-plan
+        val bubblePlan = replyPlan ?: AiBubblePolicy.replyPlan(!preview && cfg.aiMultiBubble,
+            burst?.texts?.size ?: 1, participation?.action == GroupParticipationPolicy.Action.INTERJECT,
+            maxBubbles = cfg.aiMaxBubbles, group = !preview && isGroup == true,
+            incoming = burst?.texts?.joinToString("\n") ?: incoming,
+            busy = !preview && isGroup == true && GroupReplyRuntime.audience(cfg, chat, now).busy)
+    // COMMON-END: reply.bubble-plan
         val length = if (bubblePlan.targetCount > 1) baseLength.copy(
             instruction = "以下字数目标按每条气泡参考，各条合起来覆盖本轮来信：" + baseLength.instruction,
             maxTokens = (baseLength.maxTokens * bubblePlan.targetCount).coerceAtMost(2240)
@@ -463,12 +469,15 @@ object AiReply {
         return answer
     }
 
+    // COMMON-BEGIN: reply.group-choice
     fun chooseGroupTurn(cfg: AppConfig, chat: String, turns: List<GroupTurnSelector.Turn>,
-                        context: List<GroupConversationSamples.Message> = emptyList()): GroupTurnSelector.Turn? {
+                        context: List<GroupConversationSamples.Message> = emptyList(),
+                        onAbstain: () -> Unit = {}): GroupTurnSelector.Turn? {
         val plan = AiRequestPolicy.plan(cfg.aiBaseUrl, cfg.aiModel, "off", cfg.aiThinkingEffort,
             "", false, false, AiConversationPolicy.LengthPlan("", 12, 0.0))
         val result = request(cfg, jsonMessages(GroupTurnSelector.prompt(turns, context)), plan, chat, "群选信", AiUsageKind.REVIEW)
         val choice = GroupTurnSelector.choice(turns, result.content)
+        if (GroupTurnSelector.abstained(result.code, result.content)) onAbstain()
         val reason = when {
             choice != null -> "选中第 ${turns.indexOf(choice) + 1} 条"
             result.content?.trim() == "0" -> "模型选择旁听"
@@ -477,6 +486,7 @@ object AiReply {
         HistoryLog.add("AI 群选信[$chat]：候选=${turns.size}；$reason")
         return choice
     }
+    // COMMON-END: reply.group-choice
 
     private fun jsonMessages(messages: List<Pair<String, String>>): JSONArray = JSONArray().apply {
         messages.forEach { (role, content) ->

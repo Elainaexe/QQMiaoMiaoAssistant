@@ -115,7 +115,8 @@
       "ui.mode-fields",
       "ui.mode-summary",
       "ui.mode-enabled",
-      "ui.mode-permissions"
+      "ui.mode-permissions",
+      "ui.ai-bubbles"
     ],
     "config/AppConfig.kt": [
       "config.meme",
@@ -153,7 +154,9 @@
       "reply.group-history",
       "reply.mention-lease",
       "reply.pinned-pass",
-      "reply.mention-review"
+      "reply.mention-review",
+      "reply.group-choice",
+      "reply.bubble-plan"
     ],
     "core/AutoReplyEngine.kt": [
       "engine.group-speaker",
@@ -189,12 +192,12 @@
       "engine.mention-deferral",
       "engine.mention-generation-result",
       "engine.mention-generation-finish",
-      "engine.choice-rhythm",
       "engine.generation-result",
       "engine.generation-guard",
       "engine.generation-policy",
       "engine.delayed-result",
-      "engine.settings-result"
+      "engine.settings-result",
+      "engine.group-choice"
     ],
     "core/ChatMonitor.kt": [
       "monitor.mention-open",
@@ -284,6 +287,9 @@
     "app/src/test/java/com/miaomiao/assistant/core/GroupReleaseLogRegressionTest.kt",
     "app/src/test/java/com/miaomiao/assistant/core/RepeatedCorrectionTest.kt",
     "app/src/test/java/com/miaomiao/assistant/core/GroupAddressingRegressionTest.kt",
-    "app/src/test/java/com/miaomiao/assistant/core/ChatPageReaderTest.kt"
+    "app/src/test/java/com/miaomiao/assistant/core/ChatPageReaderTest.kt",
+    "app/src/test/java/com/miaomiao/assistant/core/GroupOptimizationTest.kt",
+    "docs/group-chat-optimization-20261225.md",
+    "docs/ai-identity-disclosure-20261225.md"
   ]
 }

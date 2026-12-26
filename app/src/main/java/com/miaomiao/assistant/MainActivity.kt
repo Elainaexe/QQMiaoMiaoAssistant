@@ -1144,7 +1144,8 @@ class MainActivity : Activity() {
             })
         }
         p.addView(aiReplyLengthGroup)
-        p.addView(checkBox("AI 按来信条数自然分条回复（默认开）").also { cbAiMultiBubble = it })
+    // COMMON-BEGIN: ui.ai-bubbles
+        p.addView(checkBox("AI 自然分条回复（默认开）").also { cbAiMultiBubble = it })
         p.addView(Button(this).apply {
             fun refreshLabel() { text = "单轮最多回复：${cfg.aiMaxBubbles} 条（默认7条）" }
             refreshLabel()
@@ -1158,7 +1159,8 @@ class MainActivity : Activity() {
                     }.setNegativeButton("取消", null).show()
             }
         })
-        p.addView(hint("按本轮实际读到的来信数：60% 多回 1 条、30% 少回 1 条、10% 多回 2 条，最少 1 条、最多 7 条。AI 直接分条生成，内容不足时不凑数，链接、引用和代码不硬拆。关闭后只回一条。每条仍占发送限额；切会话、改人格、用户接手或来信变化会停止续发，已发部分不重发。"))
+        p.addView(hint("私聊按实际来信数自然分条，最多受上方设置限制。群聊普通短回应一条就停。多人热聊时减少连续发言，需要解释或步骤时安静群最多三条、忙群最多两条，仍受设置上限限制。忙群按群聊页设置的人数、条数和观察时长判断。内容不足时不凑数，链接、引用和代码不硬拆。关闭后只回一条。每条仍占发送限额。切会话、改人格或用户接手会停止续发，已发部分不重发。"))
+    // COMMON-END: ui.ai-bubbles
         p.addView(hint("字数只作参考，不凑字数、不截断。私聊参考近期表达节奏，群聊参考当前页面节奏；随机近六成选极短，约八成选极短或少量。整活人格短闲聊参考私聊 40／群聊 25 字以内，超长时复核；解释、文案和具体求助优先答完整。人格卡优先遵循自己的机制。"))
         p = memoryPage
         p.addView(sectionTitle("聊天记忆（本地，可选）"))

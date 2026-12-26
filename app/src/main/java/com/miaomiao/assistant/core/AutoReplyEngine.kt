@@ -49,7 +49,12 @@ object AutoReplyEngine {
     /** Only pure, unrestricted AI can choose across ordinary speakers. Local rules keep their own routing. */
     fun tryGroupChoice(svc: QQAccessibilityService, cfg: AppConfig, chatName: String,
                        turns: List<GroupTurnSelector.Turn>, stillVisible: (GroupTurnSelector.Turn) -> Boolean): Boolean {
-        if (turns.size < 2 || isAiPending() || cfg.replyMode != ReplyModePolicy.AI_ONLY ||
+        fun deliver(turn: GroupTurnSelector.Turn) {
+            onNewMessage(svc, cfg, turn.text, chatName, true, occurrenceId = turn.id,
+                sender = turn.sender, burst = turn.burst())
+        }
+    // COMMON-BEGIN: engine.group-choice
+        if (turns.size < 2 || GroupTurnSelector.direct(turns) != null || isAiPending() || cfg.replyMode != ReplyModePolicy.AI_ONLY ||
             cfg.aiGroupMode != GroupReplyPolicy.UNRESTRICTED) return false
         val chat = normalizeChat(chatName)
         val runId = AssistantRuntime.generation
@@ -59,33 +64,45 @@ object AutoReplyEngine {
             ReplyScopePolicy.scopeVerdict(cfg.autoReplyScope, true, chat, cfg.neverSkip) == null &&
             SafetyGuard.canSend(cfg) && SafetyGuard.replyAllowed(cfg, chat) &&
             replyCooldownRemainingMs(cfg, chat) == 0L && aiBudgetAvailable(cfg) && !aiCircuitOpen(cfg)
-        if (!enabled() || !aiBudgetAvailable(cfg, 2)) return false
+        if (!enabled()) return false
+        val now = System.currentTimeMillis()
+        val context = GroupReplyRuntime.samples.context(chat, now)
         val options = GroupTurnSelector.candidates(turns).filter { turn ->
             val text = turn.text
             ChatMemoryPolicy.safeText(text) && !SafetyGuard.isSensitive(text) && !SafetyGuard.replyBlocked(cfg, text, chat) &&
                 !AssistantSentMessageCache.isLikelyAssistantMessage(text, chat) && !ReplyWatermark.hasReplied(chat, text) &&
                 GroupAutomationPolicy.reason(text, turn.sender, cfg.groupIgnoredSenders) == null &&
-                GroupMediaQuestionPolicy.reason(text, turn.sender, GroupReplyRuntime.samples.context(chat, System.currentTimeMillis())) == null &&
-    // COMMON-BEGIN: engine.choice-rhythm
-                GroupReplyRuntime.rhythm.allow(chat, System.currentTimeMillis(),
-                    GroupTurnFocus.directFollowUp(text, turn.sender,
-                        GroupReplyRuntime.samples.context(chat, System.currentTimeMillis()), System.currentTimeMillis()),
+                GroupMediaQuestionPolicy.reason(text, turn.sender, context) == null &&
+                GroupReplyRuntime.rhythm.allow(chat, now,
+                    GroupTurnFocus.directFollowUp(text, turn.sender, context, now),
                     text, turn.sender) &&
-    // COMMON-END: engine.choice-rhythm
                 aiAllowed(cfg, chat, true, text).allowed &&
                 GroupReplyRuntime.decide(cfg, chat, text, false, sender = turn.sender).action == GroupParticipationPolicy.Action.REPLY
+        }
+        val followUp = GroupTurnSelector.localFollowUp(options, context, now)
+        if (followUp != null && stillVisible(followUp)) {
+            HistoryLog.add("AI 群选信[$chat]：同成员紧接本账号追问，省去远程选信")
+            deliver(followUp)
+            return true
         }
         if (options.map { it.sender }.distinct().size < 2) return false
         val endpoint = cfg.aiBaseUrl
         val model = cfg.aiModel
+        val abstentions = GroupReplyRuntime.selectionAbstentions
+        val window = abstentions.window(chat, runId, listOf(endpoint, model), options, context)
+        if (abstentions.contains(window, now)) return true
+        if (!aiBudgetAvailable(cfg, 2)) return false
         selectingGroup = true
         markAiAttempt()
         Thread {
             val selected = runCatching {
                 if (AssistantRuntime.running && AssistantRuntime.generation == runId && !svc.isUserTakeoverActive() &&
                     AiReply.ready(cfg) && cfg.aiBaseUrl == endpoint && cfg.aiModel == model)
-                    AiReply.chooseGroupTurn(cfg, chat, options,
-                        GroupReplyRuntime.samples.context(chat, System.currentTimeMillis())) else null
+                    AiReply.chooseGroupTurn(cfg, chat, options, context, onAbstain = {
+                        if (AssistantRuntime.running && AssistantRuntime.generation == runId &&
+                            cfg.aiBaseUrl == endpoint && cfg.aiModel == model)
+                            abstentions.remember(window, System.currentTimeMillis())
+                    }) else null
             }.getOrNull()
             android.os.Handler(android.os.Looper.getMainLooper()).post {
                 selectingGroup = false
@@ -96,11 +113,11 @@ object AutoReplyEngine {
                     HistoryLog.add("AI 群选信[$chat]：原气泡、优先级或运行条件已变化，放弃这次选择")
                     return@post
                 }
-                onNewMessage(svc, cfg, selected.text, chatName, true, occurrenceId = selected.id,
-                    sender = selected.sender, burst = selected.burst())
+                deliver(selected)
             }
         }.start()
         return true
+    // COMMON-END: engine.group-choice
     }
 
     fun onBurst(svc: QQAccessibilityService, cfg: AppConfig, observed: IncomingBurst, chatName: String, isGroup: Boolean?, mentionEvidence: Boolean = false) {
@@ -575,7 +592,9 @@ object AutoReplyEngine {
                 val aiPersona = PersonaProvider.reply(cfg)
     // COMMON-BEGIN: engine.group-generation
                 val bubblePlan = AiBubblePolicy.replyPlan(cfg.aiMultiBubble, burst?.texts?.size ?: 1,
-                    groupTurn?.action == GroupParticipationPolicy.Action.INTERJECT, maxBubbles = cfg.aiMaxBubbles)
+                    groupTurn?.action == GroupParticipationPolicy.Action.INTERJECT, maxBubbles = cfg.aiMaxBubbles,
+                    group = isGroup == true, incoming = burst?.texts?.joinToString("\n") ?: text,
+                    busy = isGroup == true && GroupReplyRuntime.audience(cfg, chatName, System.currentTimeMillis()).busy)
                 if (isGroup == true) HistoryLog.add("AI 群回复[$chatName]：目标=${burst?.evidence ?: "单条来信"}；发言人=${burst?.senders?.lastOrNull() ?: "未知"}；只回复本条")
     // COMMON-END: engine.group-generation
                 var aiFailure: AiFailurePolicy.Failure? = null
@@ -1121,8 +1140,7 @@ object AutoReplyEngine {
                                    sender: String?): String {
         if (isGroup != true) return answer
         val now = System.currentTimeMillis()
-        val audience = GroupAudience.measure(GroupReplyRuntime.samples.recent(chat, now), now,
-            cfg.aiGroupBusySpeakers, cfg.aiGroupBusyMessages, cfg.aiGroupBusyWindowSec * 1000L)
+        val audience = GroupReplyRuntime.audience(cfg, chat, now)
         val outcome = GroupMentionReply.apply(answer, sender,
             addressedToMe || GroupReplyRuntime.addressedToMe(cfg, chat, incoming), GroupReplyRuntime.selfIdentity(cfg, chat).allNames,
             audience = audience)
