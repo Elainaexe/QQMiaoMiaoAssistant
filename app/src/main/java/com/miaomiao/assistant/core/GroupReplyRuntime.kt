@@ -75,6 +75,7 @@ object GroupReplyRuntime {
                 isAssistant: (UnreadMessageSelector.Bubble) -> Boolean = { false }): GroupConversationSamples.Observation {
         val observation = samples.observe(chat, bubbles, width, height, now, unread, ignoredSenders,
             contextOnly, isAssistant)
+        GroupMemoryStore.observe(cfg, chat, samples.context(chat, now), now)
         if (cfg.aiEnabled && ReplyModePolicy.usesAi(cfg.replyMode) &&
             cfg.aiGroupMode == GroupReplyPolicy.UNRESTRICTED && observation.incoming.isNotEmpty()) {
             val identity = turnIdentity(cfg, chat, bubbles.mapNotNull { it.sender })

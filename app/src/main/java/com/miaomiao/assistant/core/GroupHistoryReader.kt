@@ -22,6 +22,18 @@ internal class GroupHistoryReader {
 
     fun visited(run: Long, name: String) = generation == run && ReplyIdentity.normalizeChat(name) in visited
 
+    /** 临时记忆已提供上文时直接算作本轮已读，避免再翻屏。 */
+    fun markVisited(run: Long, name: String) {
+        if (generation != run) {
+            stop()
+            visited.clear()
+            attempts.clear()
+            generation = run
+        }
+        val key = ReplyIdentity.normalizeChat(name)
+        if (key.isNotBlank()) visited.add(key)
+    }
+
     fun stop() {
         chat = ""
         history = emptyList()
@@ -69,7 +81,7 @@ internal class GroupHistoryReader {
     fun advance(run: Long, name: String, page: List<Message>, now: Long, interrupted: Boolean): Step {
         if (!active || interrupted || run != generation || ReplyIdentity.normalizeChat(name) != chat ||
             now - started !in 0..9_000) return Step.CANCEL
-        if (now - moved < 350 || page.isEmpty()) return Step.WAIT
+        if (now - moved < 250 || page.isEmpty()) return Step.WAIT
         val restored = page.size == original.size && page.zip(original).all { same(it.first, it.second) }
         if (down > 0 && restored) return Step.READY
         if (down == 0) {
@@ -80,7 +92,7 @@ internal class GroupHistoryReader {
             // Disjoint screens cannot establish chronological continuity.
             if (overlap > 0 && overlap < page.size) {
                 history = page.dropLast(overlap).map { it.copy(liveAppend = false, isNew = false) } + history
-                if (up < 2 && before + history.count { useful(it) } < 6 && now - started < 4_000) {
+                if (up < 1 && before + history.count { useful(it) } < 6 && now - started < 2_500) {
                     up++
                     moved = now
                     return Step.OLDER

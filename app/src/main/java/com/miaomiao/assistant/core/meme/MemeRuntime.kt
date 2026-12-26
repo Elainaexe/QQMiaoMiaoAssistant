@@ -54,7 +54,7 @@ object MemeRuntime {
         while (true) {
             val n = read(buffer)
             if (n < 0) break
-            require(output.size() + n <= MemeCatalog.MAX_BYTES) { "梗库不能超过 64 KiB" }
+            require(output.size() + n <= MemeCatalog.MAX_BYTES) { "梗库不能超过 256 KiB" }
             output.write(buffer, 0, n)
         }
         return output.toByteArray()

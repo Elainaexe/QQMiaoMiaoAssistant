@@ -9,11 +9,20 @@ object GroupTurnFocus {
     private val continuation = Regex("^(?:接着|继续|再说|刚才|上面|这个|那个|那你|为什么这样|为啥这样|你说的|按前面|基于|然后|还有|补充|那如果)|上一条|刚刚|前面说|接上文|刚说的")
     private val request = Regex("为什么|如何|怎么|请问|帮我|解释|分析|证明|计算|写一|生成|[?？]")
     private val correction = Regex("没问你|没让你|没说过|不是这个意思|答非所问|你.{0,4}(?:说错|搞错|认错|胡说|瞎编|乱编)|别扯|不是我说|串台|跑题|你嘴好臭|别骂了")
-    private val reference = Regex("上述|这段|上题|那段|这道|刚才|之前|其中|前文|刚发|上一个|上一道|刚给|刚提|上面的|前面那")
+    private val reference = Regex("上述|这段|上题|那段|这道|刚才|之前|其中|前文|刚发|上一个|上一道|刚给|刚提|上面的|前面那|这几个|这几句|这几条|这句|这句话|这些词|这些|那些|这个词|这词|那个词|那词|那句|那几句|那几个|哪几个|哪些词|哪个词|什么词|啥词|这个|那个")
     private val interrupted = Regex("^(?:断了|没发完|没说完|没打完|接着说|继续|然后呢)[啊呀呢吧。！!？?]*$")
     private val ambiguous = Regex("哪张图|哪个图|什么意思|啥意思|哪里来的|哪来的|你确定|真的假的|你在说什么")
 
     fun correcting(incoming: String) = correction.containsMatchIn(AiGroupParticipation.body(incoming))
+
+    /** Only messages that refer back to prior chat need an extra history pre-read. */
+    fun needsPreRead(incoming: String): Boolean {
+        val body = AiGroupParticipation.body(incoming).trim()
+        if (body.isEmpty()) return false
+        if (recall.containsMatchIn(body) || follows(body) || reference.containsMatchIn(body)) return true
+        return body.length <= 16 && (request.containsMatchIn(body) || body.endsWith("呢") ||
+            body.endsWith("吗") || body.endsWith("嘛"))
+    }
 
     private fun follows(body: String) = continuation.containsMatchIn(body) || interrupted.matches(body) || correction.containsMatchIn(body)
 

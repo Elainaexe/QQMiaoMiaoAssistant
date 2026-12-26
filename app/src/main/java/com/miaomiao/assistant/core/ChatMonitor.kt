@@ -121,7 +121,7 @@ class ChatMonitor {
         const val BACK_GUARD_MS = 8000L
 
         /** 点击后这么久还没进入会话，就认为这种点法无效、立刻换下一种（毫秒） */
-        const val OPEN_RETRY_MS = 2200L
+        const val OPEN_RETRY_MS = 1500L
 
         /** 认不出读态文案时，列表基线最多等多久（毫秒）就强制采用当前快照 */
         const val LIST_BASELINE_TIMEOUT_MS = 8000L
@@ -145,6 +145,8 @@ class ChatMonitor {
         // QQ 列表的无障碍滚动动作通常要等一秒以上才完成；过快连发会把同一页
         // 误判成“滚不动”，随后反复正反滑动而停在列表里空转。
         const val LIST_SCROLL_COOLDOWN_MS = 1000L
+        /** 顶部一直有未读时，也定期向下扫一轮，别让下面的群永远轮不到。 */
+        const val PERIODIC_SWEEP_INTERVAL_MS = 60_000L
         const val LIST_SCROLL_LOG_INTERVAL_MS = 8000L
         const val TOP_SWEEP_INTERVAL_MS = ConversationScanSchedule.TOP_WATCH_MS
         const val TOP_SWEEP_RETRY_MS = 60_000L
@@ -1122,6 +1124,7 @@ class ChatMonitor {
     /** 当前会话列表扫描方向；到达底部后反向回到顶部。 */
     private var listScrollForward = true
     private var lastListScrollAt = 0L
+    private var nextPeriodicSweepAt = 0L
     private var lastListScrollLogAt = 0L
     /** Compare the unfiltered viewport, never unread counters or message previews. */
     private var pendingScrollViewportKey = ""
@@ -1185,6 +1188,7 @@ class ChatMonitor {
         listFirstRowAt = 0L
         listScrollForward = true
         lastListScrollAt = 0L
+        nextPeriodicSweepAt = 0L
         pendingScrollAt = 0L
         scrollBoundary.reset()
         idleListViewport.reset()
@@ -1948,6 +1952,7 @@ class ChatMonitor {
 
     fun requireMessageListAfterQqLaunch() {
         messageListRequiredAfterQqLaunch = true
+        nextPeriodicSweepAt = 0L
         listScanSchedule.reset()
         pendingScrollViewportKey = ""
         scrollBoundary.reset()
@@ -2347,6 +2352,13 @@ class ChatMonitor {
             )
         }
         if (chosenIdx >= 0) {
+            // 顶部一直有未读时也要定期向下扫一轮，避免下面没有 @ 的群永远轮不到。
+            if (now >= nextPeriodicSweepAt && scrollConversationList(svc, root, now, viewportKey,
+                    rows.take(12).joinToString(" / ") { it.name }, localCandidates = false)) {
+                nextPeriodicSweepAt = now + PERIODIC_SWEEP_INTERVAL_MS
+                rows.forEach { it.node.recycle() }
+                return
+            }
             noCandidateBackoffUntil = 0L
             pendingScrollViewportKey = ""
             rows.forEachIndexed { i, row -> if (i != chosenIdx) listState.seed(rowState(row)) }
@@ -2496,6 +2508,20 @@ class ChatMonitor {
             }
             return true
         }
+        // 首次进群优先用 10 分钟临时记忆，直接补充上文，不翻屏也不等确认。
+        val wallNow = System.currentTimeMillis()
+        if (incoming != null) {
+            val cached = GroupMemoryStore.tempContext(cfg, r.chatName, wallNow,
+                GroupReplyRuntime.samples.context(r.chatName, wallNow))
+            if (cached.isNotEmpty()) {
+                val added = GroupReplyRuntime.samples.prependHistory(r.chatName, cached)
+                if (added > 0) {
+                    groupRead.markVisited(AssistantRuntime.generation, r.chatName)
+                    HistoryLog.add("AI 群临时记忆[${r.chatName}]：使用 $added 条上文（不翻屏）")
+                    return false
+                }
+            }
+        }
         // Use an isolated snapshot so old rows cannot drive formation, unread or rhythm counters.
         val clock = android.os.SystemClock.elapsedRealtime()
         val page = GroupConversationSamples().run {
@@ -2515,6 +2541,7 @@ class ChatMonitor {
                 preReadFailures.remove(ReplyIdentity.normalizeChat(r.chatName))
                 if (groupRead.active) {
                     val added = GroupReplyRuntime.samples.prependHistory(r.chatName, groupRead.history)
+                    GroupMemoryStore.observe(cfg, r.chatName, groupRead.history, System.currentTimeMillis())
                     HistoryLog.add("AI 群预读[${r.chatName}]：已核对原屏，补充 $added 条上文")
                     groupRead.stop()
                     // 回滚翻页刚结束的这一帧可能还是系统回执/未渲染完；让下一轮心跳用稳定页面重新判断。
@@ -2825,7 +2852,7 @@ class ChatMonitor {
                 backToList(svc)
                 return
             }
-            // 每次启动后第一次进入某个群：不管窗口里有几个人，都先预读上文再决定是否回复。
+            // 每次启动后第一次进入某群先取上下文：优先用 10 分钟临时记忆（不翻屏），没有才翻屏预读。
             if (r.isGroup == true && ReplyModePolicy.usesAi(cfg.replyMode) && cfg.aiGroupMode > 0 &&
                 (cfg.aiGroupMode != 1 || mentionEvidence) &&
                 AiReply.ready(cfg) && readGroupHistory(svc, cfg, r, root, nodes, incomingText, sender)) return

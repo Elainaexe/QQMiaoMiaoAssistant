@@ -228,11 +228,12 @@ object AiReply {
             "命中=${memeReference.hits.size}(${memeReference.hits.joinToString { it.entry.id + if (it.entry.id in memeReference.windowIds) "@上文" else "@来信" }})；" +
             "注入=${memeReference.selected.size} 条 ${memeReference.text.length} 字；跳过=${memeReference.skipped.joinToString().ifEmpty { if (cfg.aiMemeEnabled) "无" else "已关闭" }}")
         val liveGroup = isGroup == true && !preview
+        val memberMemoryBrief = if (liveGroup) GroupMemoryStore.memberBrief(cfg, chat, groupContext?.sender) else ""
     // COMMON-BEGIN: reply.mention-lease
         val pinnedMention = liveGroup && !burst?.senders?.lastOrNull().isNullOrBlank() &&
             burst?.verifiedMentionAt?.let { now - it in 0..15_000L } == true
         val directHit = GroupReplyQuality.grounded(memeReference)
-        val observedCount = observed?.messages?.count { !AiGroupParticipation.isMediaOnly(it.text) &&
+        val observedCount = groupContext?.messages?.count { !AiGroupParticipation.isMediaOnly(it.text) &&
             !UnreadMessageSelector.trailingMedia(it.text) } ?: 0
         if (liveGroup && !pinnedMention) GroupReplyQuality.skipReason(user, directHit,
             GroupReplyRuntime.mentionsMe(cfg, chat, user) || participation?.address != null,
@@ -276,7 +277,7 @@ object AiReply {
             if (source != "普通正文／昵称未匹配" || addressDiagnostics.shouldLog(chat, "ordinary", now))
                 HistoryLog.add("AI 群点名[$logChat]：来源=$source；文本=${StructuredJson.encode(user.take(120))}")
         }
-        val brief = normalBrief + "\n" + PersonaDelivery.instruction(persona, user, styleHistory) + "\n" + hints.instruction() + when {
+        val brief = normalBrief + "\n" + PersonaDelivery.instruction(persona, user, styleHistory) + "\n" + hints.instruction() + memberMemoryBrief + when {
             participation?.address == GroupParticipationPolicy.Address.META_COMPLAINT ->
                 "\n本轮是同一群成员刚呼叫后抱怨没回应：先用所选人格简短表示在，再接当前这句；不编造掉线、忙别的、漏看或后台故障的原因，不承诺每句必回，不把抱怨当挑衅开战。"
             interjecting -> "\n本轮是群聊热聊中的偶尔插话：只接当前最后一句，用所选人格表达一个不超过20字的反应；不@人、不提问、不换行、不另起话题，不把群成员拉进一对一对话。"
@@ -416,6 +417,11 @@ object AiReply {
         if (liveGroup && !pinnedMention && !directHit && GroupReplyQuality.guessesMeaning(user, answer)) {
             runStatus.record(false, requests, null, System.currentTimeMillis())
             onGroupSkip("缺少梗依据，放弃猜测错字或追问暗号")
+            return null
+        }
+        if (liveGroup && !pinnedMention && GroupReplyQuality.awkwardSelfTalk(user, answer)) {
+            runStatus.record(false, requests, null, System.currentTimeMillis())
+            onGroupSkip("没有追问时不做认错/道歉自嘲")
             return null
         }
         val repaired = if (cfg.aiBanterEnabled && !playfulAddress) AiBigfishBehavior.repair(persona, user, answer, recentSelf, context.messages, turnLevel, cfg.aiTsundere) else null

@@ -815,6 +815,13 @@ class AppConfig private constructor(context: Context, private val sp: SharedPref
     var aiMemoryAutoExcluded: List<String>
         get() = stringList(sp.getString("ai_memory_auto_excluded", null)).distinct()
         set(v) = sp.edit().putString("ai_memory_auto_excluded", toStringArray(v.distinct())).apply()
+    /** 群聊临时记忆与成员兴趣永久记忆（JSON，按群隔离）。 */
+    var aiGroupTempMemoryJson: String
+        get() = sp.getString("ai_group_temp_memory", "{}") ?: "{}"
+        set(v) = sp.edit().putString("ai_group_temp_memory", v).apply()
+    var aiGroupMemberMemoryJson: String
+        get() = sp.getString("ai_group_member_memory", "{}") ?: "{}"
+        set(v) = sp.edit().putString("ai_group_member_memory", v).apply()
     // COMMON-END: config.memory-defaults
     /** 第一版单聊天选择，只用于迁移旧配置。 */
     var aiMemoryChat: String

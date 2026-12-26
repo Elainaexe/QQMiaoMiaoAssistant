@@ -138,6 +138,7 @@ object ChatMemoryStore {
         val profiles = readProfiles(cfg)
         profiles[conversation.key]?.let { profiles[conversation.key] = it.cleared() }
         writeProfiles(cfg, profiles)
+        GroupMemoryStore.forgetGroup(cfg, conversation.name)
         AiReply.forgetConversation(conversation)
         HistoryLog.add("聊天记忆[${conversation.label}]：已清空")
     }
@@ -146,6 +147,7 @@ object ChatMemoryStore {
     fun clearAll(cfg: AppConfig) {
         prepare(cfg)
         writeProfiles(cfg, readProfiles(cfg).mapValues { it.value.cleared() })
+        GroupMemoryStore.clearAll(cfg)
         AiReply.forgetAllConversations()
         HistoryLog.add("聊天记忆：已清空全部聊天内容，保留各聊天开关")
     }
@@ -158,6 +160,7 @@ object ChatMemoryStore {
         profiles.remove(conversation.key)
         writeProfiles(cfg, profiles)
         cfg.aiMemoryAutoExcluded = cfg.aiMemoryAutoExcluded + conversation.key
+        GroupMemoryStore.forgetGroup(cfg, conversation.name)
         AiReply.forgetConversation(conversation)
         HistoryLog.add("聊天记忆[${conversation.label}]：已移除档案")
     }

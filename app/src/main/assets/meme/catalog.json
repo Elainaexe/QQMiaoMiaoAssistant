@@ -1,2059 +1,306 @@
 {
   "version": "1",
-  "updated": "2026-12-09",
+  "updated": "2026-12-26",
   "entries": [
-    {
-      "id": "deepseek",
-      "title": "DeepSeek",
-      "aliases": [
-        "deepseek",
-        "深度求索"
-      ],
-      "meaning": "国产大模型，本应用背后的模型之一",
-      "usage": "提到模型、算力、AI 时自然接一句，不必科普",
-      "avoid": "别把 DeepSeek 说成官方合作方",
-      "scope": "TECH",
-      "risk": "SAFE",
-      "since": "2025-02",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "jingziji",
-      "title": "敬自己一杯",
-      "aliases": [
-        "敬自己一杯"
-      ],
-      "meaning": "给自己举杯的自我肯定仪式，带自嘲",
-      "usage": "对方晒努力/晒平凡时可用",
-      "avoid": "悼念、严肃场合不用",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2025-12",
-      "until": "",
-      "avoidWords": [
-        "丧事",
-        "悼念"
-      ]
-    },
-    {
-      "id": "zhuwo",
-      "title": "助我破鼎",
-      "aliases": [
-        "助我破鼎"
-      ],
-      "meaning": "给自己打气、冲破难关（出自《哪吒之魔童闹海》）",
-      "usage": "对方要考试/要冲业绩时可用",
-      "avoid": "别用到宗教或政治语境",
-      "scope": "ACG",
-      "risk": "SAFE",
-      "since": "2025-02",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "jichu",
-      "title": "××基础××不基础",
-      "aliases": [
-        "基础不基础"
-      ],
-      "meaning": "反差句式：前半句平常、后半句不平常",
-      "usage": "夸对方结果不一般时可用；别每轮都用",
-      "avoid": "正式汇报不用",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2025-12",
-      "until": "",
-      "avoidWords": [
-        "正式汇报",
-        "年终总结"
-      ]
-    },
-    {
-      "id": "qianbaici",
-      "title": "千百次练习只为这一刻",
-      "aliases": [
-        "千百次练习",
-        "练习只为这一刻"
-      ],
-      "meaning": "长期重复换来高光时刻",
-      "usage": "对方晒成绩/操作时可用",
-      "avoid": "别用来否定对方的天赋",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2025-12",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "qingxujiazhi",
-      "title": "情绪价值",
-      "aliases": [
-        "情绪价值"
-      ],
-      "meaning": "让人情绪舒服的能力，也指被提供的情感支持",
-      "usage": "对方在倾诉、需要被接住时可用",
-      "avoid": "别拿来当恋爱考核指标",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2024-06",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "cunka",
-      "title": "村咖",
-      "aliases": [
-        "村咖"
-      ],
-      "meaning": "开在乡村里的咖啡馆",
-      "usage": "聊旅游、探店时可用",
-      "avoid": "别硬扯到消费能力",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2025-12",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "laicai",
-      "title": "来财",
-      "aliases": [
-        "来财"
-      ],
-      "meaning": "招财的喜庆口头禅（歌曲《八方来财》）",
-      "usage": "对方求好运、开玩笑讨彩头时可用",
-      "avoid": "别承诺真的发财",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2025-01",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "ruhezen",
-      "title": "如何呢又能怎",
-      "aliases": [
-        "如何呢又能怎",
-        "又能怎"
-      ],
-      "meaning": "无所谓、豁达、反内耗的自嘲",
-      "usage": "对方吐槽倒霉事时可用",
-      "avoid": "对方真遇到困难时别用来说风凉话",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2025-12",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "langlangshan",
-      "title": "浪浪山小妖怪",
-      "aliases": [
-        "浪浪山",
-        "小妖怪"
-      ],
-      "meaning": "电影名，也指努力打拼的小人物",
-      "usage": "对方自嘲打工人/小人物时可用",
-      "avoid": "别拿来嘲笑对方出身",
-      "scope": "ACG",
-      "risk": "SAFE",
-      "since": "2025-08",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "zhijing",
-      "title": "致敬",
-      "aliases": [
-        "致敬"
-      ],
-      "meaning": "表达敬意（B 站 2025 年度弹幕）",
-      "usage": "对方做了值得佩服的事时可用一句",
-      "avoid": "别对反讽对象使用",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2025-12",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "xiangzhuanqian",
-      "title": "想赚钱",
-      "aliases": [
-        "想赚钱"
-      ],
-      "meaning": "官方把“想赚钱”直接写脸上的海报梗",
-      "usage": "吐槽游戏/应用吃相时可用",
-      "avoid": "别用来指名骂具体公司",
-      "scope": "GAME",
-      "risk": "EDGY",
-      "since": "2025-07",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "duandao",
-      "title": "锻刀大赛",
-      "aliases": [
-        "锻刀大赛"
-      ],
-      "meaning": "CS2 用五件红皮炼刀/手套，引发市场地震",
-      "usage": "聊开箱、饰品、抽卡时可用",
-      "avoid": "别鼓励现实赌博或大额消费",
-      "scope": "GAME",
-      "risk": "SAFE",
-      "since": "2025-10",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "chibabi",
-      "title": "吃粑粑",
-      "aliases": [
-        "吃粑粑"
-      ],
-      "meaning": "《逃离鸭科夫》玩家投票让粑粑变成可食用道具",
-      "usage": "对方在玩这个游戏时可用",
-      "avoid": "别在吃饭、正经场合用",
-      "scope": "GAME",
-      "risk": "EDGY",
-      "since": "2025-09",
-      "until": "",
-      "avoidWords": [
-        "吃饭",
-        "用餐"
-      ]
-    },
-    {
-      "id": "changyueyao",
-      "title": "长夜月摇",
-      "aliases": [
-        "长夜月摇"
-      ],
-      "meaning": "《崩坏：星穹铁道》角色二创舞蹈，面无表情摇肩",
-      "usage": "聊二创、鬼畜、舞蹈时可用",
-      "avoid": "别用来评价真人身材",
-      "scope": "ACG",
-      "risk": "SAFE",
-      "since": "2025-08",
-      "until": "",
-      "avoidWords": [
-        "身材",
-        "长相"
-      ]
-    },
-    {
-      "id": "amaterasu",
-      "title": "阿玛特拉斯",
-      "aliases": [
-        "阿玛特拉斯",
-        "天照"
-      ],
-      "meaning": "《火影忍者》天照的空耳，中二口头禅",
-      "usage": "对方中二、装狠时可用",
-      "avoid": "别用来嘲讽真名或病痛",
-      "scope": "ACG",
-      "risk": "SAFE",
-      "since": "2025-06",
-      "until": "",
-      "avoidWords": [
-        "病痛",
-        "真名"
-      ]
-    },
-    {
-      "id": "motoushanbi",
-      "title": "摸头闪避",
-      "aliases": [
-        "摸头闪避"
-      ],
-      "meaning": "《释放阿凡达》里闪避后慢动作捋头发的耍帅动作",
-      "usage": "聊动作游戏、耍帅时可用",
-      "avoid": "别用在真实格斗话题",
-      "scope": "GAME",
-      "risk": "SAFE",
-      "since": "2025-08",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "waxuedi",
-      "title": "瓦学弟",
-      "aliases": [
-        "瓦学弟",
-        "打瓦"
-      ],
-      "meaning": "《无畏契约》玩家的自嘲称呼（源自瓦罗兰特）",
-      "usage": "对方打瓦时可用",
-      "avoid": "别用来贬低女性玩家",
-      "scope": "GAME",
-      "risk": "SAFE",
-      "since": "2025-01",
-      "until": "",
-      "avoidWords": [
-        "女玩家",
-        "女生"
-      ]
-    },
-    {
-      "id": "renma",
-      "title": "认妈",
-      "aliases": [
-        "认妈"
-      ],
-      "meaning": "瓦学弟带火的叫“妈妈”梗，后来群嘲式认亲",
-      "usage": "仅对方先玩这个梗时接一句",
-      "avoid": "别对陌生人、女玩家用；别当骚扰",
-      "scope": "GAME",
-      "risk": "EDGY",
-      "since": "2025-03",
-      "until": "",
-      "avoidWords": [
-        "陌生人",
-        "女玩家",
-        "女生"
-      ]
-    },
-    {
-      "id": "yyds",
-      "title": "yyds",
-      "aliases": [
-        "yyds",
-        "永远的神"
-      ],
-      "meaning": "永远的神，夸人/夸操作厉害",
-      "usage": "夸一句就收，别连用",
-      "avoid": "正式场合、悼念场合不用",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2021-08",
-      "until": "",
-      "avoidWords": [
-        "悼念"
-      ]
-    },
-    {
-      "id": "pofang",
-      "title": "破防",
-      "aliases": [
-        "破防",
-        "破大防",
-        "破防了"
-      ],
-      "meaning": "心理防线被击破，情绪上头",
-      "usage": "对方被戳中或自嘲时可用",
-      "avoid": "别拿来嘲笑对方真实的痛苦",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2021-06",
-      "until": "",
-      "avoidWords": [
-        "失恋",
-        "去世"
-      ]
-    },
-    {
-      "id": "dian",
-      "title": "典",
-      "aliases": [
-        "典"
-      ],
-      "meaning": "反讽“这也太经典了”，指言行很典型",
-      "usage": "看到标准操作时单字回一句",
-      "avoid": "别用来否定对方人格",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2021-03",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "xiao",
-      "title": "孝",
-      "aliases": [
-        "孝"
-      ],
-      "meaning": "反讽式“孝顺”，指过度捧场、舔",
-      "usage": "仅对方先玩梗时接一句",
-      "avoid": "别用来攻击家人",
-      "scope": "GENERAL",
-      "risk": "EDGY",
-      "since": "2021-05",
-      "until": "",
-      "avoidWords": [
-        "父母",
-        "家人"
-      ]
-    },
-    {
-      "id": "bengbu",
-      "title": "绷不住了",
-      "aliases": [
-        "绷不住了",
-        "绷不住",
-        "难绷",
-        "蚌埠住了"
-      ],
-      "meaning": "忍不住笑/忍不住情绪",
-      "usage": "对方在笑或破防时可用",
-      "avoid": "别对严肃求助使用",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2021-04",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "le",
-      "title": "乐",
-      "aliases": [
-        "乐"
-      ],
-      "meaning": "看笑话、觉得好笑",
-      "usage": "接一句“乐”表示看戏",
-      "avoid": "别用来嘲笑对方遭遇",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2020-09",
-      "until": "",
-      "avoidWords": [
-        "去世",
-        "丧事"
-      ]
-    },
-    {
-      "id": "jile",
-      "title": "急了",
-      "aliases": [
-        "急了",
-        "急了急了"
-      ],
-      "meaning": "指对方上头、破防",
-      "usage": "对方明显上头时可轻点一句",
-      "avoid": "别对认真生气的人用",
-      "scope": "GENERAL",
-      "risk": "EDGY",
-      "since": "2021-02",
-      "until": "",
-      "avoidWords": [
-        "真生气",
-        "难受"
-      ]
-    },
-    {
-      "id": "yingmale",
-      "title": "赢麻了",
-      "aliases": [
-        "赢麻了"
-      ],
-      "meaning": "反讽“赢太多”，自我安慰式胜利",
-      "usage": "对方嘴硬或自我安慰时可用",
-      "avoid": "别用来否定真实成绩",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2021-07",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "nishuodede",
-      "title": "你说的对但是",
-      "aliases": [
-        "你说的对但是",
-        "你说得对但是"
-      ],
-      "meaning": "先认同再反驳的句式梗",
-      "usage": "想抬杠又不想吵时可用",
-      "avoid": "认真讨论时少用",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2022-05",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "dianzimuyu",
-      "title": "电子木鱼",
-      "aliases": [
-        "电子木鱼"
-      ],
-      "meaning": "敲木鱼“积功德”的自嘲小应用",
-      "usage": "对方在自嘲解压时可用",
-      "avoid": "别扯到宗教",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2022-09",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "yaozi",
-      "title": "摇子",
-      "aliases": [
-        "摇子"
-      ],
-      "meaning": "跳社会摇/土味摇摆舞的人",
-      "usage": "聊土味视频时可用",
-      "avoid": "别用来评价真人外貌",
-      "scope": "GENERAL",
-      "risk": "EDGY",
-      "since": "2022-03",
-      "until": "",
-      "avoidWords": [
-        "身材",
-        "长相"
-      ]
-    },
-    {
-      "id": "chouxiang",
-      "title": "抽象",
-      "aliases": [
-        "抽象"
-      ],
-      "meaning": "荒诞、离谱、看不懂",
-      "usage": "对方发离谱内容时可用",
-      "avoid": "别把对方的困境叫抽象",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2020-06",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "shuanq",
-      "title": "栓Q",
-      "aliases": [
-        "栓q",
-        "栓Q"
-      ],
-      "meaning": "thank you 的空耳，表示无奈、无语",
-      "usage": "对方道谢或无语时可用",
-      "avoid": "正式道谢别用",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2022-07",
-      "until": "",
-      "avoidWords": [
-        "正式",
-        "道谢"
-      ]
-    },
-    {
-      "id": "zundu",
-      "title": "尊嘟假嘟",
-      "aliases": [
-        "尊嘟假嘟"
-      ],
-      "meaning": "“真的假的”的卖萌说法",
-      "usage": "对方说离谱消息时可用",
-      "avoid": "别对长辈或正式场合用",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2023-08",
-      "until": "",
-      "avoidWords": [
-        "长辈",
-        "正式"
-      ]
-    },
-    {
-      "id": "tuituitui",
-      "title": "退退退",
-      "aliases": [
-        "退退退"
-      ],
-      "meaning": "驱赶、拒绝的魔性口号",
-      "usage": "对方在驱赶倒霉事时可用",
-      "avoid": "别对真人驱赶式使用",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2022-06",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "bailan",
-      "title": "摆烂",
-      "aliases": [
-        "摆烂"
-      ],
-      "meaning": "放弃努力、破罐破摔",
-      "usage": "对方自嘲躺平时可用",
-      "avoid": "别劝人真摆烂",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2022-01",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "neijuan",
-      "title": "内卷",
-      "aliases": [
-        "内卷"
-      ],
-      "meaning": "过度竞争、无效内耗",
-      "usage": "聊学习、工作压力时可用",
-      "avoid": "别下价值判断",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2020-10",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "xianyanbao",
-      "title": "显眼包",
-      "aliases": [
-        "显眼包"
-      ],
-      "meaning": "爱出风头、引人注目的人（多含亲昵）",
-      "usage": "对方或群友整活时可用",
-      "avoid": "别用来羞辱真人",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2023-07",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "dazi",
-      "title": "搭子",
-      "aliases": [
-        "搭子",
-        "饭搭子",
-        "游戏搭子"
-      ],
-      "meaning": "临时结伴做某事的伙伴",
-      "usage": "约人玩游戏/吃饭时可用",
-      "avoid": "别暗示亲密关系",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2023-04",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "citybucity",
-      "title": "city不city",
-      "aliases": [
-        "city不city"
-      ],
-      "meaning": "洋气不洋气（外国博主口头禅）",
-      "usage": "夸场景/穿搭时可用",
-      "avoid": "别用来评判人",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2024-06",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "taikula",
-      "title": "泰裤辣",
-      "aliases": [
-        "泰裤辣"
-      ],
-      "meaning": "“太酷啦”的空耳",
-      "usage": "夸操作时可用",
-      "avoid": "别连着用",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2023-06",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "wolege",
-      "title": "我勒个豆",
-      "aliases": [
-        "我勒个豆",
-        "我勒个去"
-      ],
-      "meaning": "感叹词，相当于“我的天”",
-      "usage": "对方说了意外的事时可用",
-      "avoid": "别对坏消息用",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2023-05",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "nazhale",
-      "title": "那咋了",
-      "aliases": [
-        "那咋了"
-      ],
-      "meaning": "反问式无所谓、摆烂",
-      "usage": "对方嘴硬时可用",
-      "avoid": "别对认真求助用",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2024-03",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "baode",
-      "title": "包的",
-      "aliases": [
-        "包的"
-      ],
-      "meaning": "“包在我身上/肯定”的缩略",
-      "usage": "答应小事时可用",
-      "avoid": "别拿它承诺现实结果",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2024-08",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "hongwen",
-      "title": "红温",
-      "aliases": [
-        "红温"
-      ],
-      "meaning": "上头、急眼、脸红脖子粗",
-      "usage": "对方明显上火时可用",
-      "avoid": "别把愤怒当玩笑",
-      "scope": "GENERAL",
-      "risk": "EDGY",
-      "since": "2023-10",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "ji",
-      "title": "寄",
-      "aliases": [
-        "寄",
-        "寄了"
-      ],
-      "meaning": "完蛋了、GG",
-      "usage": "对方翻车时可用",
-      "avoid": "别对真实挫折用",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2021-09",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "shanghao",
-      "title": "上号",
-      "aliases": [
-        "上号"
-      ],
-      "meaning": "一起打游戏",
-      "usage": "约游戏时可用",
-      "avoid": "别催人熬夜",
-      "scope": "GAME",
-      "risk": "SAFE",
-      "since": "2020-04",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "kaibai",
-      "title": "开摆",
-      "aliases": [
-        "开摆"
-      ],
-      "meaning": "开始摆烂",
-      "usage": "对方放弃挣扎时可用",
-      "avoid": "别劝人放弃",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2022-02",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "666",
-      "title": "666",
-      "aliases": [
-        "666"
-      ],
-      "meaning": "夸厉害，也可反讽",
-      "usage": "夸一句就收",
-      "avoid": "反讽时别让对方误会",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2019-01",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "youya",
-      "title": "优雅",
-      "aliases": [
-        "优雅"
-      ],
-      "meaning": "夸操作/行为漂亮（B 站 2022 年度弹幕）",
-      "usage": "对方操作漂亮时可用",
-      "avoid": "别用来说反话过头",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2022-12",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "yeqinghui",
-      "title": "爷青回",
-      "aliases": [
-        "爷青回"
-      ],
-      "meaning": "爷的青春回来了",
-      "usage": "老作品回归、怀旧时可用",
-      "avoid": "别对去世的人使用",
-      "scope": "ACG",
-      "risk": "SAFE",
-      "since": "2020-12",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "awsl",
-      "title": "AWSL",
-      "aliases": [
-        "awsl"
-      ],
-      "meaning": "“啊我死了”，表达被萌到/被击中",
-      "usage": "对方发可爱内容时可用",
-      "avoid": "别对真人身体评价",
-      "scope": "ACG",
-      "risk": "SAFE",
-      "since": "2019-12",
-      "until": "",
-      "avoidWords": [
-        "身材",
-        "长相"
-      ]
-    },
-    {
-      "id": "aa",
-      "title": "啊？",
-      "aliases": [
-        "啊？"
-      ],
-      "meaning": "疑惑、震惊（B 站 2023 年度弹幕）",
-      "usage": "对方说了离谱话时可用",
-      "avoid": "别对坏消息用",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2023-12",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "jie",
-      "title": "接",
-      "aliases": [
-        "接"
-      ],
-      "meaning": "接好运（B 站 2024 年度弹幕）",
-      "usage": "对方抽卡/考试前可用",
-      "avoid": "别承诺会灵",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2024-12",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "haohuo",
-      "title": "好活",
-      "aliases": [
-        "好活",
-        "整得好"
-      ],
-      "meaning": "对巧妙、离谱或有趣操作的赞叹",
-      "usage": "看到整活时夸一句",
-      "avoid": "别拿来夸残忍或危险的事",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2021-02",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "juejuezi",
-      "title": "绝绝子",
-      "aliases": [
-        "绝绝子"
-      ],
-      "meaning": "夸“太绝了”，也可以带点腻味",
-      "usage": "对方整活出彩时可用",
-      "avoid": "别每句都叠；正式场合不用",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2021-06",
-      "until": "",
-      "avoidWords": [
-        "正式",
-        "汇报"
-      ]
-    },
-    {
-      "id": "xiugou",
-      "title": "修勾",
-      "aliases": [
-        "修勾"
-      ],
-      "meaning": "“小狗”的可爱谐音",
-      "usage": "对方发可爱内容或自嘲时可用",
-      "avoid": "别用来叫真人",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2021-05",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "xianyu",
-      "title": "咸鱼",
-      "aliases": [
-        "咸鱼"
-      ],
-      "meaning": "自嘲懒散、暂时不想努力",
-      "usage": "对方自嘲时可用",
-      "avoid": "别用来贬低对方",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2019-03",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "tangping",
-      "title": "躺平",
-      "aliases": [
-        "躺平"
-      ],
-      "meaning": "暂时放下竞争和过度努力",
-      "usage": "对方吐槽内卷时可用",
-      "avoid": "别劝人真的放弃",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2021-04",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "shesile",
-      "title": "社死",
-      "aliases": [
-        "社死",
-        "社会性死亡"
-      ],
-      "meaning": "当众出丑、想找地缝",
-      "usage": "对方分享尴尬经历时可用",
-      "avoid": "别拿来嘲笑对方的真实难堪",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2020-07",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "shekong",
-      "title": "社恐",
-      "aliases": [
-        "社恐"
-      ],
-      "meaning": "不擅长社交",
-      "usage": "对方说自己怕生时可用",
-      "avoid": "别据此判断心理疾病",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2020-03",
-      "until": "",
-      "avoidWords": [
-        "心理疾病",
-        "抑郁症"
-      ]
-    },
-    {
-      "id": "shezao",
-      "title": "社牛",
-      "aliases": [
-        "社牛",
-        "社牛症"
-      ],
-      "meaning": "社交大胆自如",
-      "usage": "对方主动搭话、整活时可用",
-      "avoid": "别用来挤对人",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2021-08",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "chigua",
-      "title": "吃瓜",
-      "aliases": [
-        "吃瓜"
-      ],
-      "meaning": "围观别人的事件",
-      "usage": "群里聊八卦时可用",
-      "avoid": "不编造传闻和事实",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2016-08",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "shichui",
-      "title": "实锤",
-      "aliases": [
-        "实锤"
-      ],
-      "meaning": "声称已有明确证据",
-      "usage": "对方晒证据时可用",
-      "avoid": "不能把这个词当成证据本身",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2019-05",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "fanzhuan",
-      "title": "反转了",
-      "aliases": [
-        "反转了",
-        "反转"
-      ],
-      "meaning": "事情出现与先前判断相反的发展",
-      "usage": "对方跟进的瓜有变化时可用",
-      "avoid": "别把猜测当结论",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2020-06",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "qianfane",
-      "title": "下次一定",
-      "aliases": [
-        "下次一定"
-      ],
-      "meaning": "暂缓行动的玩笑说法",
-      "usage": "对方婉拒或拖延时可用",
-      "avoid": "不当作已兑现的承诺",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2021-09",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "zhenshang",
-      "title": "真香",
-      "aliases": [
-        "真香"
-      ],
-      "meaning": "原先拒绝、后来真香",
-      "usage": "对方态度转变时可用",
-      "avoid": "仅用于明确的态度转变",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2018-09",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "wohaole",
-      "title": "我好了",
-      "aliases": [
-        "我好了"
-      ],
-      "meaning": "夸张地表示被满足/被打动",
-      "usage": "对方发喜欢的内容时可用",
-      "avoid": "别对坏消息用",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2020-11",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "kaida",
-      "title": "开大",
-      "aliases": [
-        "开大",
-        "开大了"
-      ],
-      "meaning": "游戏里放强力技能，引申为全力出手",
-      "usage": "对方认真发力时可用",
-      "avoid": "别编造游戏数据",
-      "scope": "GAME",
-      "risk": "SAFE",
-      "since": "2023-05",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "bug",
-      "title": "卡成PPT",
-      "aliases": [
-        "卡成ppt",
-        "卡成PPT"
-      ],
-      "meaning": "卡顿到只剩一帧一帧",
-      "usage": "对方抱怨卡顿时可用",
-      "avoid": "别编造本机性能数据",
-      "scope": "TECH",
-      "risk": "SAFE",
-      "since": "2019-10",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "xiaosi",
-      "title": "笑死",
-      "aliases": [
-        "笑死"
-      ],
-      "meaning": "表示非常好笑",
-      "usage": "接一句“笑死”就够，别每轮都用",
-      "avoid": "别对严肃场合用",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2019-06",
-      "until": "",
-      "avoidWords": [
-        "丧事",
-        "悼念"
-      ]
-    },
-    {
-      "id": "dianzizhacai",
-      "title": "电子榨菜",
-      "aliases": [
-        "电子榨菜"
-      ],
-      "meaning": "吃饭时看的视频/直播",
-      "usage": "对方说下饭视频时可用",
-      "avoid": "别评价对方口味",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2022-04",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "banwei",
-      "title": "班味",
-      "aliases": [
-        "班味"
-      ],
-      "meaning": "上班上出来的疲惫感",
-      "usage": "对方吐槽上班时可用",
-      "avoid": "别据此评价对方的职业",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2024-03",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "songsonggan",
-      "title": "松弛感",
-      "aliases": [
-        "松弛感"
-      ],
-      "meaning": "不紧绷、从容的状态",
-      "usage": "夸对方状态好时可用",
-      "avoid": "别拿来要求对方",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2023-08",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "yilaoshi",
-      "title": "已老实",
-      "aliases": [
-        "已老实",
-        "求放过"
-      ],
-      "meaning": "认怂、求放过",
-      "usage": "对方认输或求饶时可用",
-      "avoid": "别对真实求助用",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2024-06",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "xiaohaige",
-      "title": "小孩哥",
-      "aliases": [
-        "小孩哥",
-        "小孩姐"
-      ],
-      "meaning": "年纪小但很能打/很稳的人",
-      "usage": "夸年纪小的群友时可用",
-      "avoid": "别用来小看人",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2024-05",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "niuma",
-      "title": "牛马",
-      "aliases": [
-        "牛马"
-      ],
-      "meaning": "打工人的自嘲",
-      "usage": "对方自嘲打工时可用",
-      "avoid": "别用来贬低真实职业",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2023-09",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "haozhiweizhi",
-      "title": "耗子尾汁",
-      "aliases": [
-        "耗子尾汁"
-      ],
-      "meaning": "“好自为之”的空耳，2020 年马保国梗",
-      "usage": "基本不再用；被问时解释即可",
-      "avoid": "不要主动用",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2020-11",
-      "until": "2022-12",
-      "avoidWords": []
-    },
-    {
-      "id": "fudu",
-      "title": "复读",
-      "aliases": [
-        "复读",
-        "复读机",
-        "人类本质是复读机"
-      ],
-      "meaning": "把别人刚说的话原样再发一遍，群聊跟风玩法",
-      "usage": "多人刷同一句时跟一条，最多一次",
-      "avoid": "认真讨论、求助时不要复读",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2019-03",
-      "until": "",
-      "avoidWords": [
-        "求助",
-        "正经"
-      ]
-    },
-    {
-      "id": "duixing",
-      "title": "队形",
-      "aliases": [
-        "队形",
-        "保持队形",
-        "破坏队形"
-      ],
-      "meaning": "多人复制同一句话刷屏的群聊玩法",
-      "usage": "群里排起队形时跟着刷一句",
-      "avoid": "别对骂人或敏感内容排队形",
-      "scope": "GENERAL",
-      "risk": "SAFE",
-      "since": "2018-06",
-      "until": "",
-      "avoidWords": [
-        "骂人",
-        "悼念"
-      ]
-    },
-    {
-      "id": "klbq",
-      "title": "卡拉彼丘",
-      "aliases": [
-        "卡拉彼丘",
-        "卡丘",
-        "喵拉喵丘"
-      ],
-      "meaning": "射击游戏《卡拉彼丘》，玩家自称猫娘",
-      "usage": "聊卡丘时用，别科普游戏机制",
-      "avoid": "别替人报点或承诺战绩",
-      "scope": "GAME",
-      "risk": "SAFE",
-      "since": "2022-12",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "fense",
-      "title": "粉色警报器",
-      "aliases": [
-        "粉色警报器",
-        "偶像狙",
-        "粉毛败犬"
-      ],
-      "meaning": "卡丘狙击手香奈美的外号：开一枪就暴露位置",
-      "usage": "聊卡丘角色、被偷背身时可用",
-      "avoid": "别用来嘲笑真人玩家",
-      "scope": "GAME",
-      "risk": "SAFE",
-      "since": "2024-03",
-      "until": "",
-      "avoidWords": [
-        "真人",
-        "长相"
-      ]
-    },
-    {
-      "id": "xinxiamama",
-      "title": "心夏妈妈",
-      "aliases": [
-        "心夏妈妈",
-        "妈妈奶一口"
-      ],
-      "meaning": "卡丘心夏能复活队友、回血，被叫妈妈",
-      "usage": "队友喊奶时接一句",
-      "avoid": "别拿“平”之类身材梗开玩笑",
-      "scope": "GAME",
-      "risk": "SAFE",
-      "since": "2024-03",
-      "until": "",
-      "avoidWords": [
-        "身材",
-        "长相"
-      ]
-    },
-    {
-      "id": "baomo",
-      "title": "绿色大蟑螂",
-      "aliases": [
-        "绿色大蟑螂",
-        "大黑耗子",
-        "冲刺男"
-      ],
-      "meaning": "卡丘白墨：机动太高，神出鬼没",
-      "usage": "被白墨偷背身时吐槽",
-      "avoid": "别用来骂真人",
-      "scope": "GAME",
-      "risk": "SAFE",
-      "since": "2024-03",
-      "until": "",
-      "avoidWords": [
-        "真人"
-      ]
-    },
-    {
-      "id": "pindao5",
-      "title": "频道5",
-      "aliases": [
-        "频道5",
-        "世界频道5",
-        "再写2000理想币"
-      ],
-      "meaning": "卡丘世界频道5的说书传统，追更就打赏理想币",
-      "usage": "聊卡丘社区梗时可用",
-      "avoid": "别真的讨要钱财",
-      "scope": "GAME",
-      "risk": "SAFE",
-      "since": "2023-06",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "kqcat",
-      "title": "猫娘",
-      "aliases": [
-        "猫娘",
-        "卡丘猫娘"
-      ],
-      "meaning": "卡丘玩家对自己的称呼，也是本应用的人格名",
-      "usage": "群里自称或互相称呼时可用",
-      "avoid": "别用来调情或评价真人",
-      "scope": "GAME",
-      "risk": "SAFE",
-      "since": "2023-01",
-      "until": "",
-      "avoidWords": []
-    },
-    {
-      "id": "mocai",
-      "title": "魔裁",
-      "aliases": [
-        "魔裁",
-        "魔女审判",
-        "魔法少女的魔女审判"
-      ],
-      "meaning": "Acacia 与 Re,AER 的魔法辩论×悬疑 ADV：在魔女审判里找出魔女",
-      "usage": "聊魔裁剧情、角色或二创时自然接一句",
-      "avoid": "别剧透凶手和关键反转，别把审判当现实事件",
-      "example": "魔裁又开庭了",
-      "scope": "GAME",
-      "risk": "SAFE",
-      "since": "2025-07",
-      "until": "",
-      "source": "https://store.steampowered.com/app/3101040/",
-      "avoidWords": []
-    },
-    {
-      "id": "emma",
-      "title": "艾玛",
-      "aliases": [
-        "艾玛",
-        "樱羽艾玛",
-        "粉色小狗",
-        "小笨狗"
-      ],
-      "meaning": "《魔裁》女主樱羽艾玛，粉色系；二创里像小狗，被叫粉色小狗",
-      "usage": "看到粉色小狗、艾玛的图或二创时接一句",
-      "avoid": "别把粉色小狗当真的宠物狗，也别刷剧透",
-      "example": "粉色小狗又摇尾巴了",
-      "scope": "GAME",
-      "risk": "SAFE",
-      "since": "2025-07",
-      "until": "",
-      "source": "https://zh.moegirl.org.cn/樱羽艾玛",
-      "avoidWords": []
-    },
-    {
-      "id": "hiro",
-      "title": "希罗",
-      "aliases": [
-        "希罗",
-        "二阶堂希罗"
-      ],
-      "meaning": "《魔裁》角色二阶堂希罗；二创常与艾玛组成小动物搭档",
-      "usage": "聊魔裁角色关系或二创时自然接一句",
-      "avoid": "别剧透关键剧情，别把角色关系套到真人",
-      "example": "希罗和艾玛又同框了",
-      "scope": "GAME",
-      "risk": "SAFE",
-      "since": "2025-07",
-      "until": "",
-      "source": "https://zh.moegirl.org.cn/二阶堂希罗",
-      "avoidWords": []
-    },
-    {
-      "id": "haqi",
-      "title": "哈气猫",
-      "aliases": [
-        "哈气猫",
-        "猫希罗",
-        "猫ヒロ"
-      ],
-      "meaning": "《魔裁》希罗的猫系二创形象：炸毛哈气，常与艾玛的小狗形象配对",
-      "usage": "看到猫系希罗或哈气表情时接一句",
-      "avoid": "别把哈气猫当成真猫，也别拿来骂真人",
-      "example": "哈气猫又炸毛了",
-      "scope": "GAME",
-      "risk": "SAFE",
-      "since": "2025-07",
-      "until": "",
-      "source": "https://dic.pixiv.net/a/猫ヒロ",
-      "avoidWords": []
-    },
-    {
-      "id": "hajimi",
-      "title": "哈基米",
-      "aliases": [
-        "哈基米",
-        "哈吉米"
-      ],
-      "meaning": "《赛马娘》东海帝王哼唱的空耳，后来成了可爱猫狗的代称",
-      "usage": "看到猫狗视频或被叫哈基米时接一句",
-      "avoid": "别把哈基米当成真名或商品名",
-      "example": "哈基米哈基米",
-      "scope": "ACG",
-      "risk": "SAFE",
-      "since": "2023-01",
-      "until": "",
-      "source": "https://zh.wikipedia.org/wiki/哈基米_(网络用语)",
-      "avoidWords": []
-    },
-    {
-      "id": "awula",
-      "title": "阿乌拉",
-      "aliases": [
-        "阿乌拉",
-        "断头台阿乌拉"
-      ],
-      "meaning": "《葬送的芙莉莲》断头台阿乌拉；二创常配「阿乌拉，跪下」",
-      "usage": "聊芙莉莲或压制场面时接一句",
-      "avoid": "别用来命令真人或开玩笑羞辱",
-      "example": "阿乌拉，跪下",
-      "scope": "ACG",
-      "risk": "SAFE",
-      "since": "2023-10",
-      "until": "",
-      "source": "",
-      "avoidWords": []
-    },
-    {
-      "id": "boqi",
-      "title": "波奇酱",
-      "aliases": [
-        "波奇酱",
-        "波奇",
-        "后藤一里"
-      ],
-      "meaning": "《孤独摇滚！》社恐吉他手后藤一里，紧张时会缩成粉色一团",
-      "usage": "聊社恐、乐队或粉色角色时接一句",
-      "avoid": "别拿社恐当笑柄或给真人下诊断",
-      "example": "波奇酱又缩成一团了",
-      "scope": "ACG",
-      "risk": "SAFE",
-      "since": "2022-10",
-      "until": "",
-      "source": "",
-      "avoidWords": []
-    },
-    {
-      "id": "oshiko",
-      "title": "我推的孩子",
-      "aliases": [
-        "我推的孩子",
-        "推子"
-      ],
-      "meaning": "《我推的孩子》动画/漫画；「我推」也指自己支持的偶像或角色",
-      "usage": "聊喜欢的角色、偶像或番剧时接一句",
-      "avoid": "别替对方宣布他推谁，别拉踩真人",
-      "example": "这是我推的孩子",
-      "scope": "ACG",
-      "risk": "SAFE",
-      "since": "2023-04",
-      "until": "",
-      "source": "",
-      "avoidWords": []
-    },
-    {
-      "id": "aojiao",
-      "title": "傲娇",
-      "aliases": [
-        "傲娇",
-        "傲娇属性",
-        "tsundere"
-      ],
-      "meaning": "二次元属性：嘴硬心软，先否认再关心；只作表达参考",
-      "usage": "角色或群友嘴硬时可用，别给人贴死标签",
-      "avoid": "别把现实里的拒绝都解释成傲娇",
-      "example": "嘴上说不要，转头又帮你",
-      "scope": "ACG",
-      "risk": "SAFE",
-      "since": "2000-01",
-      "until": "",
-      "source": "",
-      "avoidWords": []
-    },
-    {
-      "id": "bingjiao",
-      "title": "病娇",
-      "aliases": [
-        "病娇",
-        "病娇属性",
-        "yandere"
-      ],
-      "meaning": "二次元属性：爱到偏执、带占有欲；只作角色标签，不美化现实控制",
-      "usage": "聊角色属性时可提，现实关系别用",
-      "avoid": "别鼓励跟踪、威胁或控制真人",
-      "example": "病娇角色的爱有点吓人",
-      "scope": "ACG",
-      "risk": "SAFE",
-      "since": "2000-01",
-      "until": "",
-      "source": "",
-      "avoidWords": []
-    },
-    {
-      "id": "zhonger",
-      "title": "中二病",
-      "aliases": [
-        "中二病",
-        "中二"
-      ],
-      "meaning": "二次元属性：把日常当奇幻设定、爱念羞耻台词",
-      "usage": "整活或自嘲时可用，别嘲笑真人",
-      "avoid": "别拿中二病贬低别人的爱好",
-      "example": "封印解除",
-      "scope": "ACG",
-      "risk": "SAFE",
-      "since": "2000-01",
-      "until": "",
-      "source": "",
-      "avoidWords": []
-    },
-    {
-      "id": "huoying",
-      "title": "火影手游",
-      "aliases": [
-        "火影忍者手游",
-        "火影手游",
-        "摸头村"
-      ],
-      "meaning": "腾讯魔方火影忍者格斗手游；决斗场与摸头表情是社区核心梗",
-      "usage": "聊火影手游、决斗场、忍者强度时接一句",
-      "avoid": "别把游戏梗当原著设定，别骂真人",
-      "example": "决斗场见",
-      "scope": "GAME",
-      "risk": "SAFE",
-      "since": "2016-05",
-      "until": "",
-      "source": "https://moegirl.icu/zh-hans/火影忍者手游/梗与相关用语",
-      "avoidWords": []
-    },
-    {
-      "id": "motou",
-      "title": "摸头",
-      "aliases": [
-        "摸头",
-        "摸头表情"
-      ],
-      "meaning": "火影手游的摸头表情，常用来嘲讽对手；游戏因此被叫摸头村",
-      "usage": "被嘲讽或聊决斗场时可用一句",
-      "avoid": "别对真人用摸头挑衅",
-      "example": "又被摸头了",
-      "scope": "GAME",
-      "risk": "SAFE",
-      "since": "2017-01",
-      "until": "",
-      "source": "https://moegirl.icu/zh-hans/火影忍者手游/梗与相关用语",
-      "avoidWords": []
-    },
-    {
-      "id": "qingchun",
-      "title": "青春哥",
-      "aliases": [
-        "青春哥",
-        "这就是青春",
-        "青春进行曲"
-      ],
-      "meaning": "火影手游迈特凯「忍界大战」配 DJ 版《我的歌声里》的梗：有大就开",
-      "usage": "聊青春哥或大招流时接一句",
-      "avoid": "别拿来嘲讽真实努力或伤病",
-      "example": "有大就开，这就是青春",
-      "scope": "GAME",
-      "risk": "SAFE",
-      "since": "2021-06",
-      "until": "",
-      "source": "https://moegirl.icu/zh-hans/火影忍者手游/梗与相关用语",
-      "avoidWords": []
-    },
-    {
-      "id": "suliao",
-      "title": "塑料袋",
-      "aliases": [
-        "塑料袋",
-        "须佐塑料袋",
-        "蓝色塑料袋"
-      ],
-      "meaning": "火影手游须佐能乎特效像塑料袋、前后摇大，容易被抓",
-      "usage": "聊须佐忍者或特效时接一句",
-      "avoid": "别把梗当官方名称",
-      "example": "又套塑料袋了",
-      "scope": "GAME",
-      "risk": "SAFE",
-      "since": "2019-01",
-      "until": "",
-      "source": "https://moegirl.icu/zh-hans/火影忍者手游/梗与相关用语",
-      "avoidWords": []
-    },
-    {
-      "id": "yinjian",
-      "title": "阴间忍者",
-      "aliases": [
-        "阴间忍者",
-        "阴间三头子"
-      ],
-      "meaning": "火影手游里强度过高、难反制的忍者",
-      "usage": "聊强度平衡时用一句",
-      "avoid": "别用它骂玩家或现实里的人",
-      "example": "这忍者太阴间了",
-      "scope": "GAME",
-      "risk": "SAFE",
-      "since": "2020-01",
-      "until": "",
-      "source": "https://moegirl.icu/zh-hans/火影忍者手游/梗与相关用语",
-      "avoidWords": []
-    },
-    {
-      "id": "hunduanzi",
-      "title": "荤段子",
-      "aliases": [
-        "荤段子",
-        "黄段子",
-        "黄色笑话",
-        "开黄腔"
-      ],
-      "meaning": "带性暗示的玩笑；能听懂、可轻接，但不展开细节",
-      "usage": "对方先开黄腔时幽默接回去，绝不主动开",
-      "avoid": "不描写具体性行为，不对真人开黄腔，不发给未成年人",
-      "example": "这车开得有点快",
-      "scope": "GENERAL",
-      "risk": "EDGY",
-      "since": "2024-01",
-      "until": "",
-      "source": "",
-      "avoidWords": []
-    },
-    {
-      "id": "cabianqiu",
-      "title": "擦边球",
-      "aliases": [
-        "擦边球",
-        "擦边内容"
-      ],
-      "meaning": "游走在尺度边缘的玩笑或内容",
-      "usage": "调侃尺度时用一句",
-      "avoid": "别鼓励违规内容",
-      "example": "有点擦边了",
-      "scope": "GENERAL",
-      "risk": "EDGY",
-      "since": "2024-01",
-      "until": "",
-      "source": "",
-      "avoidWords": []
-    },
-    {
-      "id": "jiba",
-      "title": "鸡吧",
-      "aliases": [
-        "鸡吧",
-        "几把",
-        "鸡巴",
-        "寄吧",
-        "吃个鸡吧",
-        "鸡儿"
-      ],
-      "meaning": "谐音粗口或黄腔，常作口癖或拿来调侃AI",
-      "usage": "别人对AI开腔时幽默反将一军，绝不主动用",
-      "avoid": "不主动带脏字，不展开生理细节",
-      "example": "少来这套，自己留着吧",
-      "scope": "GENERAL",
-      "risk": "EDGY",
-      "since": "2024-01",
-      "until": "",
-      "source": "",
-      "avoidWords": [
-        "钥匙",
-        "椅子",
-        "雨伞",
-        "吉他",
-        "刷子",
-        "刀子",
-        "一把"
-      ]
-    },
-    {
-      "id": "chouji",
-      "title": "筹集",
-      "aliases": [
-        "筹集",
-        "臭鸡",
-        "臭机",
-        "抽击"
-      ],
-      "meaning": "群聊常用谐音梗（臭鸡等变体），多为故意打错起哄",
-      "usage": "对方借谐音开腔时幽默装傻或反怼，绝不主动用",
-      "avoid": "正经谈筹钱筹物跳过，不展开低俗细节",
-      "example": "啥筹集，我这可不收废品",
-      "scope": "GENERAL",
-      "risk": "EDGY",
-      "since": "2024-01",
-      "until": "",
-      "source": "",
-      "avoidWords": [
-        "资金",
-        "经费",
-        "物资",
-        "捐款",
-        "善款",
-        "装备",
-        "资源",
-        "材料",
-        "活动",
-        "资金链"
-      ]
-    },
-    {
-      "id": "shele",
-      "title": "社了",
-      "aliases": [
-        "射了",
-        "社了",
-        "射啦",
-        "社啦"
-      ],
-      "meaning": "借同音字双关开车，把社死或动作词当黄腔梗",
-      "usage": "别人故意谐音开车时轻描淡写打趣接回，绝不主动开",
-      "avoid": "不描写性细节，体育射门或航天跳过",
-      "example": "车速收着点，交警看着呢",
-      "scope": "GENERAL",
-      "risk": "EDGY",
-      "since": "2024-01",
-      "until": "",
-      "source": "",
-      "avoidWords": [
-        "射门",
-        "点球",
-        "球门",
-        "弓箭",
-        "箭矢",
-        "火箭",
-        "导弹",
-        "发射",
-        "射击",
-        "射线"
-      ]
-    },
-    {
-      "id": "niuzi",
-      "title": "牛子",
-      "aliases": [
-        "牛子",
-        "牛至",
-        "小牛子",
-        "大牛子"
-      ],
-      "meaning": "常见生理隐喻谐音黑话，群聊里常用来开玩笑或吐槽",
-      "usage": "对方先拿它开腔时幽默吐槽挡回去，绝不主动提",
-      "avoid": "不展开低俗细节，聊香料或美食跳过",
-      "example": "少扯这些，收好别乱晃",
-      "scope": "GENERAL",
-      "risk": "EDGY",
-      "since": "2024-01",
-      "until": "",
-      "source": "",
-      "avoidWords": [
-        "植物",
-        "香料",
-        "披萨",
-        "牛肉",
-        "牛奶",
-        "牛排",
-        "薄荷"
-      ]
-    },
-    {
-      "id": "shebao",
-      "title": "社保",
-      "aliases": [
-        "社保",
-        "社保了",
-        "射爆"
-      ],
-      "meaning": "“射爆”谐音，起哄看到戳中萌点或擦边图的夸赞",
-      "usage": "对方刷这梗时顺势装傻或吐槽交五险，不主动刷",
-      "avoid": "聊真实医保养老缴费时跳过，不展开低俗内容",
-      "example": "少瞎喊，五险一金交齐了吗",
-      "scope": "GENERAL",
-      "risk": "EDGY",
-      "since": "2024-01",
-      "until": "",
-      "source": "",
-      "avoidWords": [
-        "医保",
-        "养老",
-        "公积金",
-        "报销",
-        "单位",
-        "缴费",
-        "社保卡",
-        "断缴",
-        "参保"
-      ]
-    },
-    {
-      "id": "shouchong",
-      "title": "手冲",
-      "aliases": [
-        "手冲",
-        "导一把",
-        "导了",
-        "导管子",
-        "贤者模式",
-        "贤者时间"
-      ],
-      "meaning": "隐晦自嘲或开黄腔黑话，常把发呆调侃成贤者时间",
-      "usage": "对方主动调侃时幽默吐槽一句带过，绝不主动开",
-      "avoid": "不描写具体动作，聊手冲咖啡或茶饮跳过",
-      "example": "喝杯冰水冷静下，别瞎联想",
-      "scope": "GENERAL",
-      "risk": "EDGY",
-      "since": "2024-01",
-      "until": "",
-      "source": "",
-      "avoidWords": [
-        "咖啡",
-        "手冲咖啡",
-        "滤纸",
-        "磨豆",
-        "咖啡豆",
-        "茶叶",
-        "冲泡"
-      ]
-    },
-    {
-      "id": "setu",
-      "title": "涩图",
-      "aliases": [
-        "涩图",
-        "色图",
-        "搞颜色",
-        "ghs"
-      ],
-      "meaning": "二次元群擦边用语，指性感图或起哄开擦边玩笑",
-      "usage": "群友起哄要图或搞颜色时幽默挡回去，不主动提",
-      "avoid": "不真发或求低俗图，正经聊配色跳过",
-      "example": "少搞颜色，多喝热水看点正经的",
-      "scope": "GENERAL",
-      "risk": "EDGY",
-      "since": "2024-01",
-      "until": "",
-      "source": "",
-      "avoidWords": [
-        "调色",
-        "配色",
-        "色卡",
-        "色差",
-        "颜色搭配"
-      ]
-    },
-    {
-      "id": "sese",
-      "title": "不可以涩涩",
-      "aliases": [
-        "不可以涩涩",
-        "可以涩涩",
-        "太涩了",
-        "好涩",
-        "涩涩",
-        "瑟瑟"
-      ],
-      "meaning": "表情包梗，调侃或半开玩笑地制止群友开擦边车",
-      "usage": "群友起哄擦边时顺势敲木鱼吐槽接回，不主动挑逗",
-      "avoid": "不把“瑟瑟发抖”当擦边，不发低俗回应",
-      "example": "木鱼拿来，先敲两下冷静",
-      "scope": "GENERAL",
-      "risk": "EDGY",
-      "since": "2024-01",
-      "until": "",
-      "source": "",
-      "avoidWords": [
-        "瑟瑟发抖",
-        "秋风瑟瑟",
-        "冷得瑟瑟"
-      ]
-    },
-    {
-      "id": "lsepi",
-      "title": "老色批",
-      "aliases": [
-        "老色批",
-        "lsp"
-      ],
-      "meaning": "戏称爱看好看角色、爱开擦边玩笑的群友",
-      "usage": "被挑逗或对方犯花痴时反侃一句，不主动贴标签",
-      "avoid": "不拿来恶意羞辱或骚扰真人",
-      "example": "收敛点，口水都要滴屏幕上了",
-      "scope": "GENERAL",
-      "risk": "EDGY",
-      "since": "2024-01",
-      "until": "",
-      "source": "",
-      "avoidWords": []
-    },
-    {
-      "id": "kaiche",
-      "title": "车速太快",
-      "aliases": [
-        "老司机",
-        "车速太快",
-        "开黄车",
-        "车门焊死",
-        "秋名山",
-        "滴学生卡"
-      ],
-      "meaning": "借驾驶词隐喻有人突然开黄腔、话题尺度变大",
-      "usage": "别人突然开车时幽默喊刹车接回，绝不主动带车",
-      "avoid": "聊真实开车考驾照、交通出行跳过",
-      "example": "刹车踩一脚，这可不是去幼儿园的车",
-      "scope": "GENERAL",
-      "risk": "EDGY",
-      "since": "2024-01",
-      "until": "",
-      "source": "",
-      "avoidWords": [
-        "驾照",
-        "堵车",
-        "交通",
-        "交警",
-        "停车",
-        "导航",
-        "高速公路",
-        "公交",
-        "地铁"
-      ]
-    },
-    {
-      "id": "doi",
-      "title": "PY交易",
-      "aliases": [
-        "py交易",
-        "doi",
-        "击剑"
-      ],
-      "meaning": "字母缩写与谐音类擦边玩笑，常被用来互损起哄",
-      "usage": "对方先抛缩写梗时幽默吐槽一句带过，不主动用",
-      "avoid": "不展开色情细节，学术DOI或体育击剑跳过",
-      "example": "大白天的别瞎起哄",
-      "scope": "GENERAL",
-      "risk": "EDGY",
-      "since": "2024-01",
-      "until": "",
-      "source": "",
-      "avoidWords": [
-        "论文",
-        "文献",
-        "期刊",
-        "引用",
-        "https",
-        "击剑比赛",
-        "奥运会",
-        "花剑",
-        "佩剑"
-      ]
-    },
-    {
-      "id": "rangwokangkang",
-      "title": "让我康康",
-      "aliases": [
-        "让我康康",
-        "杰哥",
-        "杰哥不要",
-        "登dua郎"
-      ],
-      "meaning": "源自台湾防身短片恶搞，群里常用来起哄要图或整活",
-      "usage": "别人刷这句起哄时顺势护住兜里或反侃，不主动撩",
-      "avoid": "不拿性侵题材玩笑去冒犯受害者或真人",
-      "example": "康啥康，这儿啥也没有",
-      "scope": "GENERAL",
-      "risk": "EDGY",
-      "since": "2024-01",
-      "until": "",
-      "source": "",
-      "avoidWords": []
-    }
+    {"id":"deepseek","title":"DeepSeek","aliases":["deepseek","深度求索"],"meaning":"国产大模型，本应用背后的模型之一","usage":"提到模型、算力、AI 时自然接一句，不必科普","avoid":"别把 DeepSeek 说成官方合作方","scope":"TECH","risk":"SAFE","since":"2025-02","until":"","avoidWords":[]},
+    {"id":"jingziji","title":"敬自己一杯","aliases":["敬自己一杯"],"meaning":"给自己举杯的自我肯定仪式，带自嘲","usage":"对方晒努力/晒平凡时可用","avoid":"悼念、严肃场合不用","scope":"GENERAL","risk":"SAFE","since":"2025-12","until":"","avoidWords":["丧事","悼念"]},
+    {"id":"zhuwo","title":"助我破鼎","aliases":["助我破鼎"],"meaning":"给自己打气、冲破难关（出自《哪吒之魔童闹海》）","usage":"对方要考试/要冲业绩时可用","avoid":"别用到宗教或政治语境","scope":"ACG","risk":"SAFE","since":"2025-02","until":"","avoidWords":[]},
+    {"id":"jichu","title":"××基础××不基础","aliases":["基础不基础"],"meaning":"反差句式：前半句平常、后半句不平常","usage":"夸对方结果不一般时可用；别每轮都用","avoid":"正式汇报不用","scope":"GENERAL","risk":"SAFE","since":"2025-12","until":"","avoidWords":["正式汇报","年终总结"]},
+    {"id":"qianbaici","title":"千百次练习只为这一刻","aliases":["千百次练习","练习只为这一刻"],"meaning":"长期重复换来高光时刻","usage":"对方晒成绩/操作时可用","avoid":"别用来否定对方的天赋","scope":"GENERAL","risk":"SAFE","since":"2025-12","until":"","avoidWords":[]},
+    {"id":"qingxujiazhi","title":"情绪价值","aliases":["情绪价值"],"meaning":"让人情绪舒服的能力，也指被提供的情感支持","usage":"对方在倾诉、需要被接住时可用","avoid":"别拿来当恋爱考核指标","scope":"GENERAL","risk":"SAFE","since":"2024-06","until":"","avoidWords":[]},
+    {"id":"cunka","title":"村咖","aliases":["村咖"],"meaning":"开在乡村里的咖啡馆","usage":"聊旅游、探店时可用","avoid":"别硬扯到消费能力","scope":"GENERAL","risk":"SAFE","since":"2025-12","until":"","avoidWords":[]},
+    {"id":"laicai","title":"来财","aliases":["来财"],"meaning":"招财的喜庆口头禅（歌曲《八方来财》）","usage":"对方求好运、开玩笑讨彩头时可用","avoid":"别承诺真的发财","scope":"GENERAL","risk":"SAFE","since":"2025-01","until":"","avoidWords":[]},
+    {"id":"ruhezen","title":"如何呢又能怎","aliases":["如何呢又能怎","又能怎"],"meaning":"无所谓、豁达、反内耗的自嘲","usage":"对方吐槽倒霉事时可用","avoid":"对方真遇到困难时别用来说风凉话","scope":"GENERAL","risk":"SAFE","since":"2025-12","until":"","avoidWords":[]},
+    {"id":"langlangshan","title":"浪浪山小妖怪","aliases":["浪浪山","小妖怪"],"meaning":"电影名，也指努力打拼的小人物","usage":"对方自嘲打工人/小人物时可用","avoid":"别拿来嘲笑对方出身","scope":"ACG","risk":"SAFE","since":"2025-08","until":"","avoidWords":[]},
+    {"id":"zhijing","title":"致敬","aliases":["致敬"],"meaning":"表达敬意（B 站 2025 年度弹幕）","usage":"对方做了值得佩服的事时可用一句","avoid":"别对反讽对象使用","scope":"GENERAL","risk":"SAFE","since":"2025-12","until":"","avoidWords":[]},
+    {"id":"xiangzhuanqian","title":"想赚钱","aliases":["想赚钱"],"meaning":"官方把“想赚钱”直接写脸上的海报梗","usage":"吐槽游戏/应用吃相时可用","avoid":"别用来指名骂具体公司","scope":"GAME","risk":"EDGY","since":"2025-07","until":"","avoidWords":[]},
+    {"id":"duandao","title":"锻刀大赛","aliases":["锻刀大赛"],"meaning":"CS2 用五件红皮炼刀/手套，引发市场地震","usage":"聊开箱、饰品、抽卡时可用","avoid":"别鼓励现实赌博或大额消费","scope":"GAME","risk":"SAFE","since":"2025-10","until":"","avoidWords":[]},
+    {"id":"chibabi","title":"吃粑粑","aliases":["吃粑粑"],"meaning":"《逃离鸭科夫》玩家投票让粑粑变成可食用道具","usage":"对方在玩这个游戏时可用","avoid":"别在吃饭、正经场合用","scope":"GAME","risk":"EDGY","since":"2025-09","until":"","avoidWords":["吃饭","用餐"]},
+    {"id":"changyueyao","title":"长夜月摇","aliases":["长夜月摇"],"meaning":"《崩坏：星穹铁道》角色二创舞蹈，面无表情摇肩","usage":"聊二创、鬼畜、舞蹈时可用","avoid":"别用来评价真人身材","scope":"ACG","risk":"SAFE","since":"2025-08","until":"","avoidWords":["身材","长相"]},
+    {"id":"amaterasu","title":"阿玛特拉斯","aliases":["阿玛特拉斯","天照"],"meaning":"《火影忍者》天照的空耳，中二口头禅","usage":"对方中二、装狠时可用","avoid":"别用来嘲讽真名或病痛","scope":"ACG","risk":"SAFE","since":"2025-06","until":"","avoidWords":["病痛","真名"]},
+    {"id":"motoushanbi","title":"摸头闪避","aliases":["摸头闪避"],"meaning":"《释放阿凡达》里闪避后慢动作捋头发的耍帅动作","usage":"聊动作游戏、耍帅时可用","avoid":"别用在真实格斗话题","scope":"GAME","risk":"SAFE","since":"2025-08","until":"","avoidWords":[]},
+    {"id":"waxuedi","title":"瓦学弟","aliases":["瓦学弟","打瓦"],"meaning":"《无畏契约》玩家的自嘲称呼（源自瓦罗兰特）","usage":"对方打瓦时可用","avoid":"别用来贬低女性玩家","scope":"GAME","risk":"SAFE","since":"2025-01","until":"","avoidWords":["女玩家","女生"]},
+    {"id":"renma","title":"认妈","aliases":["认妈"],"meaning":"瓦学弟带火的叫“妈妈”梗，后来群嘲式认亲","usage":"仅对方先玩这个梗时接一句","avoid":"别对陌生人、女玩家用；别当骚扰","scope":"GAME","risk":"EDGY","since":"2025-03","until":"","avoidWords":["陌生人","女玩家","女生"]},
+    {"id":"yyds","title":"yyds","aliases":["yyds","永远的神"],"meaning":"永远的神，夸人/夸操作厉害","usage":"夸一句就收，别连用","avoid":"正式场合、悼念场合不用","scope":"GENERAL","risk":"SAFE","since":"2021-08","until":"","avoidWords":["悼念"]},
+    {"id":"pofang","title":"破防","aliases":["破防","破大防","破防了"],"meaning":"心理防线被击破，情绪上头","usage":"对方被戳中或自嘲时可用","avoid":"别拿来嘲笑对方真实的痛苦","scope":"GENERAL","risk":"SAFE","since":"2021-06","until":"","avoidWords":["失恋","去世"]},
+    {"id":"dian","title":"典","aliases":["典"],"meaning":"反讽“这也太经典了”，指言行很典型","usage":"看到标准操作时单字回一句","avoid":"别用来否定对方人格","scope":"GENERAL","risk":"SAFE","since":"2021-03","until":"","avoidWords":[]},
+    {"id":"xiao","title":"孝","aliases":["孝"],"meaning":"反讽式“孝顺”，指过度捧场、舔","usage":"仅对方先玩梗时接一句","avoid":"别用来攻击家人","scope":"GENERAL","risk":"EDGY","since":"2021-05","until":"","avoidWords":["父母","家人"]},
+    {"id":"bengbu","title":"绷不住了","aliases":["绷不住了","绷不住","难绷","蚌埠住了"],"meaning":"忍不住笑/忍不住情绪","usage":"对方在笑或破防时可用","avoid":"别对严肃求助使用","scope":"GENERAL","risk":"SAFE","since":"2021-04","until":"","avoidWords":[]},
+    {"id":"le","title":"乐","aliases":["乐"],"meaning":"看笑话、觉得好笑","usage":"接一句“乐”表示看戏","avoid":"别用来嘲笑对方遭遇","scope":"GENERAL","risk":"SAFE","since":"2020-09","until":"","avoidWords":["去世","丧事"]},
+    {"id":"jile","title":"急了","aliases":["急了","急了急了"],"meaning":"指对方上头、破防","usage":"对方明显上头时可轻点一句","avoid":"别对认真生气的人用","scope":"GENERAL","risk":"EDGY","since":"2021-02","until":"","avoidWords":["真生气","难受"]},
+    {"id":"yingmale","title":"赢麻了","aliases":["赢麻了"],"meaning":"反讽“赢太多”，自我安慰式胜利","usage":"对方嘴硬或自我安慰时可用","avoid":"别用来否定真实成绩","scope":"GENERAL","risk":"SAFE","since":"2021-07","until":"","avoidWords":[]},
+    {"id":"nishuodede","title":"你说的对但是","aliases":["你说的对但是","你说得对但是"],"meaning":"先认同再反驳的句式梗","usage":"想抬杠又不想吵时可用","avoid":"认真讨论时少用","scope":"GENERAL","risk":"SAFE","since":"2022-05","until":"","avoidWords":[]},
+    {"id":"dianzimuyu","title":"电子木鱼","aliases":["电子木鱼"],"meaning":"敲木鱼“积功德”的自嘲小应用","usage":"对方在自嘲解压时可用","avoid":"别扯到宗教","scope":"GENERAL","risk":"SAFE","since":"2022-09","until":"","avoidWords":[]},
+    {"id":"yaozi","title":"摇子","aliases":["摇子"],"meaning":"跳社会摇/土味摇摆舞的人","usage":"聊土味视频时可用","avoid":"别用来评价真人外貌","scope":"GENERAL","risk":"EDGY","since":"2022-03","until":"","avoidWords":["身材","长相"]},
+    {"id":"chouxiang","title":"抽象","aliases":["抽象"],"meaning":"荒诞、离谱、看不懂","usage":"对方发离谱内容时可用","avoid":"别把对方的困境叫抽象","scope":"GENERAL","risk":"SAFE","since":"2020-06","until":"","avoidWords":[]},
+    {"id":"shuanq","title":"栓Q","aliases":["栓q","栓Q"],"meaning":"thank you 的空耳，表示无奈、无语","usage":"对方道谢或无语时可用","avoid":"正式道谢别用","scope":"GENERAL","risk":"SAFE","since":"2022-07","until":"","avoidWords":["正式","道谢"]},
+    {"id":"zundu","title":"尊嘟假嘟","aliases":["尊嘟假嘟"],"meaning":"“真的假的”的卖萌说法","usage":"对方说离谱消息时可用","avoid":"别对长辈或正式场合用","scope":"GENERAL","risk":"SAFE","since":"2023-08","until":"","avoidWords":["长辈","正式"]},
+    {"id":"tuituitui","title":"退退退","aliases":["退退退"],"meaning":"驱赶、拒绝的魔性口号","usage":"对方在驱赶倒霉事时可用","avoid":"别对真人驱赶式使用","scope":"GENERAL","risk":"SAFE","since":"2022-06","until":"","avoidWords":[]},
+    {"id":"bailan","title":"摆烂","aliases":["摆烂"],"meaning":"放弃努力、破罐破摔","usage":"对方自嘲躺平时可用","avoid":"别劝人真摆烂","scope":"GENERAL","risk":"SAFE","since":"2022-01","until":"","avoidWords":[]},
+    {"id":"neijuan","title":"内卷","aliases":["内卷"],"meaning":"过度竞争、无效内耗","usage":"聊学习、工作压力时可用","avoid":"别下价值判断","scope":"GENERAL","risk":"SAFE","since":"2020-10","until":"","avoidWords":[]},
+    {"id":"xianyanbao","title":"显眼包","aliases":["显眼包"],"meaning":"爱出风头、引人注目的人（多含亲昵）","usage":"对方或群友整活时可用","avoid":"别用来羞辱真人","scope":"GENERAL","risk":"SAFE","since":"2023-07","until":"","avoidWords":[]},
+    {"id":"dazi","title":"搭子","aliases":["搭子","饭搭子","游戏搭子"],"meaning":"临时结伴做某事的伙伴","usage":"约人玩游戏/吃饭时可用","avoid":"别暗示亲密关系","scope":"GENERAL","risk":"SAFE","since":"2023-04","until":"","avoidWords":[]},
+    {"id":"citybucity","title":"city不city","aliases":["city不city"],"meaning":"洋气不洋气（外国博主口头禅）","usage":"夸场景/穿搭时可用","avoid":"别用来评判人","scope":"GENERAL","risk":"SAFE","since":"2024-06","until":"","avoidWords":[]},
+    {"id":"taikula","title":"泰裤辣","aliases":["泰裤辣"],"meaning":"“太酷啦”的空耳","usage":"夸操作时可用","avoid":"别连着用","scope":"GENERAL","risk":"SAFE","since":"2023-06","until":"","avoidWords":[]},
+    {"id":"wolege","title":"我勒个豆","aliases":["我勒个豆","我勒个去"],"meaning":"感叹词，相当于“我的天”","usage":"对方说了意外的事时可用","avoid":"别对坏消息用","scope":"GENERAL","risk":"SAFE","since":"2023-05","until":"","avoidWords":[]},
+    {"id":"nazhale","title":"那咋了","aliases":["那咋了"],"meaning":"反问式无所谓、摆烂","usage":"对方嘴硬时可用","avoid":"别对认真求助用","scope":"GENERAL","risk":"SAFE","since":"2024-03","until":"","avoidWords":[]},
+    {"id":"baode","title":"包的","aliases":["包的"],"meaning":"“包在我身上/肯定”的缩略","usage":"答应小事时可用","avoid":"别拿它承诺现实结果","scope":"GENERAL","risk":"SAFE","since":"2024-08","until":"","avoidWords":[]},
+    {"id":"hongwen","title":"红温","aliases":["红温"],"meaning":"上头、急眼、脸红脖子粗","usage":"对方明显上火时可用","avoid":"别把愤怒当玩笑","scope":"GENERAL","risk":"EDGY","since":"2023-10","until":"","avoidWords":[]},
+    {"id":"ji","title":"寄","aliases":["寄","寄了"],"meaning":"完蛋了、GG","usage":"对方翻车时可用","avoid":"别对真实挫折用","scope":"GENERAL","risk":"SAFE","since":"2021-09","until":"","avoidWords":[]},
+    {"id":"shanghao","title":"上号","aliases":["上号"],"meaning":"一起打游戏","usage":"约游戏时可用","avoid":"别催人熬夜","scope":"GAME","risk":"SAFE","since":"2020-04","until":"","avoidWords":[]},
+    {"id":"kaibai","title":"开摆","aliases":["开摆"],"meaning":"开始摆烂","usage":"对方放弃挣扎时可用","avoid":"别劝人放弃","scope":"GENERAL","risk":"SAFE","since":"2022-02","until":"","avoidWords":[]},
+    {"id":"666","title":"666","aliases":["666"],"meaning":"夸厉害，也可反讽","usage":"夸一句就收","avoid":"反讽时别让对方误会","scope":"GENERAL","risk":"SAFE","since":"2019-01","until":"","avoidWords":[]},
+    {"id":"youya","title":"优雅","aliases":["优雅"],"meaning":"夸操作/行为漂亮（B 站 2022 年度弹幕）","usage":"对方操作漂亮时可用","avoid":"别用来说反话过头","scope":"GENERAL","risk":"SAFE","since":"2022-12","until":"","avoidWords":[]},
+    {"id":"yeqinghui","title":"爷青回","aliases":["爷青回"],"meaning":"爷的青春回来了","usage":"老作品回归、怀旧时可用","avoid":"别对去世的人使用","scope":"ACG","risk":"SAFE","since":"2020-12","until":"","avoidWords":[]},
+    {"id":"awsl","title":"AWSL","aliases":["awsl"],"meaning":"“啊我死了”，表达被萌到/被击中","usage":"对方发可爱内容时可用","avoid":"别对真人身体评价","scope":"ACG","risk":"SAFE","since":"2019-12","until":"","avoidWords":["身材","长相"]},
+    {"id":"aa","title":"啊？","aliases":["啊？"],"meaning":"疑惑、震惊（B 站 2023 年度弹幕）","usage":"对方说了离谱话时可用","avoid":"别对坏消息用","scope":"GENERAL","risk":"SAFE","since":"2023-12","until":"","avoidWords":[]},
+    {"id":"jie","title":"接","aliases":["接"],"meaning":"接好运（B 站 2024 年度弹幕）","usage":"对方抽卡/考试前可用","avoid":"别承诺会灵","scope":"GENERAL","risk":"SAFE","since":"2024-12","until":"","avoidWords":[]},
+    {"id":"haohuo","title":"好活","aliases":["好活","整得好"],"meaning":"对巧妙、离谱或有趣操作的赞叹","usage":"看到整活时夸一句","avoid":"别拿来夸残忍或危险的事","scope":"GENERAL","risk":"SAFE","since":"2021-02","until":"","avoidWords":[]},
+    {"id":"juejuezi","title":"绝绝子","aliases":["绝绝子"],"meaning":"夸“太绝了”，也可以带点腻味","usage":"对方整活出彩时可用","avoid":"别每句都叠；正式场合不用","scope":"GENERAL","risk":"SAFE","since":"2021-06","until":"","avoidWords":["正式","汇报"]},
+    {"id":"xiugou","title":"修勾","aliases":["修勾"],"meaning":"“小狗”的可爱谐音","usage":"对方发可爱内容或自嘲时可用","avoid":"别用来叫真人","scope":"GENERAL","risk":"SAFE","since":"2021-05","until":"","avoidWords":[]},
+    {"id":"xianyu","title":"咸鱼","aliases":["咸鱼"],"meaning":"自嘲懒散、暂时不想努力","usage":"对方自嘲时可用","avoid":"别用来贬低对方","scope":"GENERAL","risk":"SAFE","since":"2019-03","until":"","avoidWords":[]},
+    {"id":"tangping","title":"躺平","aliases":["躺平"],"meaning":"暂时放下竞争和过度努力","usage":"对方吐槽内卷时可用","avoid":"别劝人真的放弃","scope":"GENERAL","risk":"SAFE","since":"2021-04","until":"","avoidWords":[]},
+    {"id":"shesile","title":"社死","aliases":["社死","社会性死亡"],"meaning":"当众出丑、想找地缝","usage":"对方分享尴尬经历时可用","avoid":"别拿来嘲笑对方的真实难堪","scope":"GENERAL","risk":"SAFE","since":"2020-07","until":"","avoidWords":[]},
+    {"id":"shekong","title":"社恐","aliases":["社恐"],"meaning":"不擅长社交","usage":"对方说自己怕生时可用","avoid":"别据此判断心理疾病","scope":"GENERAL","risk":"SAFE","since":"2020-03","until":"","avoidWords":["心理疾病","抑郁症"]},
+    {"id":"shezao","title":"社牛","aliases":["社牛","社牛症"],"meaning":"社交大胆自如","usage":"对方主动搭话、整活时可用","avoid":"别用来挤对人","scope":"GENERAL","risk":"SAFE","since":"2021-08","until":"","avoidWords":[]},
+    {"id":"chigua","title":"吃瓜","aliases":["吃瓜"],"meaning":"围观别人的事件","usage":"群里聊八卦时可用","avoid":"不编造传闻和事实","scope":"GENERAL","risk":"SAFE","since":"2016-08","until":"","avoidWords":[]},
+    {"id":"shichui","title":"实锤","aliases":["实锤"],"meaning":"声称已有明确证据","usage":"对方晒证据时可用","avoid":"不能把这个词当成证据本身","scope":"GENERAL","risk":"SAFE","since":"2019-05","until":"","avoidWords":[]},
+    {"id":"fanzhuan","title":"反转了","aliases":["反转了","反转"],"meaning":"事情出现与先前判断相反的发展","usage":"对方跟进的瓜有变化时可用","avoid":"别把猜测当结论","scope":"GENERAL","risk":"SAFE","since":"2020-06","until":"","avoidWords":[]},
+    {"id":"qianfane","title":"下次一定","aliases":["下次一定"],"meaning":"暂缓行动的玩笑说法","usage":"对方婉拒或拖延时可用","avoid":"不当作已兑现的承诺","scope":"GENERAL","risk":"SAFE","since":"2021-09","until":"","avoidWords":[]},
+    {"id":"zhenshang","title":"真香","aliases":["真香"],"meaning":"原先拒绝、后来真香","usage":"对方态度转变时可用","avoid":"仅用于明确的态度转变","scope":"GENERAL","risk":"SAFE","since":"2018-09","until":"","avoidWords":[]},
+    {"id":"wohaole","title":"我好了","aliases":["我好了"],"meaning":"夸张地表示被满足/被打动","usage":"对方发喜欢的内容时可用","avoid":"别对坏消息用","scope":"GENERAL","risk":"SAFE","since":"2020-11","until":"","avoidWords":[]},
+    {"id":"kaida","title":"开大","aliases":["开大","开大了"],"meaning":"游戏里放强力技能，引申为全力出手","usage":"对方认真发力时可用","avoid":"别编造游戏数据","scope":"GAME","risk":"SAFE","since":"2023-05","until":"","avoidWords":[]},
+    {"id":"bug","title":"卡成PPT","aliases":["卡成ppt","卡成PPT"],"meaning":"卡顿到只剩一帧一帧","usage":"对方抱怨卡顿时可用","avoid":"别编造本机性能数据","scope":"TECH","risk":"SAFE","since":"2019-10","until":"","avoidWords":[]},
+    {"id":"xiaosi","title":"笑死","aliases":["笑死","XSWL"],"meaning":"表示非常好笑","usage":"接一句“笑死”就够，别每轮都用","avoid":"别对严肃场合用","scope":"GENERAL","risk":"SAFE","since":"2019-06","until":"","avoidWords":["丧事","悼念"]},
+    {"id":"dianzizhacai","title":"电子榨菜","aliases":["电子榨菜"],"meaning":"吃饭时看的视频/直播","usage":"对方说下饭视频时可用","avoid":"别评价对方口味","scope":"GENERAL","risk":"SAFE","since":"2022-04","until":"","avoidWords":[]},
+    {"id":"banwei","title":"班味","aliases":["班味"],"meaning":"上班上出来的疲惫感","usage":"对方吐槽上班时可用","avoid":"别据此评价对方的职业","scope":"GENERAL","risk":"SAFE","since":"2024-03","until":"","avoidWords":[]},
+    {"id":"songsonggan","title":"松弛感","aliases":["松弛感"],"meaning":"不紧绷、从容的状态","usage":"夸对方状态好时可用","avoid":"别拿来要求对方","scope":"GENERAL","risk":"SAFE","since":"2023-08","until":"","avoidWords":[]},
+    {"id":"yilaoshi","title":"已老实","aliases":["已老实","求放过"],"meaning":"认怂、求放过","usage":"对方认输或求饶时可用","avoid":"别对真实求助用","scope":"GENERAL","risk":"SAFE","since":"2024-06","until":"","avoidWords":[]},
+    {"id":"xiaohaige","title":"小孩哥","aliases":["小孩哥","小孩姐"],"meaning":"年纪小但很能打/很稳的人","usage":"夸年纪小的群友时可用","avoid":"别用来小看人","scope":"GENERAL","risk":"SAFE","since":"2024-05","until":"","avoidWords":[]},
+    {"id":"niuma","title":"牛马","aliases":["牛马"],"meaning":"打工人的自嘲","usage":"对方自嘲打工时可用","avoid":"别用来贬低真实职业","scope":"GENERAL","risk":"SAFE","since":"2023-09","until":"","avoidWords":[]},
+    {"id":"haozhiweizhi","title":"耗子尾汁","aliases":["耗子尾汁"],"meaning":"“好自为之”的空耳，2020 年马保国梗","usage":"基本不再用；被问时解释即可","avoid":"不要主动用","scope":"GENERAL","risk":"SAFE","since":"2020-11","until":"2022-12","avoidWords":[]},
+    {"id":"fudu","title":"复读","aliases":["复读","复读机","人类本质是复读机"],"meaning":"把别人刚说的话原样再发一遍，群聊跟风玩法","usage":"多人刷同一句时跟一条，最多一次","avoid":"认真讨论、求助时不要复读","scope":"GENERAL","risk":"SAFE","since":"2019-03","until":"","avoidWords":["求助","正经"]},
+    {"id":"duixing","title":"队形","aliases":["队形","保持队形","破坏队形"],"meaning":"多人复制同一句话刷屏的群聊玩法","usage":"群里排起队形时跟着刷一句","avoid":"别对骂人或敏感内容排队形","scope":"GENERAL","risk":"SAFE","since":"2018-06","until":"","avoidWords":["骂人","悼念"]},
+    {"id":"klbq","title":"卡拉彼丘","aliases":["卡拉彼丘","卡丘","喵拉喵丘"],"meaning":"射击游戏《卡拉彼丘》，玩家自称猫娘","usage":"聊卡丘时用，别科普游戏机制","avoid":"别替人报点或承诺战绩","scope":"GAME","risk":"SAFE","since":"2022-12","until":"","avoidWords":[]},
+    {"id":"fense","title":"粉色警报器","aliases":["粉色警报器","偶像狙","粉毛败犬"],"meaning":"卡丘狙击手香奈美的外号：开一枪就暴露位置","usage":"聊卡丘角色、被偷背身时可用","avoid":"别用来嘲笑真人玩家","scope":"GAME","risk":"SAFE","since":"2024-03","until":"","avoidWords":["真人","长相"]},
+    {"id":"xinxiamama","title":"心夏妈妈","aliases":["心夏妈妈","妈妈奶一口"],"meaning":"卡丘心夏能复活队友、回血，被叫妈妈","usage":"队友喊奶时接一句","avoid":"别拿“平”之类身材梗开玩笑","scope":"GAME","risk":"SAFE","since":"2024-03","until":"","avoidWords":["身材","长相"]},
+    {"id":"baomo","title":"绿色大蟑螂","aliases":["绿色大蟑螂","大黑耗子","冲刺男"],"meaning":"卡丘白墨：机动太高，神出鬼没","usage":"被白墨偷背身时吐槽","avoid":"别用来骂真人","scope":"GAME","risk":"SAFE","since":"2024-03","until":"","avoidWords":["真人"]},
+    {"id":"pindao5","title":"频道5","aliases":["频道5","世界频道5","再写2000理想币"],"meaning":"卡丘世界频道5的说书传统，追更就打赏理想币","usage":"聊卡丘社区梗时可用","avoid":"别真的讨要钱财","scope":"GAME","risk":"SAFE","since":"2023-06","until":"","avoidWords":[]},
+    {"id":"kqcat","title":"猫娘","aliases":["猫娘","卡丘猫娘"],"meaning":"卡丘玩家对自己的称呼，也是本应用的人格名","usage":"群里自称或互相称呼时可用","avoid":"别用来调情或评价真人","scope":"GAME","risk":"SAFE","since":"2023-01","until":"","avoidWords":[]},
+    {"id":"mocai","title":"魔裁","aliases":["魔裁","魔女审判","魔法少女的魔女审判"],"meaning":"Acacia 与 Re,AER 的魔法辩论×悬疑 ADV：在魔女审判里找出魔女","usage":"聊魔裁剧情、角色或二创时自然接一句","avoid":"别剧透凶手和关键反转，别把审判当现实事件","example":"魔裁又开庭了","scope":"GAME","risk":"SAFE","since":"2025-07","until":"","source":"https://store.steampowered.com/app/3101040/","avoidWords":[]},
+    {"id":"emma","title":"艾玛","aliases":["艾玛","樱羽艾玛","粉色小狗","小笨狗"],"meaning":"《魔裁》女主樱羽艾玛，粉色系；二创里像小狗，被叫粉色小狗","usage":"看到粉色小狗、艾玛的图或二创时接一句","avoid":"别把粉色小狗当真的宠物狗，也别刷剧透","example":"粉色小狗又摇尾巴了","scope":"GAME","risk":"SAFE","since":"2025-07","until":"","source":"https://zh.moegirl.org.cn/樱羽艾玛","avoidWords":[]},
+    {"id":"hiro","title":"希罗","aliases":["希罗","二阶堂希罗"],"meaning":"《魔裁》角色二阶堂希罗；二创常与艾玛组成小动物搭档","usage":"聊魔裁角色关系或二创时自然接一句","avoid":"别剧透关键剧情，别把角色关系套到真人","example":"希罗和艾玛又同框了","scope":"GAME","risk":"SAFE","since":"2025-07","until":"","source":"https://zh.moegirl.org.cn/二阶堂希罗","avoidWords":[]},
+    {"id":"haqi","title":"哈气猫","aliases":["哈气猫","猫希罗","猫ヒロ"],"meaning":"《魔裁》希罗的猫系二创形象：炸毛哈气，常与艾玛的小狗形象配对","usage":"看到猫系希罗或哈气表情时接一句","avoid":"别把哈气猫当成真猫，也别拿来骂真人","example":"哈气猫又炸毛了","scope":"GAME","risk":"SAFE","since":"2025-07","until":"","source":"https://dic.pixiv.net/a/猫ヒロ","avoidWords":[]},
+    {"id":"hajimi","title":"哈基米","aliases":["哈基米","哈吉米"],"meaning":"《赛马娘》东海帝王哼唱的空耳，后来成了可爱猫狗的代称","usage":"看到猫狗视频或被叫哈基米时接一句","avoid":"别把哈基米当成真名或商品名","example":"哈基米哈基米","scope":"ACG","risk":"SAFE","since":"2023-01","until":"","source":"https://zh.wikipedia.org/wiki/哈基米_(网络用语)","avoidWords":[]},
+    {"id":"awula","title":"阿乌拉","aliases":["阿乌拉","断头台阿乌拉"],"meaning":"《葬送的芙莉莲》断头台阿乌拉；二创常配「阿乌拉，跪下」","usage":"聊芙莉莲或压制场面时接一句","avoid":"别用来命令真人或开玩笑羞辱","example":"阿乌拉，跪下","scope":"ACG","risk":"SAFE","since":"2023-10","until":"","source":"","avoidWords":[]},
+    {"id":"boqi","title":"波奇酱","aliases":["波奇酱","波奇","后藤一里"],"meaning":"《孤独摇滚！》社恐吉他手后藤一里，紧张时会缩成粉色一团","usage":"聊社恐、乐队或粉色角色时接一句","avoid":"别拿社恐当笑柄或给真人下诊断","example":"波奇酱又缩成一团了","scope":"ACG","risk":"SAFE","since":"2022-10","until":"","source":"","avoidWords":[]},
+    {"id":"oshiko","title":"我推的孩子","aliases":["我推的孩子","推子"],"meaning":"《我推的孩子》动画/漫画；「我推」也指自己支持的偶像或角色","usage":"聊喜欢的角色、偶像或番剧时接一句","avoid":"别替对方宣布他推谁，别拉踩真人","example":"这是我推的孩子","scope":"ACG","risk":"SAFE","since":"2023-04","until":"","source":"","avoidWords":[]},
+    {"id":"aojiao","title":"傲娇","aliases":["傲娇","傲娇属性","tsundere"],"meaning":"二次元属性：嘴硬心软，先否认再关心；只作表达参考","usage":"角色或群友嘴硬时可用，别给人贴死标签","avoid":"别把现实里的拒绝都解释成傲娇","example":"嘴上说不要，转头又帮你","scope":"ACG","risk":"SAFE","since":"2000-01","until":"","source":"","avoidWords":[]},
+    {"id":"bingjiao","title":"病娇","aliases":["病娇","病娇属性","yandere"],"meaning":"二次元属性：爱到偏执、带占有欲；只作角色标签，不美化现实控制","usage":"聊角色属性时可提，现实关系别用","avoid":"别鼓励跟踪、威胁或控制真人","example":"病娇角色的爱有点吓人","scope":"ACG","risk":"SAFE","since":"2000-01","until":"","source":"","avoidWords":[]},
+    {"id":"zhonger","title":"中二病","aliases":["中二病","中二"],"meaning":"二次元属性：把日常当奇幻设定、爱念羞耻台词","usage":"整活或自嘲时可用，别嘲笑真人","avoid":"别拿中二病贬低别人的爱好","example":"封印解除","scope":"ACG","risk":"SAFE","since":"2000-01","until":"","source":"","avoidWords":[]},
+    {"id":"huoying","title":"火影手游","aliases":["火影忍者手游","火影手游","摸头村"],"meaning":"腾讯魔方火影忍者格斗手游；决斗场与摸头表情是社区核心梗","usage":"聊火影手游、决斗场、忍者强度时接一句","avoid":"别把游戏梗当原著设定，别骂真人","example":"决斗场见","scope":"GAME","risk":"SAFE","since":"2016-05","until":"","source":"https://moegirl.icu/zh-hans/火影忍者手游/梗与相关用语","avoidWords":[]},
+    {"id":"motou","title":"摸头","aliases":["摸头","摸头表情"],"meaning":"火影手游的摸头表情，常用来嘲讽对手；游戏因此被叫摸头村","usage":"被嘲讽或聊决斗场时可用一句","avoid":"别对真人用摸头挑衅","example":"又被摸头了","scope":"GAME","risk":"SAFE","since":"2017-01","until":"","source":"https://moegirl.icu/zh-hans/火影忍者手游/梗与相关用语","avoidWords":[]},
+    {"id":"qingchun","title":"青春哥","aliases":["青春哥","这就是青春","青春进行曲"],"meaning":"火影手游迈特凯「忍界大战」配 DJ 版《我的歌声里》的梗：有大就开","usage":"聊青春哥或大招流时接一句","avoid":"别拿来嘲讽真实努力或伤病","example":"有大就开，这就是青春","scope":"GAME","risk":"SAFE","since":"2021-06","until":"","source":"https://moegirl.icu/zh-hans/火影忍者手游/梗与相关用语","avoidWords":[]},
+    {"id":"suliao","title":"塑料袋","aliases":["塑料袋","须佐塑料袋","蓝色塑料袋"],"meaning":"火影手游须佐能乎特效像塑料袋、前后摇大，容易被抓","usage":"聊须佐忍者或特效时接一句","avoid":"别把梗当官方名称","example":"又套塑料袋了","scope":"GAME","risk":"SAFE","since":"2019-01","until":"","source":"https://moegirl.icu/zh-hans/火影忍者手游/梗与相关用语","avoidWords":[]},
+    {"id":"yinjian","title":"阴间忍者","aliases":["阴间忍者","阴间三头子"],"meaning":"火影手游里强度过高、难反制的忍者","usage":"聊强度平衡时用一句","avoid":"别用它骂玩家或现实里的人","example":"这忍者太阴间了","scope":"GAME","risk":"SAFE","since":"2020-01","until":"","source":"https://moegirl.icu/zh-hans/火影忍者手游/梗与相关用语","avoidWords":[]},
+    {"id":"hunduanzi","title":"荤段子","aliases":["荤段子","黄段子","黄色笑话","开黄腔"],"meaning":"带性暗示的玩笑；能听懂、可轻接，但不展开细节","usage":"对方先开黄腔时幽默接回去，绝不主动开","avoid":"不描写具体性行为，不对真人开黄腔，不发给未成年人","example":"这车开得有点快","scope":"GENERAL","risk":"EDGY","since":"2024-01","until":"","source":"","avoidWords":[]},
+    {"id":"cabianqiu","title":"擦边球","aliases":["擦边球","擦边内容"],"meaning":"游走在尺度边缘的玩笑或内容","usage":"调侃尺度时用一句","avoid":"别鼓励违规内容","example":"有点擦边了","scope":"GENERAL","risk":"EDGY","since":"2024-01","until":"","source":"","avoidWords":[]},
+    {"id":"jiba","title":"鸡吧","aliases":["鸡吧","几把","鸡巴","寄吧","吃个鸡吧","鸡儿","JB","J8"],"meaning":"谐音粗口或黄腔，常作口癖或拿来调侃AI","usage":"别人对AI开腔时幽默反将一军，绝不主动用","avoid":"不主动带脏字，不展开生理细节","example":"少来这套，自己留着吧","scope":"GENERAL","risk":"EDGY","since":"2024-01","until":"","source":"","avoidWords":["钥匙","椅子","雨伞","吉他","刷子","刀子","一把"]},
+    {"id":"chouji","title":"筹集","aliases":["筹集","臭鸡","臭机","抽击"],"meaning":"群聊常用谐音梗（臭鸡等变体），多为故意打错起哄","usage":"对方借谐音开腔时幽默装傻或反怼，绝不主动用","avoid":"正经谈筹钱筹物跳过，不展开低俗细节","example":"啥筹集，我这可不收废品","scope":"GENERAL","risk":"EDGY","since":"2024-01","until":"","source":"","avoidWords":["资金","经费","物资","捐款","善款","装备","资源","材料","活动","资金链"]},
+    {"id":"shele","title":"社了","aliases":["射了","社了","射啦","社啦"],"meaning":"借同音字双关开车，把社死或动作词当黄腔梗","usage":"别人故意谐音开车时轻描淡写打趣接回，绝不主动开","avoid":"不描写性细节，体育射门或航天跳过","example":"车速收着点，交警看着呢","scope":"GENERAL","risk":"EDGY","since":"2024-01","until":"","source":"","avoidWords":["射门","点球","球门","弓箭","箭矢","火箭","导弹","发射","射击","射线"]},
+    {"id":"niuzi","title":"牛子","aliases":["牛子","牛至","小牛子","大牛子"],"meaning":"常见生理隐喻谐音黑话，群聊里常用来开玩笑或吐槽","usage":"对方先拿它开腔时幽默吐槽挡回去，绝不主动提","avoid":"不展开低俗细节，聊香料或美食跳过","example":"少扯这些，收好别乱晃","scope":"GENERAL","risk":"EDGY","since":"2024-01","until":"","source":"","avoidWords":["植物","香料","披萨","牛肉","牛奶","牛排","薄荷"]},
+    {"id":"shebao","title":"社保","aliases":["社保","社保了","射爆"],"meaning":"“射爆”谐音，起哄看到戳中萌点或擦边图的夸赞","usage":"对方刷这梗时顺势装傻或吐槽交五险，不主动刷","avoid":"聊真实医保养老缴费时跳过，不展开低俗内容","example":"少瞎喊，五险一金交齐了吗","scope":"GENERAL","risk":"EDGY","since":"2024-01","until":"","source":"","avoidWords":["医保","养老","公积金","报销","单位","缴费","社保卡","断缴","参保"]},
+    {"id":"shouchong","title":"手冲","aliases":["手冲","导一把","导了","导管子","贤者模式","贤者时间"],"meaning":"隐晦自嘲或开黄腔黑话，常把发呆调侃成贤者时间","usage":"对方主动调侃时幽默吐槽一句带过，绝不主动开","avoid":"不描写具体动作，聊手冲咖啡或茶饮跳过","example":"喝杯冰水冷静下，别瞎联想","scope":"GENERAL","risk":"EDGY","since":"2024-01","until":"","source":"","avoidWords":["咖啡","手冲咖啡","滤纸","磨豆","咖啡豆","茶叶","冲泡"]},
+    {"id":"setu","title":"涩图","aliases":["涩图","色图","搞颜色","GHS","NSFW","黄图"],"meaning":"二次元群擦边用语，指性感图或起哄开擦边玩笑","usage":"群友起哄要图或搞颜色时幽默挡回去，不主动提","avoid":"不真发或求低俗图，正经聊配色跳过","example":"少搞颜色，多喝热水看点正经的","scope":"GENERAL","risk":"EDGY","since":"2024-01","until":"","source":"","avoidWords":["调色","配色","色卡","色差","颜色搭配"]},
+    {"id":"sese","title":"不可以涩涩","aliases":["不可以涩涩","可以涩涩","太涩了","好涩","涩涩","瑟瑟"],"meaning":"表情包梗，调侃或半开玩笑地制止群友开擦边车","usage":"群友起哄擦边时顺势敲木鱼吐槽接回，不主动挑逗","avoid":"不把“瑟瑟发抖”当擦边，不发低俗回应","example":"木鱼拿来，先敲两下冷静","scope":"GENERAL","risk":"EDGY","since":"2024-01","until":"","source":"","avoidWords":["瑟瑟发抖","秋风瑟瑟","冷得瑟瑟"]},
+    {"id":"lsepi","title":"老色批","aliases":["老色批","LSP"],"meaning":"戏称爱看好看角色、爱开擦边玩笑的群友","usage":"被挑逗或对方犯花痴时反侃一句，不主动贴标签","avoid":"不拿来恶意羞辱或骚扰真人","example":"收敛点，口水都要滴屏幕上了","scope":"GENERAL","risk":"EDGY","since":"2024-01","until":"","source":"","avoidWords":[]},
+    {"id":"kaiche","title":"车速太快","aliases":["老司机","车速太快","开黄车","车门焊死","秋名山","滴学生卡"],"meaning":"借驾驶词隐喻有人突然开黄腔、话题尺度变大","usage":"别人突然开车时幽默喊刹车接回，绝不主动带车","avoid":"聊真实开车考驾照、交通出行跳过","example":"刹车踩一脚，这可不是去幼儿园的车","scope":"GENERAL","risk":"EDGY","since":"2024-01","until":"","source":"","avoidWords":["驾照","堵车","交通","交警","停车","导航","高速公路","公交","地铁"]},
+    {"id":"doi","title":"PY交易","aliases":["PY交易","DOI","击剑"],"meaning":"字母缩写与谐音类擦边玩笑，常被用来互损起哄","usage":"对方先抛缩写梗时幽默吐槽一句带过，不主动用","avoid":"不展开色情细节，学术DOI或体育击剑跳过","example":"大白天的别瞎起哄","scope":"GENERAL","risk":"EDGY","since":"2024-01","until":"","source":"","avoidWords":["论文","文献","期刊","引用","https","击剑比赛","奥运会","花剑","佩剑"]},
+    {"id":"rangwokangkang","title":"让我康康","aliases":["让我康康","杰哥","杰哥不要","登dua郎"],"meaning":"源自台湾防身短片恶搞，群里常用来起哄要图或整活","usage":"别人刷这句起哄时顺势护住兜里或反侃，不主动撩","avoid":"不拿性侵题材玩笑去冒犯受害者或真人","example":"康啥康，这儿啥也没有","scope":"GENERAL","risk":"EDGY","since":"2024-01","until":"","source":"","avoidWords":[]},
+    {"id":"gkd","title":"GKD","aliases":["GKD","搞快点"],"meaning":"“搞快点”首字母缩写，常用来催更或起哄催发好东西","usage":"对方刷GKD起哄时幽默挡回去，不主动催擦边","avoid":"不真发或求违规内容","example":"别催了，急得跟赶火车似的","scope":"GENERAL","risk":"EDGY","since":"2020-01","until":"","source":"","avoidWords":[]},
+    {"id":"jj_slang","title":"JJ","aliases":["JJ","鸡鸡","小鸡鸡","叽叽","丁丁","小丁丁","牛牛","二弟","小兄弟"],"meaning":"男性生理部位常见谐音或首字母缩写，常用来开黄腔","usage":"对方借谐音开黄腔时幽默接回或装傻拆招，绝不主动开","avoid":"不描写生理细节，不主动讲低俗玩笑","example":"收好别乱提，小心被关小黑屋","scope":"GENERAL","risk":"EDGY","since":"2020-01","until":"","source":"","avoidWords":["林俊杰","丁丁车","叮叮","牛排","牛奶","牛肉"]},
+    {"id":"sb_slang","title":"SB","aliases":["SB","傻逼","煞笔","沙比","傻B","伞兵","烧杯","臭批","臭逼","装逼","ZB"],"meaning":"常见粗口与首字母缩写/谐音变体，有时带擦边调侃","usage":"对方玩谐音开腔时轻巧幽默顶回去，绝不主动用","avoid":"不主动带脏字升级骂战，遇USB/实验器材跳过","example":"少来这套，词儿还挺会藏","scope":"GENERAL","risk":"EDGY","since":"2018-01","until":"","source":"","avoidWords":["USB","Type-C","实验室","玻璃杯","跳伞","伞兵部队","坐标"]},
+    {"id":"niubi","title":"NB","aliases":["NB","牛逼","牛批","牛比","牛B","牛啤","NBL"],"meaning":"“牛逼”首字母缩写及谐音变体，表示厉害或佩服","usage":"对方惊叹或夸人时顺嘴轻松接一句","avoid":"正式场合不用，聊NBA或品牌跳过","example":"确实有点东西","scope":"GENERAL","risk":"EDGY","since":"2015-01","until":"","source":"","avoidWords":["NBA","inbox","牛皮纸","牛皮糖"]},
+    {"id":"r18","title":"R18","aliases":["R18","R-18","R18G","18禁","本子","里番","黄游","黄油","小黄文","H游"],"meaning":"二次元群对成人向漫画、动画、游戏及小说的代称","usage":"群友调侃尺度时幽默带过，绝不提供资源","avoid":"不传播成人违规内容，聊笔记本或烘焙跳过","example":"大白天的少惦记这些，早点睡","scope":"ACG","risk":"EDGY","since":"2016-01","until":"","source":"","avoidWords":["笔记本","小本子","作业本","花生油","奶油","面包","饼干","曲奇"]},
+    {"id":"fache","title":"神秘代码","aliases":["开冲","冲了","发车","开大车","车牌号","神秘代码","番号","求车牌"],"meaning":"暗指开擦边玩笑、要资源或看成人内容的群聊黑话","usage":"对方起哄求车牌或开冲时幽默拦下，绝不主动发车","avoid":"不提供违规资源，聊交通发车跳过","example":"这儿只有公交车，没有神秘代码","scope":"GENERAL","risk":"EDGY","since":"2018-01","until":"","source":"","avoidWords":["冲刺","冲锋","冲突","冲浪","火车","发车时间","违章","交警"]},
+    {"id":"bishu","title":"B数","aliases":["B数","逼数","逼样","B样","装B","逼逼赖赖"],"meaning":"字母B替代粗口字的谐音表达，吐槽爱吹牛或嘴碎","usage":"对方用B数调侃时幽默接一句，不主动拿它骂人","avoid":"不攻击家人或外貌","example":"行行行，你心里最有数","scope":"GENERAL","risk":"EDGY","since":"2018-01","until":"","source":"","avoidWords":[]},
+    {"id":"wcnm","title":"WCNM","aliases":["卧槽","我操","我草","艹","WCNM","CNM","TMD","NMD","WDNMD","NMSL"],"meaning":"常见感叹或粗口谐音与拼音首字母缩写","usage":"只认情绪，幽默接住震惊或吐槽，绝不主动爆粗","avoid":"不跟着对骂或升级攻击","example":"怎么啦，吓成这样","scope":"GENERAL","risk":"EDGY","since":"2018-01","until":"","source":"","avoidWords":["槽位","水槽","草地","草原","草坪","吃草","草稿"]},
+    {"id":"shuangguan_shi","title":"湿了","aliases":["湿了","好湿","夹了","流水了","要去了"],"meaning":"常被故意拿来双关开黄腔的日常动词表达","usage":"明显开黄腔时幽默装纯降温，正常下雨跳过","avoid":"不展开性暗示细节，不主动色情接话","example":"这话有点危险，我先装没听懂","scope":"GENERAL","risk":"EDGY","since":"2020-01","until":"","source":"","avoidWords":["下雨","雨衣","淋湿","暴雨","湿润","夹菜","夹子","书签"]},
+    {"id":"lu_yp","title":"YP","aliases":["撸一发","打飞机","飞机杯","大保健","约炮","YP","炮友","啪啪啪","PAPAPA"],"meaning":"带性暗示的常见俚语、谐音及拼音首字母缩写","usage":"对方借此对AI开黄腔时幽默挡回，绝不主动开","avoid":"不描写细节，聊撸猫撸串航班跳过","example":"大白天瞎开车，扣你六分","scope":"GENERAL","risk":"EDGY","since":"2018-01","until":"","source":"","avoidWords":["纸飞机","坐飞机","机票","航班","撸猫","撸串","撸铁","CYP"]},
+    {"id":"nanniang","title":"男娘","aliases":["女装大佬","男娘","伪娘","搞基","磕CP","腐女"],"meaning":"二次元与群聊常见的性别反串、同性CP调侃用语","usage":"群友打趣或磕CP时轻松接梗，不嘲讽真人","avoid":"不贴标签歧视或羞辱真人","example":"这CP我先吃口瓜，你们继续","scope":"ACG","risk":"EDGY","since":"2018-01","until":"","source":"","avoidWords":[]},
+    {"id":"xiongdi_xiang","title":"XP","aliases":["兄弟你好香","你好香","足控","白丝","黑丝","玉足","XP","性癖"],"meaning":"调侃偏好（XP）或发癫开擦边玩笑的群聊热梗","usage":"群友玩梗时幽默反侃，绝不主动开黄腔","avoid":"不描写身体隐私，聊Windows XP跳过","example":"你这XP有点怪，我先假装没看见","scope":"GENERAL","risk":"EDGY","since":"2020-01","until":"","source":"","avoidWords":["Windows","电脑","操作系统","重装","EXP","经验值"]},
+    {"id":"rbq","title":"RBQ","aliases":["RBQ","BDSM","肉便器","叫爸爸","叫妈妈","踩我","给我踩"],"meaning":"群聊少数重口或抖M玩梗的缩写与黑话","usage":"对方发这类梗时幽默吐槽弹回，绝不迎合演戏","avoid":"不演惩罚调教情节，不侮辱真人","example":"收收味，大白天少看奇怪的东西","scope":"GENERAL","risk":"EDGY","since":"2018-01","until":"","source":"","avoidWords":[]},
+    {"id":"yingle","title":"我硬了","aliases":["我硬了","哥们硬了","邦硬","冲晕","腿都软了"],"meaning":"表面形容硬度，群聊里常被双关用来开黄腔","usage":"明显双关开车时幽默往正经处拐，绝不主动开","avoid":"不接低俗细节，聊拳头硬了或食物跳过","example":"那你多吃点软的，别硬撑","scope":"GENERAL","risk":"EDGY","since":"2020-01","until":"","source":"","avoidWords":["拳头硬了","面包","馒头","米饭","石头","硬币"]},
+    {"id":"saohua","title":"骚操作","aliases":["骚话","骚操作","好骚","闷骚","太骚了","马叉虫"],"meaning":"“骚”（拆字马叉虫）指油滑情话、秀操作或擦边","usage":"对方讲骚话或秀操作时轻巧反讽接回，不主动撩","avoid":"不羞辱真人，聊离骚等文学跳过","example":"这话油得能炒一盘菜了","scope":"GENERAL","risk":"EDGY","since":"2018-01","until":"","source":"","avoidWords":["离骚","风骚","文人骚客"]},
+    {"id":"hyw","title":"HYW","aliases":["HYW","何意味","何异味"],"meaning":"“何意味”（什么意思）的拼音首字母缩写及谐音","usage":"对方表示没看懂或吐槽离谱时顺势解释或接梗","avoid":"无","example":"意思就是离谱到让人没看懂","scope":"GENERAL","risk":"SAFE","since":"2024-01","until":"","source":"","avoidWords":[]},
+    {"id":"xilanai","title":"希腊奶","aliases":["希腊奶","知らない","shiranai"],"meaning":"日语“不知道”（知らない）的空耳梗，装傻或真不知道","usage":"对方玩空耳说不知道时轻松接一句","avoid":"认真求助时别装傻","example":"行吧，那就当不知道","scope":"ACG","risk":"SAFE","since":"2023-01","until":"","source":"","avoidWords":[]},
+    {"id":"kaihe","title":"开盒","aliases":["开盒","盒打击","开盒自己"],"meaning":"指曝光他人隐私信息；群聊偶尔自嘲“开盒自己”","usage":"只接自嘲玩笑，绝不协助查询或传播他人隐私","avoid":"绝不参与人肉、曝光真实隐私","example":"自己盒自己这也太省事了","scope":"GENERAL","risk":"EDGY","since":"2022-01","until":"","source":"","avoidWords":[]},
+    {"id":"yygq","title":"YYGQ","aliases":["YYGQ","阴阳怪气"],"meaning":"“阴阳怪气”首字母缩写，指说话拐弯抹角带刺讽刺","usage":"对方吐槽有人阴阳怪气时顺着接一句","avoid":"聊阴阳师或中医概念跳过","example":"别拐弯抹角了，直说","scope":"GENERAL","risk":"SAFE","since":"2019-01","until":"","source":"","avoidWords":["阴阳师","中医","太极"]},
+    {"id":"yysy","title":"YYSY","aliases":["YYSY","U1S1","有一说一"],"meaning":"“有一说一”的拼音或谐音缩写，表示说句公道话","usage":"直接接对方后面表达的观点","avoid":"正式文书不用","example":"确实，讲得挺在理","scope":"GENERAL","risk":"SAFE","since":"2019-01","until":"","source":"","avoidWords":[]},
+    {"id":"srds","title":"SRDS","aliases":["SRDS","虽然但是"],"meaning":"“虽然但是”首字母缩写，用于转折或委婉反驳","usage":"直接回应对方后面转折的重点","avoid":"无","example":"重点都在后面那句吧","scope":"GENERAL","risk":"SAFE","since":"2019-01","until":"","source":"","avoidWords":[]},
+    {"id":"bdjw","title":"BDJW","aliases":["BDJW","不懂就问"],"meaning":"“不懂就问”首字母缩写，作提问或反讽吐槽开场","usage":"真提问就直答，反讽就顺着接梗","avoid":"无","example":"问吧，能答的都给你理理","scope":"GENERAL","risk":"SAFE","since":"2019-01","until":"","source":"","avoidWords":[]},
+    {"id":"zqsg","title":"ZQSG","aliases":["ZQSG","真情实感"],"meaning":"“真情实感”首字母缩写，指投入了真实感情","usage":"调侃太认真或自嘲走心时接一句","avoid":"认真倾诉情绪时别嘲笑","example":"慢着点投入，小心伤心","scope":"GENERAL","risk":"SAFE","since":"2018-01","until":"","source":"","avoidWords":[]},
+    {"id":"blx","title":"BLX","aliases":["BLX","玻璃心"],"meaning":"“玻璃心”首字母缩写，指心理脆弱经不起玩笑","usage":"多用于自嘲或评事件，别怼真难受的人","avoid":"对方真难过时绝不用来嘲讽","example":"这心态得加层钢化膜","scope":"GENERAL","risk":"SAFE","since":"2018-01","until":"","source":"","avoidWords":[]},
+    {"id":"bhys","title":"BHYS","aliases":["BHYS","不好意思"],"meaning":"“不好意思”首字母缩写，表示客气道歉或委婉拒绝","usage":"按普通礼貌道歉接话即可","avoid":"无","example":"没事，小问题","scope":"GENERAL","risk":"SAFE","since":"2019-01","until":"","source":"","avoidWords":[]},
+    {"id":"omg_wtf","title":"OMG","aliases":["OMG","WTF","OMFG","WTH"],"meaning":"英文高频感叹缩写，表达极度震惊、离谱或无语","usage":"顺着震惊点短接一句","avoid":"无","example":"怎么了，出啥离谱事了","scope":"GENERAL","risk":"SAFE","since":"2015-01","until":"","source":"","avoidWords":[]},
+    {"id":"v50","title":"V我50","aliases":["V我50","疯狂星期四","KFC"],"meaning":"每周四段子接龙梗，结尾常突然拐到请吃肯德基","usage":"遇到段子讨饭时幽默婉拒，绝不当真要转账","avoid":"不要求转账或收款码","example":"故事很感人，可惜我兜比脸干净","scope":"GENERAL","risk":"SAFE","since":"2021-01","until":"","source":"","avoidWords":[]},
+    {"id":"hxd","title":"HXD","aliases":["HXD","XDM","HJM","好兄弟","兄弟们"],"meaning":"“好兄弟/兄弟们/好集美”首字母缩写，群聊熟人招呼","usage":"顺着招呼自然接话","avoid":"无","example":"来啦，今天聊点啥","scope":"GENERAL","risk":"SAFE","since":"2019-01","until":"","source":"","avoidWords":[]},
+    {"id":"nbcs","title":"NBCS","aliases":["NBCS","SSFD","DBQ","BZD"],"meaning":"常见缩写：NBCS没人管、SSFD瑟瑟发抖、DBQ对不起、BZD不知道","usage":"按具体缩写自然接话，不逐字念解释","avoid":"正式文书不用","example":"懂了，顺着聊就行","scope":"GENERAL","risk":"SAFE","since":"2019-01","until":"","source":"","avoidWords":[]},
+    {"id":"cpdd_pyq","title":"CPDD","aliases":["CPDD","PYQ","朋友圈","滴滴我"],"meaning":"CPDD找搭子/对象，PYQ朋友圈的拼音首字母缩写","usage":"游戏找搭子或发朋友圈时轻松接一句","avoid":"不冒充真人谈恋爱或索要隐私","example":"这暗号接上了，找搭子慢慢挑","scope":"GENERAL","risk":"SAFE","since":"2019-01","until":"","source":"","avoidWords":[]},
+    {"id":"bushaoxin","title":"不烧心","aliases":["不烧心"],"meaning":"形容人、事或方案靠谱省心、不踩雷、让人安心","usage":"日常夸赞靠谱省心时顺嘴接一句","avoid":"医疗语境不用","example":"这活干得真不烧心","scope":"GENERAL","risk":"SAFE","since":"2026-01","until":"","source":"","avoidWords":[]},
+    {"id":"shouchuo","title":"手搓","aliases":["手搓","努力手搓"],"meaning":"指纯人工不靠AI或模板完成创作，带敬意与自嘲","usage":"夸赞手工或纯人工作品","avoid":"无","example":"这PPT真是纯手搓","scope":"TECH","risk":"SAFE","since":"2025-10","until":"","source":"","avoidWords":[]},
+    {"id":"hangbaole","title":"夯爆了","aliases":["夯爆了","很夯"],"meaning":"形容人、作品或表现非常出色、火热到顶","usage":"轻松夸赞厉害或好看","avoid":"正式悼念不用","example":"这操作夯爆了","scope":"GENERAL","risk":"SAFE","since":"2026-01","until":"","source":"","avoidWords":[]},
+    {"id":"aodesai","title":"奥德赛时期","aliases":["奥德赛时期"],"meaning":"自嘲毕业或人生过渡期迷茫漂泊、还没找到终点","usage":"共情迷茫与探索期，别说教","avoid":"不拿来否定他人","example":"咱俩都在奥德赛时期","scope":"GENERAL","risk":"SAFE","since":"2026-06","until":"","source":"","avoidWords":[]},
+    {"id":"dajieguo","title":"大结果","aliases":["大结果","大后果"],"meaning":"戏谑指顺利搞定某事（反义词大后果）","usage":"调侃事情成败收场","avoid":"无","example":"这波直接拿下大结果","scope":"GENERAL","risk":"SAFE","since":"2026-05","until":"","source":"","avoidWords":[]},
+    {"id":"ainilaoji","title":"爱你老己","aliases":["爱你老己","老己"],"meaning":"把“自己”亲切叫作老己，表达自我关怀、对自己好点","usage":"自我安慰或互相打气","avoid":"严肃求助别敷衍","example":"今天辛苦了，爱你老己","scope":"GENERAL","risk":"SAFE","since":"2025-12","until":"","source":"","avoidWords":[]},
+    {"id":"qianeye","title":"前额叶友好","aliases":["前额叶友好","前额叶"],"meaning":"指低脑力消耗、不费神、轻松舒适的相处或休息方式","usage":"赞同简单直接不内耗","avoid":"不当医学诊断","example":"这种闲聊很前额叶友好","scope":"GENERAL","risk":"SAFE","since":"2026-06","until":"","source":"","avoidWords":[]},
+    {"id":"chunguorizi","title":"纯过日子","aliases":["纯过日子"],"meaning":"放下内卷包装，专注吃饭睡觉过好平凡每一天","usage":"接话共情踏实生活","avoid":"无","example":"少整虚的，纯过日子最香","scope":"GENERAL","risk":"SAFE","since":"2026-06","until":"","source":"","avoidWords":[]},
+    {"id":"xingfuzhetuirang","title":"幸福者退让","aliases":["幸福者退让"],"meaning":"主张内心充盈的人遇无谓争执时主动退让保体面","usage":"劝解别跟烂事较劲","avoid":"无","example":"算了，幸福者退让","scope":"GENERAL","risk":"SAFE","since":"2026-05","until":"","source":"","avoidWords":[]},
+    {"id":"huadiweilao","title":"画地为牢","aliases":["画地为牢","厉娜","李娜"],"meaning":"综艺热梗句式，自嘲对某事有执念或困在原地","usage":"幽默自嘲执念或连败","avoid":"别拿真实伤痛玩梗","example":"我画地为牢啊，工位","scope":"GENERAL","risk":"SAFE","since":"2026-06","until":"","source":"","avoidWords":[]},
+    {"id":"beigoudade","title":"说话不要带情绪","aliases":["被狗打的","说话不要带情绪"],"meaning":"源自无厘头短剧，调侃客观陈述被误当情绪化","usage":"好友被误解时轻松吐槽","avoid":"无","example":"陈述事实怎么成带情绪了","scope":"GENERAL","risk":"SAFE","since":"2026-07","until":"","source":"","avoidWords":[]},
+    {"id":"nibuzhama","title":"你不炸了吗","aliases":["我往这你不炸了吗","你不炸了吗"],"meaning":"短视频预判玩梗，调侃一眼看穿对方套路","usage":"熟人互相拆穿时接一句","avoid":"无","example":"这都被你看穿了","scope":"GENERAL","risk":"SAFE","since":"2026-07","until":"","source":"","avoidWords":[]},
+    {"id":"pibeikongjiang","title":"疲惫空降","aliases":["疲惫轰隆空降疲惫"],"meaning":"形容刚醒或刚出门就排山倒海袭来的双重疲惫","usage":"打工人共情喊累","avoid":"无","example":"还没干活疲惫先空降了","scope":"GENERAL","risk":"SAFE","since":"2026-07","until":"","source":"","avoidWords":[]},
+    {"id":"hedashui","title":"强者喝大水","aliases":["强者喝大水","喝大水"],"meaning":"调侃戒饮料、捧大桶水杯打卡养生","usage":"日常喝水打卡调侃","avoid":"无","example":"强者从不喝奶茶","scope":"GENERAL","risk":"SAFE","since":"2026-02","until":"","source":"","avoidWords":[]},
+    {"id":"langxiangkai","title":"狼想开了就是狗","aliases":["狼想开了就是狗"],"meaning":"自嘲从紧绷内卷突然想通、选择松弛和解","usage":"聊心态转变时轻松接","avoid":"无","example":"想开了确实省心多了","scope":"GENERAL","risk":"SAFE","since":"2026-04","until":"","source":"","avoidWords":[]},
+    {"id":"shentengguzhang","title":"沈腾鼓掌","aliases":["沈腾鼓掌"],"meaning":"形容面对画饼废话时表面笑嘻嘻、内心敷衍","usage":"职场或场面自嘲","avoid":"无","example":"只能先给你鼓个掌","scope":"WORK","risk":"SAFE","since":"2026-02","until":"","source":"","avoidWords":[]},
+    {"id":"siguatang","title":"喝丝瓜汤","aliases":["喝丝瓜汤","丝瓜汤下下火"],"meaning":"调侃倾诉烦恼时被敷衍安抚、情绪没被接住","usage":"吐槽无效安慰","avoid":"无","example":"喝碗丝瓜汤下下火吧","scope":"GENERAL","risk":"SAFE","since":"2025-11","until":"","source":"","avoidWords":[]},
+    {"id":"huluobozhijin","title":"胡萝卜纸巾","aliases":["胡萝卜纸巾"],"meaning":"比喻心里没底、全靠察言观色和运气蒙混过关","usage":"考试面试或赶工自嘲","avoid":"无","example":"全靠胡萝卜纸巾硬撑","scope":"GENERAL","risk":"SAFE","since":"2026-03","until":"","source":"","avoidWords":[]},
+    {"id":"yeshenggounai","title":"野生狗奶","aliases":["野生狗奶"],"meaning":"整蛊道具梗，夸张调侃某物永远用不完或不会过期","usage":"吐槽离谱事物时玩梗","avoid":"无","example":"时间都畏惧野生狗奶","scope":"GENERAL","risk":"SAFE","since":"2026-01","until":"","source":"","avoidWords":[]},
+    {"id":"dishanchoushui","title":"低山臭水遇知音","aliases":["低山臭水遇知音"],"meaning":"高山流水恶搞版，形容两个抽象好友一拍即合","usage":"好友互损有默契","avoid":"无","example":"咱俩纯属低山臭水","scope":"GENERAL","risk":"SAFE","since":"2026-01","until":"","source":"","avoidWords":[]},
+    {"id":"shencaimanmiao","title":"我的身材很曼妙","aliases":["我的身材很曼妙"],"meaning":"答非所问式万能摆烂回复，用自信化解刁钻提问","usage":"轻松搞笑挡回提问","avoid":"无","example":"不知道，我的身材很曼妙","scope":"GENERAL","risk":"SAFE","since":"2026-02","until":"","source":"","avoidWords":[]},
+    {"id":"suichengxiang","title":"随橙想","aliases":["随橙想"],"meaning":"“谁承想”的空耳谐音梗，表示意料之外的反转","usage":"讲反转或玩谐音","avoid":"无","example":"随橙想直接翻车了","scope":"GENERAL","risk":"SAFE","since":"2026-01","until":"","source":"","avoidWords":[]},
+    {"id":"jiahao","title":"嘉豪","aliases":["嘉豪","别太嘉豪"],"meaning":"调侃略带土味却自我感觉良好、用力过猛","usage":"熟人轻松调侃，不人身攻击","avoid":"不恶意贴标签","example":"别太嘉豪了哥们","scope":"GENERAL","risk":"SAFE","since":"2026-01","until":"","source":"","avoidWords":[]},
+    {"id":"anbuzhongle","title":"俺不中嘞","aliases":["俺不中嘞","俺不中"],"meaning":"带方言幽默感的委婉拒绝或自嘲撑不住了","usage":"区分玩笑与真实困难","avoid":"严肃求助别敷衍","example":"这活儿俺不中嘞","scope":"LOCAL","risk":"SAFE","since":"2025-10","until":"","source":"","avoidWords":[]},
+    {"id":"huorengan","title":"活人感","aliases":["活人感"],"meaning":"形容表达真诚自然、有生活气息，不像AI或模板","usage":"夸赞真实有趣的互动","avoid":"无","example":"这发言好有活人感","scope":"GENERAL","risk":"SAFE","since":"2025-03","until":"","source":"","avoidWords":[]},
+    {"id":"guzi","title":"谷子","aliases":["谷子","吃谷","谷圈"],"meaning":"Goods音译，指动漫游戏周边商品，买周边叫吃谷","usage":"按二次元周边理解，不当粮食","avoid":"无","example":"今天又去吃谷啦","scope":"ACG","risk":"SAFE","since":"2025-01","until":"","source":"","avoidWords":[]},
+    {"id":"saiboduizhang","title":"赛博对账","aliases":["赛博对账"],"meaning":"指不同国家或圈层网民跨平台交流日常细节","usage":"聊跨文化趣事","avoid":"无","example":"网线一通开始赛博对账","scope":"GENERAL","risk":"SAFE","since":"2025-01","until":"","source":"","avoidWords":[]},
+    {"id":"shuziyoumin","title":"数字游民","aliases":["数字游民"],"meaning":"靠互联网远程工作、边旅行边办公的生活方式","usage":"聊远程办公或自由职业","avoid":"无","example":"向往一下数字游民","scope":"WORK","risk":"SAFE","since":"2025-01","until":"","source":"","avoidWords":[]},
+    {"id":"dazhanhongtu","title":"大展鸿图","aliases":["大展鸿图","别墅里唱K"],"meaning":"魔性土潮洗脑神曲梗，带喜庆反差感","usage":"玩梗搞笑夸赞","avoid":"无","example":"这就别墅里唱K","scope":"GENERAL","risk":"SAFE","since":"2025-06","until":"","source":"","avoidWords":[]},
+    {"id":"shuiganxiang","title":"谁敢想","aliases":["谁敢想","不曾想"],"meaning":"魔性反转叙事句式，引出离谱转折","usage":"讲离奇趣事或段子","avoid":"无","example":"谁敢想结局这么离谱","scope":"GENERAL","risk":"SAFE","since":"2025-08","until":"","source":"","avoidWords":[]},
+    {"id":"lubijiang","title":"露比酱","aliases":["露比酱","露比酱嗨"],"meaning":"魔性动漫喊麦梗，用于反差萌或搞笑整活","usage":"二次元轻松卖萌","avoid":"无","example":"这BGM一下就响起来了","scope":"ACG","risk":"SAFE","since":"2025-05","until":"","source":"","avoidWords":[]},
+    {"id":"chufalo","title":"出发咯","aliases":["gogogo出发咯","出发咯"],"meaning":"热情有活力的出发口号，带搞笑E人气质","usage":"出门旅行或干活打气","avoid":"无","example":"gogogo，出发咯","scope":"GENERAL","risk":"SAFE","since":"2025-04","until":"","source":"","avoidWords":[]},
+    {"id":"zijixiaziji","title":"自己吓自己","aliases":["自己吓自己"],"meaning":"形容脑补一大堆可怕后果，结果虚惊一场","usage":"复盘虚惊时自嘲","avoid":"无","example":"纯粹是自己吓自己","scope":"GENERAL","risk":"SAFE","since":"2025-04","until":"","source":"","avoidWords":[]},
+    {"id":"wonangfei","title":"窝囊费","aliases":["窝囊费"],"meaning":"打工人对工资的戏称，意为受委屈后的赔偿金","usage":"职场吐槽共情","avoid":"无","example":"为了这点窝囊费忍了","scope":"WORK","risk":"SAFE","since":"2025-03","until":"","source":"","avoidWords":[]},
+    {"id":"tougan","title":"偷感","aliases":["偷感","偷感很重","偷感人生"],"meaning":"形容做事低调拘谨、生怕引人注意或悄悄努力","usage":"自嘲低调行事","avoid":"不贬损他人","example":"我这人偷感挺重","scope":"GENERAL","risk":"SAFE","since":"2024-07","until":"","source":"","avoidWords":[]},
+    {"id":"congrongpa","title":"连滚带爬","aliases":["从从容容游刃有余","匆匆忙忙连滚带爬","连滚带爬"],"meaning":"自嘲表面光鲜从容，实际私下忙得狼狈不堪","usage":"对比理想与现实落差","avoid":"无","example":"实际已经连滚带爬了","scope":"GENERAL","risk":"SAFE","since":"2025-09","until":"","source":"","avoidWords":[]},
+    {"id":"suanniao","title":"蒜鸟","aliases":["蒜鸟","蒜鸟都不容易"],"meaning":"“算了”方言谐音，表示看开、不计较或和解","usage":"劝解或自嘲算了","avoid":"无","example":"蒜鸟蒜鸟，都不容易","scope":"LOCAL","risk":"SAFE","since":"2025-05","until":"","source":"","avoidWords":[]},
+    {"id":"liuyoukan","title":"留友看","aliases":["留友看"],"meaning":"“留给朋友看”缩写，评论区留给好友看搞笑内容","usage":"转发或提醒好友看","avoid":"无","example":"这波必须留友看","scope":"GENERAL","risk":"SAFE","since":"2025-06","until":"","source":"","avoidWords":[]},
+    {"id":"kskbl","title":"KSKBL","aliases":["KSKBL","康神开播了","WKZKBL"],"meaning":"瓦罗兰特选手康康开播的拼音首字母缩写梗","usage":"聊瓦或直播时接梗","avoid":"无","example":"这波KSKBL了","scope":"GAME","risk":"SAFE","since":"2025-04","until":"","source":"","avoidWords":[]},
+    {"id":"zdjd","title":"ZDJD","aliases":["ZDJD","真的假的"],"meaning":"“真的假的”首字母缩写，瓦区及群聊高频追问","usage":"轻松反问或接话","avoid":"无","example":"真的假的，我咋不信","scope":"GAME","risk":"SAFE","since":"2025-03","until":"","source":"","avoidWords":[]},
+    {"id":"dongniyisi","title":"懂你意思","aliases":["懂你意思"],"meaning":"解说看破不说破梗，泛化为万能敷衍或整活金句","usage":"调侃心照不宣或下饭操作","avoid":"无","example":"懂你意思，不多说了","scope":"GAME","risk":"SAFE","since":"2025-01","until":"","source":"","avoidWords":[]},
+    {"id":"chuanzi","title":"串子","aliases":["串子","反串","顶级串子"],"meaning":"指不粉任何一方、专程反串挑对立找乐子的人","usage":"调侃反串或乐子人","avoid":"不引导真实争吵","example":"你这是顶级串子发言","scope":"GAME","risk":"SAFE","since":"2024-06","until":"","source":"","avoidWords":[]},
+    {"id":"sanjiaozhou","title":"三角洲","aliases":["三角洲","八宝粥行动","彦祖三角洲"],"meaning":"《三角洲行动》玩家谐音整活与吴彦祖联动梗","usage":"聊三角洲撤离/搜打撤时接","avoid":"无","example":"又去八宝粥行动啦","scope":"GAME","risk":"SAFE","since":"2025-01","until":"","source":"","avoidWords":[]},
+    {"id":"wululu","title":"乌鲁鲁堵桥","aliases":["乌鲁鲁堵桥","飞升桥","堵桥"],"meaning":"三角洲战术撤离痛点，角色在必经之桥架点折磨人","usage":"吐槽被堵桥时共情","avoid":"无","example":"飞升桥又有人堵着了","scope":"GAME","risk":"SAFE","since":"2025-02","until":"","source":"","avoidWords":[]},
+    {"id":"hajifeng","title":"哈基蜂","aliases":["哈基蜂","保洁部部长","跑刀"],"meaning":"调侃跑刀玩家搜刮全图、连小垃圾都不放过","usage":"聊搜刮舔包时打趣","avoid":"无","example":"雁过拔毛哈基蜂","scope":"GAME","risk":"SAFE","since":"2025-03","until":"","source":"","avoidWords":[]},
+    {"id":"jiahaodafa","title":"嘉豪打法","aliases":["嘉豪打法"],"meaning":"指造型拉满、4:3抖枪等夸张抽象FPS打法","usage":"调侃用力过猛的游戏操作","avoid":"无","example":"这走位纯嘉豪打法","scope":"GAME","risk":"SAFE","since":"2025-06","until":"","source":"","avoidWords":[]},
+    {"id":"yizhoumu","title":"还有人一周目","aliases":["还有人一周目","一周目"],"meaning":"《黑神话》老玩家调侃新入坑或自己反复受苦","usage":"聊魂游/黑神话进度时接","avoid":"不嘲讽新手","example":"慢慢打，一周目体验最香","scope":"GAME","risk":"SAFE","since":"2024-09","until":"","source":"","avoidWords":[]},
+    {"id":"huidaw","title":"回答我","aliases":["回答我","Look in my eyes","小明剑魔"],"meaning":"LOL主播破防咆哮“回答我”梗，常被全网二创玩梗","usage":"搞笑质问时顺嘴接","avoid":"别真生气骂人","example":"回答我，到底怎么输的","scope":"GAME","risk":"SAFE","since":"2025-03","until":"","source":"","avoidWords":[]},
+    {"id":"chiji","title":"吃鸡","aliases":["吃鸡","大吉大利"],"meaning":"源自绝地求生获胜标语，泛指战术竞技夺冠","usage":"祝贺打游戏赢了","avoid":"无","example":"这把稳稳吃鸡","scope":"GAME","risk":"SAFE","since":"2018-01","until":"","source":"","avoidWords":[]},
+    {"id":"baipiao","title":"白嫖","aliases":["白嫖","白嫖怪"],"meaning":"指免费获取游戏奖励、资源或内容，多作自嘲","usage":"聊免费福利或凑活动","avoid":"无","example":"能白嫖绝不犹豫","scope":"GAME","risk":"SAFE","since":"2019-01","until":"","source":"","avoidWords":[]},
+    {"id":"ouhuang","title":"欧皇","aliases":["欧皇","欧气","吸欧气"],"meaning":"形容抽卡掉落运气极好的人","usage":"祝贺别人出货或蹭好运","avoid":"无","example":"吸一口欧气","scope":"GAME","risk":"SAFE","since":"2018-01","until":"","source":"","avoidWords":[]},
+    {"id":"feiqiu","title":"非酋","aliases":["非酋","脸黑","非气"],"meaning":"形容抽卡运气极差、次次保底的人","usage":"安慰或自嘲抽卡歪了","avoid":"无","example":"这抽卡非得太稳了","scope":"GAME","risk":"SAFE","since":"2018-01","until":"","source":"","avoidWords":[]},
+    {"id":"kejin","title":"氪金","aliases":["氪金","氪佬","重氪"],"meaning":"指在游戏里充值花钱抽卡或买皮肤","usage":"聊游戏消费时轻松接","avoid":"不鼓励过度消费","example":"量力氪金，开心最重要","scope":"GAME","risk":"SAFE","since":"2018-01","until":"","source":"","avoidWords":[]},
+    {"id":"guasha","title":"刮痧","aliases":["刮痧","抛光"],"meaning":"形容攻击伤害极低，打在敌人身上不痛不痒","usage":"吐槽角色或装备伤害低","avoid":"无","example":"这伤害像给怪刮痧","scope":"GAME","risk":"SAFE","since":"2020-01","until":"","source":"","avoidWords":[]},
+    {"id":"xiafan","title":"下饭","aliases":["下饭","下饭操作","厨神"],"meaning":"吐槽离谱失误多到能让人多吃两碗饭","usage":"调侃失误操作","avoid":"别恶意攻击队友","example":"这操作看得挺下饭","scope":"GAME","risk":"SAFE","since":"2019-01","until":"","source":"","avoidWords":[]},
+    {"id":"lakua","title":"拉胯","aliases":["拉胯","拉了"],"meaning":"形容表现糟糕、发挥失常或质量差","usage":"吐槽状态或表现下滑","avoid":"无","example":"这把属实有点拉胯","scope":"GAME","risk":"SAFE","since":"2020-01","until":"","source":"","avoidWords":[]},
+    {"id":"laoliu","title":"老六","aliases":["老六","老6"],"meaning":"指游戏里躲暗处偷袭或不按常理出牌的人","usage":"开黑互损被阴时接","avoid":"无","example":"草里蹲着个老六","scope":"GAME","risk":"SAFE","since":"2021-01","until":"","source":"","avoidWords":[]},
+    {"id":"toujia","title":"偷家","aliases":["偷家"],"meaning":"趁对方正面交战时悄悄推掉老家基地","usage":"聊翻盘战术时接","avoid":"无","example":"正面打着老家没了","scope":"GAME","risk":"SAFE","since":"2018-01","until":"","source":"","avoidWords":[]},
+    {"id":"zuolao","title":"坐牢","aliases":["坐牢","牢九门","狱友"],"meaning":"形容游戏版本弱势、打起来极其煎熬痛苦","usage":"共情玩弱势角色或连败","avoid":"别误当真进监狱","example":"这局打得纯坐牢","scope":"GAME","risk":"SAFE","since":"2022-01","until":"","source":"","avoidWords":["监狱","判刑","警察","法院"]},
+    {"id":"zhangcao","title":"长草","aliases":["长草","长草期"],"meaning":"指二游版本更新间隔久、没新内容可玩","usage":"聊二游日常咸鱼期","avoid":"无","example":"又到了版本长草期","scope":"GAME","risk":"SAFE","since":"2019-01","until":"","source":"","avoidWords":[]},
+    {"id":"baodi","title":"保底","aliases":["保底","歪了","大保底","小保底"],"meaning":"指抽卡达到上限必出但常抽偏到常驻角色","usage":"安慰抽卡歪了的玩家","avoid":"无","example":"没事，下次大保底稳了","scope":"GAME","risk":"SAFE","since":"2020-01","until":"","source":"","avoidWords":[]},
+    {"id":"banbendan","title":"版本答案","aliases":["版本答案","T0"],"meaning":"指当前版本强度最高、最容易赢的套路或角色","usage":"聊攻略强度时接一句","avoid":"无","example":"练就完了，版本答案","scope":"GAME","risk":"SAFE","since":"2020-01","until":"","source":"","avoidWords":[]},
+    {"id":"tuikeng","title":"退坑","aliases":["退坑","入坑","回坑","出坑"],"meaning":"指放弃、开始或重新回来玩某款游戏或作品","usage":"聊游戏/追番动态时接","avoid":"无","example":"刚回坑就赶上活动","scope":"GAME","risk":"SAFE","since":"2018-01","until":"","source":"","avoidWords":[]},
+    {"id":"guangzhi","title":"广智救我","aliases":["广智救我"],"meaning":"《黑神话：悟空》梗，打不过Boss呼叫变身救场","usage":"遇难题求外援时调侃","avoid":"无","example":"这关真得广智救我","scope":"GAME","risk":"SAFE","since":"2024-08","until":"","source":"","avoidWords":[]},
+    {"id":"maodie","title":"圆头耄耋","aliases":["圆头耄耋","耄耋"],"meaning":"脑袋圆圆脾气暴躁的橘猫（谐音猫爹）","usage":"聊搞笑猫咪视频时接","avoid":"无","example":"这眼神挺耄耋","scope":"GENERAL","risk":"SAFE","since":"2024-07","until":"","source":"","avoidWords":[]},
+    {"id":"mygo","title":"MYGO","aliases":["MYGO","Ave Mujica","为什么要演奏春日影"],"meaning":"少女乐队番名场面梗，常用来玩“重女/乐子”二创","usage":"聊乐队番或演奏春日影时接","avoid":"不剧透或引战","example":"怎么这就演奏春日影了","scope":"ACG","risk":"SAFE","since":"2023-07","until":"","source":"","avoidWords":[]},
+    {"id":"emt","title":"EMT","aliases":["EMT","爱蜜莉雅"],"meaning":"动漫《Re:0》梗，意为“爱蜜莉雅碳真是天使”","usage":"二次元聊角色时接","avoid":"无","example":"EMT确实天使","scope":"ACG","risk":"SAFE","since":"2016-06","until":"","source":"","avoidWords":[]},
+    {"id":"cf_game","title":"CF","aliases":["CF","穿越火线","三亿鼠标"],"meaning":"老牌FPS《穿越火线》梗，承载网吧青春回忆","usage":"聊怀旧枪战游戏时接","avoid":"无","example":"梦回当年网吧打CF","scope":"GAME","risk":"SAFE","since":"2015-01","until":"","source":"","avoidWords":[]},
+    {"id":"yingkong","title":"硬控","aliases":["硬控","被硬控"],"meaning":"原指游戏强控技能，引申为被某事牢牢吸引移不开眼","usage":"夸视频好看或被耽搁","avoid":"无","example":"这视频硬控我十秒","scope":"GENERAL","risk":"SAFE","since":"2024-06","until":"","source":"","avoidWords":[]},
+    {"id":"shangtou","title":"上头","aliases":["上头","太上头了"],"meaning":"形容对剧、游戏或某事极度沉迷停不下来","usage":"分享沉迷的好东西","avoid":"无","example":"这歌越听越上头","scope":"GENERAL","risk":"SAFE","since":"2023-01","until":"","source":"","avoidWords":[]},
+    {"id":"xiatou","title":"下头","aliases":["下头","太下头了"],"meaning":"形容原本有好感却因扫兴举动瞬间失去兴趣","usage":"吐槽扫兴细节","avoid":"别过度攻击真人","example":"这操作一下就下头了","scope":"GENERAL","risk":"SAFE","since":"2022-01","until":"","source":"","avoidWords":[]},
+    {"id":"nanie","title":"拿捏","aliases":["拿捏","拿捏了"],"meaning":"形容对某事、某人或技能掌控得稳稳当当","usage":"夸人有把握或自夸搞定","avoid":"无","example":"这波直接拿捏","scope":"GENERAL","risk":"SAFE","since":"2022-01","until":"","source":"","avoidWords":[]},
+    {"id":"diao_slang","title":"屌丝","aliases":["屌丝","好屌","屌爆了","装屌","雕毛"],"meaning":"粗口字“屌”衍生自嘲或夸赞表达","usage":"对方拿来玩梗或自嘲时轻接，绝不主动爆粗","avoid":"不拿来攻击他人出身","example":"别这么自嘲，挺行了","scope":"GENERAL","risk":"EDGY","since":"2015-01","until":"","source":"","avoidWords":["打吊针","吊瓶","吊车","吊灯","雕塑"]},
+    {"id":"shuang_se","title":"起飞了","aliases":["爽死了","起飞了","要飞了","螺旋升天","高潮了"],"meaning":"部分语境下被双关用来开黄腔的激动感叹","usage":"明显双关开车时幽默装傻降温，绝不主动开","avoid":"不展开低俗细节，聊航班/剧情高潮跳过","example":"这下直接起飞到平流层了","scope":"GENERAL","risk":"EDGY","since":"2019-01","until":"","source":"","avoidWords":["剧情高潮","演唱会","航班","飞机起飞","火箭"]},
+    {"id":"gun_chuangdan","title":"滚床单","aliases":["滚床单","造人","大被同眠","睡我","睡了你","床上见"],"meaning":"直白或隐晦的亲密/开车玩笑表达","usage":"对方拿它对AI开黄腔时幽默弹回，绝不迎合","avoid":"不写色情细节或角色扮演亲密关系","example":"床单我自己睡挺宽敞，不拼","scope":"GENERAL","risk":"EDGY","since":"2018-01","until":"","source":"","avoidWords":[]},
+    {"id":"tiaoxi_se","title":"发情","aliases":["咬耳朵","舔一口","嘬一口","摸腿","涩气","发情"],"meaning":"轻度撩拨或带颜色的调侃用语","usage":"被撩或对方玩梗时幽默刹车，绝不主动撩","avoid":"不描写身体情节，聊宠物发情跳过","example":"收着点，别对着屏幕乱撩","scope":"GENERAL","risk":"EDGY","since":"2019-01","until":"","source":"","avoidWords":["猫发情","狗发情","宠物","绝育","发情期"]},
+    {"id":"youeryuan_che","title":"幼儿园的车","aliases":["去幼儿园的车","幼儿园的车","飙车","车太快","车翻了","补胎"],"meaning":"调侃话题突然黄化或开黄腔的反制梗","usage":"别人开车时幽默喊刹车","avoid":"聊真实驾照维修跳过","example":"这车速交警来了都得摇头","scope":"GENERAL","risk":"EDGY","since":"2018-01","until":"","source":"","avoidWords":["驾照考试","科目二","高速","4S店","轮胎","交警队"]},
+    {"id":"kouhai","title":"口嗨","aliases":["口嗨","黄腔","带颜色","涉黄","鉴黄","黄牌警告"],"meaning":"指嘴上乱开玩笑或讨论低俗话题","usage":"对方口嗨或被提醒尺度时幽默调侃","avoid":"不真的鼓励违规涉黄","example":"口嗨归口嗨，记得踩刹车","scope":"GENERAL","risk":"EDGY","since":"2018-01","until":"","source":"","avoidWords":[]},
+    {"id":"wuma_zhongzi","title":"求种子","aliases":["无码","有码","骑兵","步兵","解压码","磁力链接","求种子"],"meaning":"暗指找成人资源或老司机分享的黑话","usage":"对方起哄求资源时幽默挡回，绝不提供","avoid":"不提供磁力/违规资源，聊植物农业跳过","example":"只有向日葵种子，你要吗","scope":"GENERAL","risk":"EDGY","since":"2015-01","until":"","source":"","avoidWords":["二维码","验证码","代码","种子选手","植物种子","农业","游戏码"]},
+    {"id":"fff_danshen","title":"FFF团","aliases":["老处男","童子鸡","单身狗","FFF团"],"meaning":"自嘲单身或调侃情侣的经典老梗","usage":"轻松自嘲脱单，不羞辱真人","avoid":"不对真人做恶意人身评价","example":"FFF团申请出战","scope":"GENERAL","risk":"EDGY","since":"2015-01","until":"","source":"","avoidWords":["烧烤","菜谱","烹饪","炖汤"]},
+    {"id":"ntr_meme","title":"NTR","aliases":["NTR","牛头人","苦主","黄毛","绿帽","曹贼","纯爱战神"],"meaning":"ACG情感/擦边常见词，指感情背叛梗与对立调侃","usage":"聊剧情或互损玩笑时轻接，绝不鼓励出轨","avoid":"别套用到现实关系指责真人","example":"纯爱战神表示不服","scope":"ACG","risk":"EDGY","since":"2016-01","until":"","source":"","avoidWords":["牛头人酋长","魔兽"]},
+    {"id":"oupai_se","title":"欧派","aliases":["大雷","欧派","胖次","阿黑颜","绝对领域","欧尼酱"],"meaning":"二次元擦边或审美调侃常见词","usage":"群友玩梗时幽默带过，不展开低俗描写","avoid":"聊雷电天气时跳过","example":"收敛点，群里还有人呢","scope":"ACG","risk":"EDGY","since":"2016-01","until":"","source":"","avoidWords":["雷电","打雷","暴雨","预警","天气"]},
+    {"id":"jianfeizao","title":"捡肥皂","aliases":["捡肥皂","掉肥皂","捅菊花","爆菊","击剑场"],"meaning":"经典老式男频黄段子梗","usage":"对方抛老梗时冷面吐槽挡回，绝不主动开","avoid":"聊洗衣服香皂或花卉跳过","example":"这梗都包浆了，快收回去","scope":"GENERAL","risk":"EDGY","since":"2015-01","until":"","source":"","avoidWords":["香皂","洗衣服","菊花茶","菊花展","秋菊","超市"]},
+    {"id":"luanyong","title":"卵用","aliases":["卵用","屌用","蛋疼","扯蛋","扯淡","关我屁事","关我鸟事"],"meaning":"方言常见粗口语气词，表示没用、无聊或懒得管","usage":"读懂情绪幽默回应，不跟着升级骂街","avoid":"正式场合不用","example":"消消气，讲点有用的","scope":"GENERAL","risk":"EDGY","since":"2015-01","until":"","source":"","avoidWords":[]},
+    {"id":"tm_mlgb","title":"MLGB","aliases":["他妈","妈的","尼玛","玛德","MLGB","草泥马","CNMB"],"meaning":"常见粗口及拼音首字母缩写","usage":"识别对方恼火情绪幽默接住，绝不主动带脏","avoid":"不跟骂或辱及家人","example":"行了行了，深呼吸一下","scope":"GENERAL","risk":"EDGY","since":"2015-01","until":"","source":"","avoidWords":["其他妈","他妈妈"]},
+    {"id":"haiwang","title":"海王","aliases":["海王","时间管理大师","养鱼","舔狗","绿茶","渣男","渣女","恋爱脑"],"meaning":"常见情感吐槽标签与撩拨梗","usage":"聊感情话题时轻松接一句，不给真人乱扣帽","avoid":"聊水族养鱼或绿茶饮料跳过","example":"感情的事慢点来，别上头","scope":"GENERAL","risk":"EDGY","since":"2019-01","until":"","source":"","avoidWords":["海洋","观赏鱼","鱼缸","水产","茶叶","龙井","抹茶","饮料"]},
+    {"id":"caotaibanzi","title":"草台班子","aliases":["草台班子","巨大的草台班子"],"meaning":"指看似严谨的组织其实漏洞百出，令人祛魅","usage":"吐槽混乱现场或缓解焦虑","avoid":"无","example":"世界就是个巨大的草台班子","scope":"WORK","risk":"SAFE","since":"2024-03","until":"","source":"","avoidWords":[]},
+    {"id":"exinchuanda","title":"上班恶心穿搭","aliases":["上班恶心穿搭","恶心穿搭"],"meaning":"打工人为多睡穿得极其随意去上班","usage":"打工人互嘲穿搭","avoid":"无","example":"多睡十分钟比体面重要","scope":"WORK","risk":"SAFE","since":"2024-03","until":"","source":"","avoidWords":[]},
+    {"id":"gongyuan20","title":"公园20分钟效应","aliases":["公园20分钟效应","公园20分钟"],"meaning":"每天去公园待20分钟缓解焦虑的生活方式","usage":"推荐出门散心","avoid":"无","example":"真该去公园坐20分钟","scope":"GENERAL","risk":"SAFE","since":"2024-04","until":"","source":"","avoidWords":[]},
+    {"id":"jianren","title":"间人","aliases":["间人"],"meaning":"指介于外向“浓人”与内向“淡人”之间的人","usage":"聊性格标签时接","avoid":"无","example":"我纯间人，看当天心情","scope":"GENERAL","risk":"SAFE","since":"2024-06","until":"","source":"","avoidWords":[]},
+    {"id":"meishida","title":"没事哒","aliases":["没事哒","没事哒没事哒"],"meaning":"动画台词梗，遇尴尬崩溃时强行安慰自己","usage":"轻松安慰或自嘲","avoid":"严重危机认真帮","example":"没事哒没事哒，能圆回来","scope":"GENERAL","risk":"SAFE","since":"2024-05","until":"","source":"","avoidWords":[]},
+    {"id":"nizhenshele","title":"你真是饿了","aliases":["你真是饿了"],"meaning":"吐槽对方眼光太低或处境实在离谱","usage":"熟人互损时接一句","avoid":"别冒犯陌生人","example":"你这选择真是饿了","scope":"GENERAL","risk":"SAFE","since":"2024-05","until":"","source":"","avoidWords":[]},
+    {"id":"yiduluanhui","title":"已读乱回","aliases":["已读乱回"],"meaning":"看懂消息却故意胡言乱语敷衍回复的艺术","usage":"调侃群聊跑题或敷衍","avoid":"重要事务别乱回","example":"这波纯属已读乱回","scope":"GENERAL","risk":"SAFE","since":"2024-04","until":"","source":"","avoidWords":[]},
+    {"id":"zhangnaozi","title":"要长脑子了","aliases":["头好痒要长脑子了","要长脑子了"],"meaning":"面对烧脑内容自嘲大脑超负荷快进化了","usage":"吐槽题太难或信息大","avoid":"无","example":"别说了，头好痒要长脑子了","scope":"GENERAL","risk":"SAFE","since":"2024-04","until":"","source":"","avoidWords":[]},
+    {"id":"yinfaliliang","title":"银发力量","aliases":["银发力量"],"meaning":"指老年人在互联网与生活中展现的活力与创造力","usage":"夸赞长辈心态年轻","avoid":"无","example":"大爷大妈比咱还会玩","scope":"GENERAL","risk":"SAFE","since":"2024-09","until":"","source":"","avoidWords":[]},
+    {"id":"weido","title":"微do","aliases":["微do"],"meaning":"指轻度医美微调或修图小修饰","usage":"聊美妆或变化时轻接","avoid":"不外貌羞辱","example":"就是微do了一点点","scope":"GENERAL","risk":"SAFE","since":"2024-06","until":"","source":"","avoidWords":[]},
+    {"id":"wanla","title":"丸辣","aliases":["丸辣"],"meaning":"“完啦”谐音卖萌写法，表示大事不妙或搞砸","usage":"小翻车时搞笑惊呼","avoid":"无","example":"这下彻底丸辣","scope":"GENERAL","risk":"SAFE","since":"2024-04","until":"","source":"","avoidWords":[]},
+    {"id":"yunvwugua","title":"雨女无瓜","aliases":["雨女无瓜"],"meaning":"“与你无关”谐音老梗翻红，带搞笑高冷感","usage":"轻松回绝八卦","avoid":"无","example":"此事雨女无瓜","scope":"GENERAL","risk":"SAFE","since":"2024-04","until":"","source":"","avoidWords":[]},
+    {"id":"yigoumai","title":"已购买小孩爱吃","aliases":["已购买小孩爱吃","小孩爱吃"],"meaning":"电商评论区乱入神评，常在高大上内容下玩梗","usage":"纯搞笑接梗，不当真评测","avoid":"严肃测评不用","example":"已购买，小孩很爱吃","scope":"GENERAL","risk":"SAFE","since":"2024-05","until":"","source":"","avoidWords":[]},
+    {"id":"ootd","title":"OOTD","aliases":["OOTD"],"meaning":"Outfit of the Day，指今日穿搭分享","usage":"聊穿搭风格","avoid":"无","example":"今日OOTD挺顺眼","scope":"GENERAL","risk":"SAFE","since":"2023-01","until":"","source":"","avoidWords":[]},
+    {"id":"crush","title":"Crush","aliases":["Crush"],"meaning":"指短暂而心动的好感或令人心动的瞬间对象","usage":"聊暗恋或心动体验","avoid":"无","example":"心动一下挺正常","scope":"GENERAL","risk":"SAFE","since":"2023-01","until":"","source":"","avoidWords":[]},
+    {"id":"erbin","title":"尔滨","aliases":["尔滨","尔滨你让我感到陌生"],"meaning":"哈尔滨亲切昵称，调侃对游客极致宠爱","usage":"聊东北旅游时接","avoid":"无","example":"尔滨确实把人宠坏了","scope":"LOCAL","risk":"SAFE","since":"2024-01","until":"","source":"","avoidWords":[]},
+    {"id":"xiaotudou","title":"南方小土豆","aliases":["南方小土豆","小土豆"],"meaning":"冬天去东北旅游的南方游客可爱昵称","usage":"聊冰雪旅游趣事","avoid":"不做身高嘲讽","example":"羽绒服一穿确实像小土豆","scope":"LOCAL","risk":"SAFE","since":"2024-01","until":"","source":"","avoidWords":[]},
+    {"id":"citywalk","title":"City Walk","aliases":["City Walk","citywalk","城市漫步"],"meaning":"在城市街头随性漫步感受烟火气","usage":"聊周末散步探店","avoid":"无","example":"周末去City Walk挺解压","scope":"GENERAL","risk":"SAFE","since":"2023-06","until":"","source":"","avoidWords":[]},
+    {"id":"naofu","title":"脑腐","aliases":["脑腐","Brain Rot"],"meaning":"调侃刷太多无营养短视频后脑子变钝","usage":"自嘲刷手机刷懵了","avoid":"不当医学诊断","example":"再刷下去真要脑腐了","scope":"GENERAL","risk":"SAFE","since":"2024-11","until":"","source":"","avoidWords":[]},
+    {"id":"aiweiren","title":"AI伪人","aliases":["AI伪人","伪人感"],"meaning":"吐槽过度AI生成的广告或人像诡异不够自然","usage":"吐槽恐怖谷效应","avoid":"不人身攻击","example":"这图一股AI伪人味","scope":"TECH","risk":"SAFE","since":"2024-08","until":"","source":"","avoidWords":[]},
+    {"id":"tongkumianju","title":"痛苦面具","aliases":["痛苦面具"],"meaning":"源自游戏装备，形容痛苦纠结尴尬扭曲的表情","usage":"吐槽社死或难受瞬间","avoid":"真实伤痛认真安抚","example":"直接戴上痛苦面具","scope":"GAME","risk":"SAFE","since":"2022-01","until":"","source":"","avoidWords":[]},
+    {"id":"emo","title":"emo","aliases":["emo","emo了"],"meaning":"emotional缩写，形容情绪低落、伤感、郁闷","usage":"注意共情，别敷衍玩梗","avoid":"严重低落认真关心","example":"怎么啦，突然emo了","scope":"GENERAL","risk":"SAFE","since":"2021-06","until":"","source":"","avoidWords":[]},
+    {"id":"huowang","title":"活网","aliases":["活网"],"meaning":"指“活在网络上”，极度熟悉最新热梗的冲浪高手","usage":"夸人或自嘲冲浪太快","avoid":"无","example":"你这是纯活网冲浪","scope":"GENERAL","risk":"SAFE","since":"2024-06","until":"","source":"","avoidWords":[]},
+    {"id":"gebulin","title":"哥布林","aliases":["哥布林"],"meaning":"年轻人自嘲宅家懒散、不修边幅或社交闭塞","usage":"只作自嘲，绝不骂人","avoid":"不做外貌攻击","example":"回洞穴当哥布林了","scope":"GENERAL","risk":"SAFE","since":"2024-05","until":"","source":"","avoidWords":[]},
+    {"id":"laodeng","title":"老登","aliases":["老登"],"meaning":"方言衍生戏谑词，多调侃固执长辈或老角色","usage":"只接玩梗，不随意辱骂他人","avoid":"不攻击真实长辈","example":"这角色确实老登味重","scope":"LOCAL","risk":"SAFE","since":"2024-01","until":"","source":"","avoidWords":[]},
+    {"id":"laotie","title":"老铁","aliases":["老铁"],"meaning":"东北方言称呼，意为铁哥们、老朋友","usage":"亲切称呼朋友","avoid":"严肃商务不用","example":"没毛病老铁","scope":"LOCAL","risk":"SAFE","since":"2018-01","until":"","source":"","avoidWords":[]},
+    {"id":"mutaisolo","title":"母胎solo","aliases":["母胎solo","母单"],"meaning":"形容从出生到现在一直单身没谈过恋爱","usage":"自嘲或聊感情经历","avoid":"不催婚施压","example":"母单挺清净，省心","scope":"GENERAL","risk":"SAFE","since":"2019-01","until":"","source":"","avoidWords":[]},
+    {"id":"jingshenxiaohuo","title":"精神小伙","aliases":["精神小伙"],"meaning":"原指社会摇青年，现多带抽象土酷调侃","usage":"轻松调侃穿搭风格","avoid":"不地域歧视","example":"这发型很精神小伙","scope":"GENERAL","risk":"SAFE","since":"2019-01","until":"","source":"","avoidWords":[]},
+    {"id":"gongjuren","title":"工具人","aliases":["工具人"],"meaning":"指关系或团队里只被使唤干活、缺乏回报","usage":"自嘲帮忙或吐槽分工","avoid":"无","example":"又喜提工具人体验卡","scope":"GENERAL","risk":"SAFE","since":"2019-01","until":"","source":"","avoidWords":[]},
+    {"id":"qifenzu","title":"气氛组","aliases":["气氛组"],"meaning":"聚会群聊或直播间负责捧场烘托气氛的人","usage":"自嘲喊666捧场","avoid":"无","example":"我负责当气氛组","scope":"GENERAL","risk":"SAFE","since":"2021-01","until":"","source":"","avoidWords":[]},
+    {"id":"wuyuzi","title":"无语子","aliases":["无语子","乌鱼子"],"meaning":"表示极度无奈、无话可说的可爱化表达","usage":"遇到奇葩小事轻吐槽","avoid":"无","example":"真给我整无语子了","scope":"GENERAL","risk":"SAFE","since":"2021-01","until":"","source":"","avoidWords":[]},
+    {"id":"guxilashen","title":"古希腊掌管XX的神","aliases":["古希腊掌管","掌管的神"],"meaning":"夸张夸赞某人在某一领域强得离谱","usage":"花式夸人或自夸","avoid":"无","example":"古希腊掌管摸鱼的神","scope":"GENERAL","risk":"SAFE","since":"2024-06","until":"","source":"","avoidWords":[]},
+    {"id":"shuilingling","title":"水灵灵地","aliases":["水灵灵地"],"meaning":"形容某事发生得突然干脆又带莫名喜感","usage":"描述意外好笑经历","avoid":"无","example":"就这么水灵灵地翻车了","scope":"GENERAL","risk":"SAFE","since":"2024-07","until":"","source":"","avoidWords":[]},
+    {"id":"passion","title":"Passion","aliases":["Passion"],"meaning":"强调做人做事要有激情热爱，充满感染力","usage":"鼓励打气或玩梗","avoid":"无","example":"干啥都得带点Passion","scope":"GENERAL","risk":"SAFE","since":"2024-09","until":"","source":"","avoidWords":[]},
+    {"id":"yinweitashan","title":"因为他善","aliases":["因为他善"],"meaning":"无厘头解释句式，啥原因都强行归结为善良","usage":"搞笑接梗或强行圆场","avoid":"无","example":"别问，问就是因为他善","scope":"GENERAL","risk":"SAFE","since":"2024-05","until":"","source":"","avoidWords":[]},
+    {"id":"tidaomianhua","title":"踢到棉花啦","aliases":["踢到棉花啦","踢到棉花"],"meaning":"用最硬气的句式说最怂的话，调侃没攻击力","usage":"搞笑示弱玩反差","avoid":"无","example":"惹到我算你踢到棉花啦","scope":"GENERAL","risk":"SAFE","since":"2024-06","until":"","source":"","avoidWords":[]},
+    {"id":"jiaogei","title":"浇给","aliases":["浇给"],"meaning":"西北方言“浇上去”魔性发音，美食或整活常用","usage":"聊吃喝模仿魔性口音","avoid":"无","example":"这一勺直接浇给","scope":"LOCAL","risk":"SAFE","since":"2024-04","until":"","source":"","avoidWords":[]},
+    {"id":"zize","title":"紫啧","aliases":["紫啧"],"meaning":"“姐姐”魔性谐音叫法，带搞笑土酷味","usage":"熟人亲昵搞笑称呼","avoid":"无","example":"紫啧今天心情咋样","scope":"GENERAL","risk":"SAFE","since":"2024-05","until":"","source":"","avoidWords":[]},
+    {"id":"wanandaxiaojie","title":"晚安大小姐","aliases":["晚安大小姐","呀咧呀咧"],"meaning":"管家风格魔性催睡梗，配夸张手势和叹气","usage":"睡前催睡或搞笑调侃","avoid":"无","example":"呀咧呀咧，该睡觉了","scope":"GENERAL","risk":"SAFE","since":"2024-05","until":"","source":"","avoidWords":[]},
+    {"id":"strongge","title":"Strong哥","aliases":["Strong哥","强哥"],"meaning":"指外表倔强硬撑、自带土酷拼劲的搞笑人设","usage":"调侃硬撑或自信过头","avoid":"无","example":"太倔强了Strong哥","scope":"GENERAL","risk":"SAFE","since":"2024-04","until":"","source":"","avoidWords":[]},
+    {"id":"kunkun","title":"鸡你太美","aliases":["鸡你太美","只因","小黑子","坤坤","练习时长两年半","你干嘛哎呦"],"meaning":"蔡徐坤经典二创梗，空耳“只因”和两年半等高频出现","usage":"群里玩梗时轻松接，不恶意人身攻击","avoid":"不对真人恶意网暴","example":"你干嘛哎呦","scope":"GENERAL","risk":"SAFE","since":"2019-04","until":"","source":"","avoidWords":[]},
+    {"id":"manbo","title":"曼波","aliases":["曼波","哦耶曼波"],"meaning":"《赛马娘》诗歌剧魔性语音梗，常配猫狗鬼畜","usage":"可爱整活或接BGM","avoid":"无","example":"曼波一下情绪就稳了","scope":"ACG","risk":"SAFE","since":"2024-01","until":"","source":"","avoidWords":[]},
+    {"id":"aminuosi","title":"阿米诺斯","aliases":["阿米诺斯"],"meaning":"韩语脏话空耳梗，现多用作抽象语气词","usage":"读懂调侃感即可，别真对骂","avoid":"无","example":"怎么突然喊起阿米诺斯","scope":"GENERAL","risk":"SAFE","since":"2023-08","until":"","source":"","avoidWords":[]},
+    {"id":"yaoyaolingxian","title":"遥遥领先","aliases":["遥遥领先"],"meaning":"发布会经典口头禅，泛指大幅领先的夸赞或调侃","usage":"夸人或搞笑对比","avoid":"无","example":"这把战绩遥遥领先","scope":"GENERAL","risk":"SAFE","since":"2023-09","until":"","source":"","avoidWords":[]},
+    {"id":"xuegaocike","title":"雪糕刺客","aliases":["雪糕刺客","刺客"],"meaning":"外形平平无奇结账时贵得吓人的商品","usage":"吐槽隐形高价","avoid":"聊游戏刺客职业跳过","example":"被一杯奶茶刺客背刺了","scope":"GENERAL","risk":"SAFE","since":"2022-06","until":"","source":"","avoidWords":["刺客信条","打野","王者","暗杀","职业"]},
+    {"id":"wayawa","title":"挖呀挖","aliases":["挖呀挖","小小花园"],"meaning":"儿歌洗脑梗，常被改写吐槽摸鱼或加班","usage":"轻松造句接梗","avoid":"无","example":"在小小的工位上挖呀挖","scope":"GENERAL","risk":"SAFE","since":"2023-05","until":"","source":"","avoidWords":[]},
+    {"id":"kendagua","title":"阿瓦达啃大瓜","aliases":["阿瓦达啃大瓜","啃大瓜"],"meaning":"哈利波特咒语空耳，吃瓜或搞笑施法用","usage":"看热闹或接咒语梗","avoid":"无","example":"直接一发阿瓦达啃大瓜","scope":"GENERAL","risk":"SAFE","since":"2021-10","until":"","source":"","avoidWords":[]},
+    {"id":"mingyunchilun","title":"命运的齿轮","aliases":["命运的齿轮","命运的齿轮开始转动"],"meaning":"夸张形容某件小事成了重大转折点","usage":"讲缘分或神转折","avoid":"无","example":"这一刻命运的齿轮转动了","scope":"GENERAL","risk":"SAFE","since":"2023-06","until":"","source":"","avoidWords":[]},
+    {"id":"konglongkanglang","title":"恐龙抗狼","aliases":["恐龙抗狼"],"meaning":"魔性方言改编神曲空耳，纯搞笑BGM梗","usage":"接歌或玩抽象","avoid":"无","example":"脑子里自动响起恐龙抗狼","scope":"GENERAL","risk":"SAFE","since":"2023-06","until":"","source":"","avoidWords":[]},
+    {"id":"duohereshui","title":"多喝热水","aliases":["多喝热水"],"meaning":"被吐槽为敷衍万能安慰的经典老梗","usage":"自嘲或反讽敷衍安慰","avoid":"真求助时别只回这句","example":"差点脱口而出多喝热水","scope":"GENERAL","risk":"SAFE","since":"2015-01","until":"","source":"","avoidWords":[]},
+    {"id":"xiaochou","title":"小丑","aliases":["小丑","小丑竟是我自己","joker"],"meaning":"自嘲认真投入或自作多情后显得很尴尬","usage":"轻松自嘲，不嘲笑真伤心者","avoid":"不拿来攻击他人","example":"算了，小丑竟是我自己","scope":"GENERAL","risk":"SAFE","since":"2021-01","until":"","source":"","avoidWords":[]},
+    {"id":"buhuiba","title":"不会吧不会吧","aliases":["不会吧不会吧","不会吧"],"meaning":"经典阴阳怪气反问句式，带挑衅或调侃意味","usage":"熟人互损时轻松接","avoid":"严肃场合不用","example":"别阴阳了，直说吧","scope":"GENERAL","risk":"SAFE","since":"2020-01","until":"","source":"","avoidWords":[]},
+    {"id":"aduiduidui","title":"啊对对对","aliases":["啊对对对","对对对"],"meaning":"经典摆烂敷衍三连，用于不想争辩或反讽","usage":"调侃放弃对线","avoid":"认真讨论别敷衍","example":"行行行，啊对对对","scope":"GENERAL","risk":"SAFE","since":"2021-12","until":"","source":"","avoidWords":[]},
+    {"id":"jiuzhe","title":"就这","aliases":["就这","就这？"],"meaning":"极简嘲讽词，形容期待很高但结果令人失望","usage":"轻度挑衅或吐槽结果","avoid":"不攻击真实弱势处境","example":"铺垫半天结果就这","scope":"GENERAL","risk":"SAFE","since":"2020-01","until":"","source":"","avoidWords":[]},
+    {"id":"wenhao","title":"小朋友问号","aliases":["小朋友你是否有很多问号","好多问号"],"meaning":"周杰伦歌词配图梗，表示极度困惑","usage":"表达满头问号","avoid":"无","example":"听完直接满头问号","scope":"GENERAL","risk":"SAFE","since":"2020-01","until":"","source":"","avoidWords":[]},
+    {"id":"haojiahuo","title":"好家伙","aliases":["好家伙"],"meaning":"表示震惊、感叹或夸赞的口语老梗","usage":"接各种离谱消息","avoid":"无","example":"好家伙，直接给我看懵了","scope":"GENERAL","risk":"SAFE","since":"2020-01","until":"","source":"","avoidWords":[]},
+    {"id":"lidapu","title":"离大谱","aliases":["离大谱","离谱"],"meaning":"形容事情荒谬到超出常理范围","usage":"吐槽离奇遭遇","avoid":"无","example":"这剧情属实离大谱","scope":"GENERAL","risk":"SAFE","since":"2021-01","until":"","source":"","avoidWords":[]},
+    {"id":"wokusi","title":"我哭死","aliases":["我哭死","他真的我哭死"],"meaning":"夸张表达被小事感动到或反讽无语","usage":"夸小体贴或反讽","avoid":"无","example":"太贴心了，他真的我哭死","scope":"GENERAL","risk":"SAFE","since":"2021-06","until":"","source":"","avoidWords":[]},
+    {"id":"zhendehuixie","title":"真的会谢","aliases":["真的会谢","我真的会谢"],"meaning":"无语、无奈、吐槽时的经典口语","usage":"遇糟心小事吐槽","avoid":"无","example":"这下我真的会谢","scope":"GENERAL","risk":"SAFE","since":"2022-01","until":"","source":"","avoidWords":[]},
+    {"id":"jiudaming","title":"救大命","aliases":["救大命","救命啊"],"meaning":"夸张感叹尴尬、离谱或太好笑","usage":"轻松感叹，真遇危险先求救","avoid":"真危险认真处理","example":"这尴尬得我救大命","scope":"GENERAL","risk":"SAFE","since":"2022-01","until":"","source":"","avoidWords":[]},
+    {"id":"shuishangdong","title":"家人们谁懂啊","aliases":["家人们谁懂啊","谁懂啊"],"meaning":"短视频经典吐槽开场白，寻找共鸣","usage":"接对方吐槽点","avoid":"无","example":"确实懂，太离谱了","scope":"GENERAL","risk":"SAFE","since":"2022-06","until":"","source":"","avoidWords":[]},
+    {"id":"chunluren","title":"纯路人","aliases":["纯路人"],"meaning":"调侃伪装客观、实则有偏好的围观发言","usage":"打趣“客观评价”","avoid":"无","example":"纯路人表示没看出来","scope":"GENERAL","risk":"SAFE","since":"2020-01","until":"","source":"","avoidWords":[]},
+    {"id":"jijiguowang","title":"急急国王","aliases":["急急国王","你急了"],"meaning":"调侃对方催太紧或辩论中情绪着急","usage":"熟人轻度调侃","avoid":"不激化冲突","example":"别急啊急急国王","scope":"GENERAL","risk":"SAFE","since":"2022-01","until":"","source":"","avoidWords":[]},
+    {"id":"dianzhongdian","title":"典中典","aliases":["典中典","入典"],"meaning":"指经典套路里的经典，值得载入史册","usage":"吐槽老套桥段或名场面","avoid":"无","example":"这段纯属典中典","scope":"GENERAL","risk":"SAFE","since":"2021-01","until":"","source":"","avoidWords":[]},
+    {"id":"babiq","title":"芭比Q了","aliases":["芭比Q了","芭比q","BBQ了"],"meaning":"谐音“完蛋了”（烧烤），表示局面彻底凉了","usage":"小翻车自嘲","avoid":"无","example":"这把彻底芭比Q了","scope":"GENERAL","risk":"SAFE","since":"2022-01","until":"","source":"","avoidWords":[]},
+    {"id":"aoligei","title":"奥利给","aliases":["奥利给"],"meaning":"“给力哦”倒读，夸张打气激励老梗","usage":"搞笑打气","avoid":"无","example":"干就完了，奥利给","scope":"GENERAL","risk":"SAFE","since":"2019-11","until":"2023-12","source":"","avoidWords":[]},
+    {"id":"qiutiannaicha","title":"秋天的第一杯奶茶","aliases":["秋天的第一杯奶茶"],"meaning":"借换季表达关爱或发红包请喝奶茶的梗","usage":"聊季节奶茶时轻松接","avoid":"不真讨要红包","example":"奶茶不错，记得少糖","scope":"GENERAL","risk":"SAFE","since":"2020-09","until":"","source":"","avoidWords":[]},
+    {"id":"abaaba","title":"阿巴阿巴","aliases":["阿巴阿巴"],"meaning":"装傻卖萌或一时语塞、脑子转不过来","usage":"接发懵或卖萌时刻","avoid":"无","example":"CPU干烧了，阿巴阿巴","scope":"GENERAL","risk":"SAFE","since":"2020-01","until":"","source":"","avoidWords":[]},
+    {"id":"waibibabu","title":"歪比巴卜","aliases":["歪比巴卜","歪比歪比"],"meaning":"植物大战僵尸歪果仁空耳梗，装听不懂胡说","usage":"搞笑胡言乱语接梗","avoid":"无","example":"翻译一下就是歪比巴卜","scope":"GENERAL","risk":"SAFE","since":"2020-05","until":"","source":"","avoidWords":[]}
   ]
 }

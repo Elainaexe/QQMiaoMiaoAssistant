@@ -504,6 +504,7 @@ class MainActivity : Activity() {
                 }.show()
         })
     // COMMON-END: ui.mode-shortcut
+        overview.view.addView(dashboard.note("自动回复期间，你可以自由操作手机屏幕喵；静置几秒本应用就会自动接管喵，也就可以做到AI回一句你回一句喵，傻傻的群友分不清你是真AI还是假AI喵。"))
         p.addView(overview.view)
         aiUsageCard = com.miaomiao.assistant.ui.AiUsagePanel.card(this,cfg) { showPage(16) }
         p.addView(aiUsageCard.view)

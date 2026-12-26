@@ -41,6 +41,16 @@ class GroupTurnFocusTest {
         assertEquals(turn("甲"), focus.history)
     }
 
+    @Test fun demonstrativeQuestionKeepsScreenContextAndRequestsPreRead() {
+        val incoming = "河南话好有意思呀……不过这几个词是夸人的意思吗？感觉不太像呢"
+        val screen = page.copy(messages = listOf(msg("河南话里这几个词挺有意思"), msg(incoming, "星萦草")))
+        val focus = GroupTurnFocus.select(incoming, screen.copy(sender = "星萦草"), emptyList(), 1000)
+        assertFalse(focus.currentOnly)
+        assertTrue(focus.snapshot.messages.any { it.text == "河南话里这几个词挺有意思" })
+        assertTrue(GroupTurnFocus.needsPreRead(incoming))
+        assertFalse(GroupTurnFocus.needsPreRead("好冷冷冷冷"))
+    }
+
     @Test fun shortContinuationCannotReviveTopicBeforeLastQuestion() {
         val question = "请问为什么同一个程序分别在两台设备上执行会有很大的速度差异？"
         val screen = page.copy(messages = listOf(msg("旧问题"), msg(question)))

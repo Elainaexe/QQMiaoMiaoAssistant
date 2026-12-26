@@ -113,7 +113,11 @@ object GroupObservedContext {
 
     fun replyIssues(incoming: String, reply: String): List<AiChatStylePolicy.Issue> {
         if (Regex("token|词库|自动回复|\\bAI\\b|模型|人设|人格|设定|接口|API|机器人|你是谁", RegexOption.IGNORE_CASE).containsMatchIn(incoming)) return emptyList()
-        return if (Regex("token|词库|自动回复|(?:作为|我是)\\s*AI", RegexOption.IGNORE_CASE).containsMatchIn(reply))
-            listOf(AiChatStylePolicy.Issue("group_meta_self", "这轮没有询问技术或助手身份，删掉 token、词库、自动回复等自指，不编消耗额度的借口，直接接本轮来信。", weight = 4)) else emptyList()
+        val issues = mutableListOf<AiChatStylePolicy.Issue>()
+        if (Regex("token|词库|自动回复|(?:作为|我是)\\s*AI", RegexOption.IGNORE_CASE).containsMatchIn(reply))
+            issues += AiChatStylePolicy.Issue("group_meta_self", "这轮没有询问技术或助手身份，删掉 token、词库、自动回复等自指，不编消耗额度的借口，直接接本轮来信。", weight = 4)
+        if (GroupReplyQuality.awkwardSelfTalk(incoming, reply))
+            issues += AiChatStylePolicy.Issue("group_self_apology", "对方没有要求你认错或道歉，不要自说自话认错人、连说抱歉或感叹尴尬；直接按当前话题自然接话或旁听。", weight = 4)
+        return issues
     }
 }

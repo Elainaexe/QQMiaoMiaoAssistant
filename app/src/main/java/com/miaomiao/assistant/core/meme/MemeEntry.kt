@@ -41,16 +41,16 @@ data class MemeEntry(
 
 /** 目录解码：字段缺失或没有 id/title/meaning 的词条直接跳过，不抛异常。 */
 object MemeCatalog {
-    const val MAX_BYTES = 65_536
-    const val MAX_ENTRIES = 200
+    const val MAX_BYTES = 262_144
+    const val MAX_ENTRIES = 500
 
     /** Import is all-or-nothing. Unknown risk/scope values must never silently become SAFE. */
     fun validate(raw: String): List<MemeEntry> {
-        require(raw.toByteArray(Charsets.UTF_8).size <= MAX_BYTES) { "梗库不能超过 64 KiB" }
+        require(raw.toByteArray(Charsets.UTF_8).size <= MAX_BYTES) { "梗库不能超过 256 KiB" }
         val root = StructuredJson.parse(raw) as? Map<*, *> ?: error("需要 JSON 目录对象")
         require(text(root["version"]).matches(Regex("[A-Za-z0-9._-]{1,32}"))) { "缺少有效 version" }
         val rows = root["entries"] as? List<*> ?: error("缺少 entries 数组")
-        require(rows.size <= MAX_ENTRIES) { "梗库最多 200 条" }
+        require(rows.size <= MAX_ENTRIES) { "梗库最多 500 条" }
         val ids = HashSet<String>()
         for (item in rows) {
             val row = item as? Map<*, *> ?: error("词条需要是对象")

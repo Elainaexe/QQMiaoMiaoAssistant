@@ -4,7 +4,7 @@ package com.miaomiao.assistant.core
 object AiGroupParticipation {
     data class Decision(val allowed: Boolean, val reason: String = "")
     private val acknowledgements = setOf("嗯", "嗯嗯", "哦", "哦哦", "好", "好的", "收到", "确实", "哈哈", "哈哈哈", "喵", "喵呜")
-    private val mediaOnly = Regex("^(?:(?:表情)?\\[(?:图片|表情|动画表情|语音|视频|文件)(?:[:：][^\\]]*)?\\]\\s*)+$")
+    private val mediaOnly = Regex("^(?:(?:(?:表情)?\\[(?:图片|表情|动画表情|语音|视频|文件)(?:[:：][^\\]]*)?\\]|表情\\[[^\\]\\r\\n]*\\])\\s*)+$")
 
     internal fun body(value: String): String = value.trim().removePrefix("[有人@我]").trimStart()
         .replace(Regex("^(?:[@＠][^@＠\\s]+[\\s\\u2005]+)+"), "").trim()

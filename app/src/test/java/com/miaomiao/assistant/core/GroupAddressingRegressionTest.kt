@@ -15,6 +15,13 @@ class GroupAddressingRegressionTest {
             assertFalse(text, GroupBadgePolicy.isBadge(text))
     }
 
+    @Test fun arbitraryStickerNamesAreStillMediaPlaceholders() {
+        assertTrue(AiGroupParticipation.isMediaOnly("表情[啊]"))
+        assertNotNull(MessageDescriptionParser.pureMediaPreview("表情[啊]"))
+        assertFalse(AiGroupParticipation.decide("表情[啊]", true, false).allowed)
+        assertFalse(AiGroupParticipation.decide("表情[啊]", true, true).allowed)
+    }
+
     @Test fun zeroWidthMentionSeparatorsAndNormalizedChatKeysAgree() {
         MentionDetector.clearConfirmedNames()
         try {

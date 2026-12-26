@@ -19,7 +19,7 @@ RISKS = {"SAFE", "EDGY", "SENSITIVE"}
 MONTH = re.compile(r"^(?!0000)[0-9]{4}-(0[1-9]|1[0-2])$")
 ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 VERSION = re.compile(r"^[A-Za-z0-9._-]{1,32}$")
-MAX_BYTES, MAX_ENTRIES = 65536, 200
+MAX_BYTES, MAX_ENTRIES = 262144, 500
 LIMITS = {"title": 24, "meaning": 60, "usage": 80, "avoid": 80, "example": 60, "source": 200}
 
 
