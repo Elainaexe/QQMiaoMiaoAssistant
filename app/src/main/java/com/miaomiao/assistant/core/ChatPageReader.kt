@@ -204,6 +204,7 @@ object ChatPageReader {
             it.resourceId != "com.tencent.mobileqq:id/mjq" && it.resourceId != "com.tencent.mobileqq:id/mjs" }
 
         val childrenByParent = nodes.groupBy { it.parentIndex }
+        val speakerIndex = GroupSpeakerPolicy.PageIndex(nodes, width, height, bodyTop)
         fun bodyText(node: Node): String {
             val raw = node.text.trim().ifEmpty { MessageDescriptionParser.messageText(node.description) }
             // A description-only media label cannot supply authored text. Retain
@@ -222,7 +223,7 @@ object ChatPageReader {
             val rawText = bodyText(node)
             val badgeMetadata = badge(node, rawText)
             if (badgeMetadata) badgeCount++
-            val sender = GroupSpeakerPolicy.pageSenderEvidence(node, rawText, nodes, width, height, overlayBounds, childrenByParent)
+            val sender = GroupSpeakerPolicy.pageSenderEvidence(node, rawText, nodes, width, height, overlayBounds, childrenByParent, speakerIndex)
             val knownBody = node.resourceId == "com.tencent.mobileqq:id/mjn"
             // Unknown leaves under a page-sized row are chrome/card fragments, not
             // evidence of a message. Keep their position to prevent stale fallback.

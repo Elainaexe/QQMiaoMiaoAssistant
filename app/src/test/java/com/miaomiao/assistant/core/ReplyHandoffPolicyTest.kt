@@ -66,25 +66,54 @@ class ReplyHandoffPolicyTest {
         assertNull(q.peekBatch("测试", null, 62_001))
     }
 
-    @Test fun postSendGateLeavesAfterHoldEvenWhenNewIncomingKeepsArriving() {
+    @Test fun successfulClickBetweenHeartbeatsStillStartsTheLeaveTimer() {
         val gate = PostSendLeaveGate()
         assertFalse(gate.ready(false, 1_000L, 1_200L))
-        assertFalse(gate.ready(true, 1_100L, 1_200L))
+        gate.onSent(1_200L)
         assertFalse(gate.ready(false, 1_200L, 1_200L))
         assertFalse(gate.ready(false, 1_800L, 1_200L))
         assertTrue(gate.ready(false, 2_400L, 1_200L))
         gate.reset()
         assertFalse(gate.ready(false, 2_500L, 1_200L))
-        assertFalse(gate.hasSeenBusy)
+        assertFalse(gate.hasSent)
     }
 
     @Test fun postSendGateStaysOpenWhileAnotherReplyIsStillSending() {
         val gate = PostSendLeaveGate()
+        gate.onSent(900L)
         assertFalse(gate.ready(true, 1_000L, 1_500L))
         assertFalse(gate.ready(false, 2_000L, 1_500L))
         assertFalse(gate.ready(true, 3_000L, 1_500L))
         assertFalse(gate.ready(false, 3_200L, 1_500L))
         assertFalse(gate.ready(false, 4_600L, 1_500L))
         assertTrue(gate.ready(false, 4_700L, 1_500L))
+    }
+
+    @Test fun selectionPassCancelledDraftAndFailedClickNeverCountAsASend() {
+        val gate = PostSendLeaveGate()
+        assertFalse(gate.ready(true, 1000, 1200))
+        assertFalse(gate.ready(false, 2000, 1200))
+        assertFalse(gate.ready(false, 10000, 1200))
+        assertFalse(gate.hasSent)
+    }
+
+    @Test fun alreadyReadDeferredIncomingIsProcessedBeforeLeaving() {
+        val gate = PostSendLeaveGate()
+        val queue = DeferredIncoming()
+        gate.onSent(1000)
+        queue.offerChat("测试群", true, "还有一个问题", 1200)
+        assertFalse(gate.ready(false, 3000, 1200, queue.hasBatch("测试群", true, 3000)))
+        queue.takeBatch("测试群", true, 3100)
+        assertFalse(gate.ready(false, 3100, 1200, false))
+        assertTrue(gate.ready(false, 4300, 1200, false))
+    }
+
+    @Test fun subsequentBubblesRestartTheHoldAndClockRollbackRequiresFreshEvidence() {
+        val gate = PostSendLeaveGate()
+        gate.onSent(1000)
+        gate.onSent(2000)
+        assertFalse(gate.ready(false, 2500, 1200))
+        assertFalse(gate.ready(false, 1500, 1200))
+        assertTrue(gate.ready(false, 2700, 1200))
     }
 }

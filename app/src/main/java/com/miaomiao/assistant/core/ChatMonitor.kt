@@ -22,7 +22,7 @@ import kotlin.collections.ArrayDeque
  *  1. 进入聊天窗口后的 GRACE_MS 内只"吸收"已看到的文本、绝不回复，覆盖历史消息分屏/分批加载；
  *  2. 用 seen 集合记录本轮窗口内已经见过的消息文本，只有"从未见过的新文本"才可能是新消息；
  *  3. 自己刚写入/刚发出的消息（lastWrittenText）不触发；
- *  4. 内部限频（SCAN_INTERVAL_MS），并对 seen 设置上限，避免无限增长。
+ *  4. 内容事件由服务合并刷新，并对 seen 设置上限，避免无限增长。
  *
  * 已知局限：QQ 无障碍节点不含消息时间戳，无法从结构上区分"刚发的新消息"和"往上翻出来的旧消息"；
  * 因此当你手动往上翻历史时，若翻到一条此前没见过的消息，仍可能被当成新消息回复一次。
@@ -82,8 +82,6 @@ class ChatMonitor {
     private companion object {
         /** 进入窗口后的"只吸收不回复"宽限期（毫秒） */
         const val GRACE_MS = 1500L
-        /** 扫描限频（毫秒） */
-        const val SCAN_INTERVAL_MS = 600L
         /** seen 集合上限，防止长时间聊天占用内存 */
         const val SEEN_MAX = 200
         /** 点入会话后，等正文渲染出来的时间（毫秒） */
@@ -607,7 +605,6 @@ class ChatMonitor {
     /** 从一段文字解析群成员数；不是成员数文案（或数字不合理）时返回 -1 */
     // 进入当前聊天窗口的时刻；null 表示还没收到窗口切换事件（例如服务在聊天页中途连上）
     private var windowOpenedAt: Long? = null
-    private var lastScanTime = 0L
     private var lastEmptyScanLogAt = 0L
     // 本轮窗口内已经见过的消息文本（用于去重，防止历史/重复内容反复触发）
     private val seen = ArrayDeque<String>()
@@ -1396,7 +1393,7 @@ class ChatMonitor {
         handler.postDelayed({ check() }, 800L)
     }
 
-    /** 窗口内容变化时调用（内部限频） */
+    /** Called by the coalesced service refresh or a bounded foreground retry. */
     fun onContentChanged(svc: QQAccessibilityService, cfg: AppConfig, root: AccessibilityNodeInfo?, retryChat: String? = null) {
         if (openedFromList || groupRead.active || messageListRequiredAfterQqLaunch) {
             root?.recycle()
@@ -1423,7 +1420,15 @@ class ChatMonitor {
             root?.recycle()
             return
         }
-        if (root != null && handleAnnouncement(svc, svc.announcementEvidence(root), now)) {
+        // Coalesce before page capture, including announcement detection.
+        if (typeProbe == null && AssistantRuntime.decision?.allowCurrentPage != true) {
+            root?.recycle()
+            return
+        }
+        // The service owns event throttling. A second time gate here could drop
+        // the trailing event on a quiet page and leave its final message unseen.
+        val pageNodes = root?.let { svc.capturePageNodes(it) }.orEmpty()
+        if (root != null && handleAnnouncement(svc, svc.announcementEvidence(root, pageNodes), now)) {
             root.recycle()
             return
         }
@@ -1433,12 +1438,6 @@ class ChatMonitor {
             root?.recycle()
             return
         }
-        if (now - lastScanTime < SCAN_INTERVAL_MS) {
-            root?.recycle()
-            return
-        }
-        lastScanTime = now
-
         // 息屏挂机改由 sleepTick 心跳统一驱动（界面静止时无障碍不发事件，事件路径会永久卡住），
         // 这里只负责普通的「仅当前聊天页」模式；跳转/后台模式由通知监听负责。
         if (AssistantRuntime.decision?.allowCurrentPage != true) {
@@ -1447,13 +1446,13 @@ class ChatMonitor {
         }
 
         // 页面判据：只有确实停在聊天页才继续扫消息。放在列表页会把会话名/预览当成"新消息"回出去。
-        if (root == null || svc.classifyPage(root) != QQAccessibilityService.Page.CHAT) {
+        if (root == null || svc.classifyPage(root, pageNodes) != QQAccessibilityService.Page.CHAT) {
             root?.recycle()
             return
         }
 
-        val r = scanMessages(svc, root)
-        root?.recycle()
+        val r = scanMessages(svc, root, pageNodes)
+        root.recycle()
         if (r == null || r.latestText.isEmpty()) {
             if (now - lastEmptyScanLogAt >= 10_000L) {
                 lastEmptyScanLogAt = now
@@ -1624,7 +1623,7 @@ class ChatMonitor {
         if (!groupRead.active && readyToRemember && sameReplyTarget(pageChatName, title)) {
             val cfg = svc.appConfig()
             ChatMemoryStore.noteChat(cfg, title, type.isGroup)
-            if (type.isGroup == true && cfg.autoReplyEnabled && AiReply.ready(cfg)) {
+            if (type.isGroup == true && cfg.autoReplyEnabled && cfg.aiGroupMode > 0 && AiReply.ready(cfg)) {
                 if (mentionSearchPages == 0 && !mentionJump.attempted) AiReply.observeGroupPage(title,
                     UnreadMessageSelector.visibleIncomingTexts(page.bubbles, screenWidth, screenHeight), System.currentTimeMillis())
     // COMMON-BEGIN: monitor.scan-group-context
@@ -2628,6 +2627,20 @@ class ChatMonitor {
         if (svc.isUserTakeoverActive()) return
         if (maybeLeaveAfterSend(svc, now)) return
     // COMMON-BEGIN: monitor.group-samples
+        // Apply settings on the first visit to a previously unknown group.
+        if (openedFromList && r.isGroup == true && cfg.replyMode == ReplyModePolicy.AI_ONLY &&
+            !svc.isReplyPending() && !AutoReplyEngine.isAiPending()) {
+            val blocked = GroupReplyPolicy.listSkipReason(r.chatName, AiReply.ready(cfg), cfg.aiGroupMode,
+                cfg.replyRulesInGroupMode, cfg.aiGroupWhitelistOnly, cfg.aiGroupWhitelist,
+                cfg.aiGroupBlacklist, mentioned = true, aiWhite = cfg.groupLists.white,
+                aiBlack = cfg.groupLists.black, rulesEnabled = false)
+            if (blocked != null) {
+                if (GroupReplyRuntime.skipDiagnostics.shouldLog(r.chatName, blocked, now))
+                    HistoryLog.add("自动回复跳过群「${r.chatName}」（$blocked，请查看群聊与名单设置）")
+                backToList(svc)
+                return
+            }
+        }
         if (r.isGroup == true) GroupReplyRuntime.noteMentionPriority(r.chatName, groupPriorityBlock(svc, r) != null)
         if (r.isGroup == true && mentionSearchPages == 0 && !mentionJump.attempted) {
             GroupReplyRuntime.observe(cfg, r.chatName,
@@ -3313,17 +3326,27 @@ class ChatMonitor {
      * 在聊天页每个处理入口都先调用它：之前只有走到 noteChatIdle 才会检查，
      * 冷却分支 / 非正文节点 / busy 分支提前 return 时永远走不到，挂机就会一直停在聊天页。
      */
+    // COMMON-BEGIN: monitor.sent-click
+    fun onReplyClicked(chatName: String, now: Long) {
+        if (waitSendBeforeLeaving && sameReplyTarget(chatName, lastOpenedName)) postSendGate.onSent(now)
+    }
+    // COMMON-END: monitor.sent-click
+
     private fun maybeLeaveAfterSend(svc: QQAccessibilityService, now: Long): Boolean {
         if (!waitSendBeforeLeaving) return false
         // 群选信/生成只是 AI 在忙，不代表真的发出了消息；这段期间先不启动“发完离场”计时，
         // 否则模型选旁听时会带着刚观察到的待回复消息提前离开，列表又已读掉，后面就一条都不回。
         if (AutoReplyEngine.isAiPending()) return false
-        if (!postSendGate.ready(svc.isReplyPending(), now, POST_SEND_HOLD_MS)) return false
+        // QQ has marked observed turns read. Keep them here until processed.
+        val pendingIncoming = listOf(true, false, null).any {
+            deferredIncoming.hasBatch(lastOpenedName, it, now)
+        } || unreadBatch.isNotEmpty() || QqPendingMessages.matches(lastOpenedName)
+        if (!postSendGate.ready(svc.isReplyPending(), now, POST_SEND_HOLD_MS, pendingIncoming)) return false
         postSendGate.reset()
         waitSendBeforeLeaving = false
         replyHandoff.reset()
         chatIdleSince = 0L
-        HistoryLog.add("自动回复：发完了，等 ${POST_SEND_HOLD_MS} 毫秒就回列表；新来信下一轮再点回来")
+        HistoryLog.add("自动回复：发完了，等 ${POST_SEND_HOLD_MS} 毫秒就回列表；已观察的新来信处理完成")
         backToList(svc)
         return true
     }
@@ -3334,7 +3357,7 @@ class ChatMonitor {
         if (waitSendBeforeLeaving) {
             val busy = svc.isReplyPending() || AutoReplyEngine.isAiPending()
             if (maybeLeaveAfterSend(svc, now)) return
-            if (busy || postSendGate.hasSeenBusy) return
+            if (busy || postSendGate.hasSent) return
             if (!replyHandoff.canLeave(false,
                     deferredIncoming.hasBatch(chatName, isGroup, now) || QqPendingMessages.matches(chatName),
                     now)) return

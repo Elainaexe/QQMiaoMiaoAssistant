@@ -503,6 +503,10 @@ class MainActivity : Activity() {
                     updateStatus()
                 }.show()
         })
+        overview.view.addView(dashboard.button("群聊回复检查与设置") {
+            saveFields()
+            showPage(13)
+        })
     // COMMON-END: ui.mode-shortcut
         overview.view.addView(dashboard.note("自动回复期间，你可以自由操作手机屏幕喵；静置几秒本应用就会自动接管喵，也就可以做到AI回一句你回一句喵，傻傻的群友分不清你是真AI还是假AI喵。"))
         p.addView(overview.view)
@@ -1064,7 +1068,7 @@ class MainActivity : Activity() {
         cbAllowNetwork.setOnCheckedChangeListener { _, _ -> refreshAutoReplyOverview() }
         p.addView(hint("AI 自动回复只用 AI：规则和备用话术都不参与发送；请求失败、预算不足或服务不可用时本条不回。规则+改写不联网；全部关闭暂停自动回复与消息改写，原配置保留。旧模式可在高级选项中继续使用。\n不管选哪个模式，回复前都会先检查安全项：敏感词、该模式勾选的名单、回复范围、间隔和次数上限。\n规则优先：先看有没有匹配上的回复规则，没有才问 AI。\nAI 优先：先问 AI，AI 用不了或请求失败时，改用匹配上的回复规则。\n回复规则决定「说什么」，安全项决定「能不能回」，两者各管各的。"))
     // COMMON-END: ui.reply-modes
-        groupsPage.addView(checkBox("AI 只用于私聊（默认开；想让它进群，先关掉这一项）").also { cbAiPrivateOnly = it })
+        groupsPage.addView(checkBox("会话类型未知时暂缓 AI（默认开；已确认群聊按下方设置）").also { cbAiPrivateOnly = it })
         p = groupsPage
     // COMMON-BEGIN: ui.group-mode
         p.addView(sectionTitle("AI 群聊（默认不参与）"))
@@ -1508,7 +1512,7 @@ class MainActivity : Activity() {
         val network = if (::cbAllowNetwork.isInitialized && cbAllowNetwork.isChecked) "允许联网" else "未允许联网"
         autoReplyOverview.text = "当前：$mode · $network · ${PersonaProvider.ai(cfg).name}\n" +
             "模型：${AiEndpoint.modelName(cfg.aiBaseUrl, cfg.aiModel)} · 记忆：${if (cfg.aiMemoryEnabled) "总开关已开" else "关闭"}\n" +
-            "修改设置会自动保存；返回时回到本页。"
+            groupReplyStatus() + "\n修改设置会自动保存；返回时回到本页。"
     }
 
     // ================= 读写字段 =================
@@ -1973,6 +1977,9 @@ class MainActivity : Activity() {
                 else if (AiReply.automaticReplyBlockReason(cfg) != null) "正常，AI 受金额限制已暂停"
                 else "正常")
             AiReply.runStatus.snapshot(System.currentTimeMillis())?.let { append("\n").append(it.summary()) }
+    // COMMON-BEGIN: ui.group-status-line
+            append("\n").append(groupReplyStatus())
+    // COMMON-END: ui.group-status-line
             append("\n处理历史：").append(if (cfg.debugLogs) "详细排查日志" else "消息收发记录")
             append("\n").append(ShizukuBridge.describe())
         }
@@ -2090,6 +2097,15 @@ class MainActivity : Activity() {
             )
         }
     // COMMON-BEGIN: ui.nickname-startup
+        if (needsAutoReply && cfg.autoReplyEnabled) {
+            com.miaomiao.assistant.core.GroupReplyReadiness.warning(
+                cfg.replyMode, AppConfig.normalizeAutoReplyScope(cfg.autoReplyScope), AiReply.ready(cfg),
+                cfg.aiGroupMode, cfg.groupLists.white, cfg.aiGroupWhitelist, cfg.aiGroupParticipation
+            )?.let { warning ->
+                issues += StartupPermissionIssue("AI 回复范围", warning, blocking = false,
+                    open = { showPage(if (AiReply.ready(cfg)) 13 else 3) })
+            }
+        }
         if (needsAutoReply && cfg.autoReplyEnabled && com.miaomiao.assistant.core.ReplyModePolicy.usesAi(cfg.replyMode) && cfg.aiGroupMode != 0 && cfg.myNickname.isBlank()) {
             issues += StartupPermissionIssue(
                 "本账号 QQ 昵称未填写",
@@ -2201,9 +2217,9 @@ class MainActivity : Activity() {
             }
         }
         val builder = com.miaomiao.assistant.ui.SettingsDialogBuilder(this)
-            .setTitle(if (blocking) "还差一步" else "权限提醒")
+            .setTitle(if (blocking) "还差一步" else "启动检查")
             .setMessage(message)
-            .setPositiveButton("去开启") { _, _ -> first.open() }
+            .setPositiveButton("查看设置") { _, _ -> first.open() }
         if (blocking) {
             builder.setNegativeButton("知道了", null)
         } else {
@@ -2304,6 +2320,7 @@ class MainActivity : Activity() {
             "吐槽档位=${com.miaomiao.assistant.core.BanterPolicy.label(cfg.aiBanterLevel)}(${cfg.aiBanterLevel})；" +
             "继承改写人格=${if (cfg.aiPersonaInheritMain) "开" else "关"}；AI 群聊=${GroupReplyPolicy.modeLabel(cfg.aiGroupMode)}；" +
             "通用白/黑=${cfg.replyLists.white}/${cfg.replyLists.black}；群白/黑=${cfg.groupLists.white}/${cfg.groupLists.black}；群规则策略=${cfg.replyRulesInGroupMode}")
+        HistoryLog.add(groupReplyStatus())
     // COMMON-END: ui.group-startup
         val memoryProfiles = ChatMemoryStore.allProfiles(cfg)
         HistoryLog.add("聊天记忆启动状态：总开关=${if (cfg.aiMemoryEnabled) "开" else "关"}；" +
@@ -2320,6 +2337,16 @@ class MainActivity : Activity() {
         Toast.makeText(this, startMessage, Toast.LENGTH_LONG).show()
         updateStatus()
     }
+
+    // COMMON-BEGIN: ui.group-status
+    private fun groupReplyStatus(): String =
+        if (!com.miaomiao.assistant.core.ReplyModePolicy.usesAi(cfg.replyMode))
+            "当前${com.miaomiao.assistant.core.ReplyModePolicy.label(cfg.replyMode)}，未启用 AI 回复"
+        else if (AppConfig.normalizeAutoReplyScope(cfg.autoReplyScope) == AppConfig.SCOPE_PRIVATE)
+            "当前回复范围仅私聊，群聊不参与（永不跳过名单除外）"
+        else com.miaomiao.assistant.core.GroupReplyReadiness.summary(
+            cfg.aiGroupMode, cfg.groupLists.white, cfg.aiGroupWhitelist)
+    // COMMON-END: ui.group-status
 
     private fun startupSummary(): String {
         // While running, show the snapshot that was actually started. The

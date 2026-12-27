@@ -117,7 +117,9 @@
       "ui.mode-summary",
       "ui.mode-enabled",
       "ui.mode-permissions",
-      "ui.ai-bubbles"
+      "ui.ai-bubbles",
+      "ui.group-status-line",
+      "ui.group-status"
     ],
     "config/AppConfig.kt": [
       "config.meme",
@@ -233,14 +235,18 @@
       "monitor.consume-priority",
       "monitor.deferred-discard",
       "monitor.timeline-queue",
-      "monitor.priority-batch-guard"
+      "monitor.priority-batch-guard",
+      "monitor.sent-click"
     ],
     "service/QQAccessibilityService.kt": [
       "service.announcement-classification",
       "service.announcement-evidence",
       "service.manual-send",
       "service.send-mode-guard",
-      "service.mention-send-evidence"
+      "service.mention-send-evidence",
+      "service.content-refresh",
+      "service.content-event",
+      "service.sent-click"
     ]
   },
   "extraExactFiles": [

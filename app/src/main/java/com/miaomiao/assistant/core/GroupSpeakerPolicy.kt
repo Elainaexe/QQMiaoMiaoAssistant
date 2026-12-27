@@ -60,6 +60,16 @@ object GroupSpeakerPolicy {
 
     data class SenderEvidence(val name: String?, val source: String)
 
+    /** Reused only within a captured page. Identity distinguishes equal nodes in different rows. */
+    class PageIndex(nodes: List<ChatPageReader.Node>, width: Int, height: Int,
+                    val bodyTop: Int = ChatPageReader.messageViewport(nodes, width, height)?.top ?: (height / 5)) {
+        private val positions = java.util.IdentityHashMap<ChatPageReader.Node, Int>(nodes.size)
+
+        init { nodes.forEachIndexed { index, node -> positions[node] = index } }
+
+        fun position(node: ChatPageReader.Node): Int = positions[node] ?: -1
+    }
+
     fun pageSender(node: ChatPageReader.Node, body: String, nodes: List<ChatPageReader.Node>,
                    width: Int, height: Int, allowHidden: Boolean,
                    children: Map<Int, List<ChatPageReader.Node>> = nodes.groupBy { it.parentIndex }): String? =
@@ -68,12 +78,13 @@ object GroupSpeakerPolicy {
     /** Only local row metadata supplies a name; nested avatars are common on newer QQ versions. */
     fun pageSenderEvidence(node: ChatPageReader.Node, body: String, nodes: List<ChatPageReader.Node>,
                            width: Int, height: Int, allowHidden: Boolean,
-                           children: Map<Int, List<ChatPageReader.Node>>): SenderEvidence {
+                           children: Map<Int, List<ChatPageReader.Node>>,
+                           pageIndex: PageIndex = PageIndex(nodes, width, height)): SenderEvidence {
         fun fromDescription(value: String) = preview(value)?.takeIf { sameBody(it.body, body) }?.sender
         fromDescription(node.description)?.let { return SenderEvidence(it, "description") }
         var parent = node.parentIndex
         val visited = HashSet<Int>()
-        val bodyTop = ChatPageReader.messageViewport(nodes, width, height)?.top ?: (height / 5)
+        val bodyTop = pageIndex.bodyTop
         repeat(8) {
             if (parent !in nodes.indices || !visited.add(parent)) return SenderEvidence(null, "无同排头像描述")
             val row = nodes[parent]
@@ -102,7 +113,7 @@ object GroupSpeakerPolicy {
                         child.bounds.bottom <= node.bounds.top)
                         cleanName(child.text)?.let { names.add(it) }
                 }
-                val childIndex = nodes.indexOf(child)
+                val childIndex = pageIndex.position(child)
                 if (childIndex >= 0) descendants.addAll(children[childIndex].orEmpty())
             }
             if (names.size > 1) return SenderEvidence(null, "同排多个头像冲突")

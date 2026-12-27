@@ -63,7 +63,14 @@ object GroupReplyPolicy {
         // A missing list preview cannot rule out an @ inside the chat.
         val aiAllowed = aiReady && aiMode > 0 && access == null && (aiMode != 1 || mentioned || !rulesEnabled)
         val rules = check(chat, true, rulesMode, whitelistOnly, whitelist, blacklist, mentioned)
-        return if (aiAllowed || (rulesEnabled && rules.allowed)) null else access?.reason ?: "AI 与规则都不会回复"
+        if (aiAllowed || (rulesEnabled && rules.allowed)) return null
+        val aiReason = when {
+            !aiReady -> "AI 未就绪，请检查联网与模型配置"
+            aiMode == 0 -> "AI 群聊已关闭，群内 @ 也不回复"
+            access != null -> access.reason
+            else -> "群聊未 @ 我"
+        }
+        return if (rulesEnabled) "$aiReason；规则未放行（${rules.reason}）" else aiReason
     }
 
     fun check(chat: String, isGroup: Boolean?, mode: Int, whitelistOnly: Boolean,

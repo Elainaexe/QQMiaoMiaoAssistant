@@ -1,20 +1,24 @@
 package com.miaomiao.assistant.core
 
-/** 发送真正结束后固定等待一小段时间再回列表；这段时间里新来信只保留，不打断离场。 */
+/** Starts only after a successful send click. A pending operation may still fail or be cancelled. */
 class PostSendLeaveGate {
-    private var busySeen = false
+    private var sent = false
     private var idleSince: Long? = null
 
-    val hasSeenBusy: Boolean get() = busySeen
+    val hasSent: Boolean get() = sent
+
+    fun onSent(now: Long) {
+        sent = true
+        idleSince = now
+    }
 
     /** 返回 true 表示等待结束、可以回列表；调用方负责 reset。 */
-    fun ready(busy: Boolean, now: Long, holdMs: Long): Boolean {
-        if (busy) {
-            busySeen = true
+    fun ready(busy: Boolean, now: Long, holdMs: Long, pendingIncoming: Boolean = false): Boolean {
+        if (busy || pendingIncoming) {
             idleSince = null
             return false
         }
-        if (!busySeen) return false
+        if (!sent) return false
         val since = idleSince
         if (since == null || now < since) {
             idleSince = now
@@ -24,7 +28,7 @@ class PostSendLeaveGate {
     }
 
     fun reset() {
-        busySeen = false
+        sent = false
         idleSince = null
     }
 }

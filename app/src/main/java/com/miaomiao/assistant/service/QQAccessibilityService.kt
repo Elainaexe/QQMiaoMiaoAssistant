@@ -331,6 +331,7 @@ class QQAccessibilityService : AccessibilityService() {
         nodeProbeUntil = SystemClock.elapsedRealtime() + 20_000L
         debounceHandler.removeCallbacks(debounceRunnable)
         debounceHandler.removeCallbacks(sendBallRefreshRunnable)
+        cancelContentRefresh()
         FloatingWindow.hideAttach(this, "正在采集 QQ 页面")
         HistoryLog.add("QQ 节点探针：暂缓托管导航、改写与自动发送 20 秒上限，防止目标菜单被关闭")
         return nodeProbeToken
@@ -340,6 +341,28 @@ class QQAccessibilityService : AccessibilityService() {
 
     private val debounceHandler = Handler(Looper.getMainLooper())
     private val debounceRunnable = Runnable { runDebouncedProcess() }
+    // COMMON-BEGIN: service.content-refresh
+    private val contentRefreshSchedule = com.miaomiao.assistant.core.ContentRefreshSchedule()
+    private val contentRefreshRunnable = Runnable {
+        contentRefreshSchedule.started(SystemClock.elapsedRealtime())
+        if (instance === this && !isNodeProbeActive() && !momentDraftRunner.blocksAutomation() &&
+            !forwardRunner.blocksAutomation() && !favoriteRunner.busy && isQQActiveWindow()) {
+            // Acquire fresh nodes only when work actually runs. Never retain event roots.
+            chatMonitor.onContentChanged(this, config(), rootInActiveWindow)
+            updateSendBall()
+        }
+    }
+
+    private fun scheduleContentRefresh() {
+        val delay = contentRefreshSchedule.request(SystemClock.elapsedRealtime()) ?: return
+        debounceHandler.postDelayed(contentRefreshRunnable, delay)
+    }
+
+    private fun cancelContentRefresh() {
+        debounceHandler.removeCallbacks(contentRefreshRunnable)
+        contentRefreshSchedule.reset()
+    }
+    // COMMON-END: service.content-refresh
     private val sendBallRefreshRunnable = Runnable {
         // 强制刷新：绕过 300ms 限频，让「键盘开合/重进 QQ」的定点校准都能立刻执行
         lastBallUpdate = 0
@@ -498,6 +521,7 @@ class QQAccessibilityService : AccessibilityService() {
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED -> {
                 // 进入/离开聊天窗口：重置状态，交给消息监听
+                cancelContentRefresh()
                 resetState()
                 FloatingWindow.hidePersonaRing(this)
                 chatMonitor.onWindowChanged(this, config(), rootInActiveWindow, event.className?.toString().orEmpty())
@@ -527,9 +551,10 @@ class QQAccessibilityService : AccessibilityService() {
             }
 
             AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
-                // 界面内容变化：可能来了新消息，交给消息监听（内部有频率限制）
-                chatMonitor.onContentChanged(this, config(), rootInActiveWindow)
-                updateSendBall()
+    // COMMON-BEGIN: service.content-event
+                // One queued refresh survives event bursts without repeatedly reading the page.
+                scheduleContentRefresh()
+    // COMMON-END: service.content-event
             }
         }
     }
@@ -1209,6 +1234,9 @@ class QQAccessibilityService : AccessibilityService() {
                                 HistoryLog.add("自动回复已点击发送[$expectedChat]（无服务器回执，请核对 QQ）: $text")
                                 // 只有点击发送成功后才进入自消息缓存；写入输入框但未发出的草稿不能挡住来信。
                                 AssistantSentMessageCache.record(expectedChat, text)
+    // COMMON-BEGIN: service.sent-click
+                                chatMonitor.onReplyClicked(expectedChat, System.currentTimeMillis())
+    // COMMON-END: service.sent-click
                                 // 只有真发出去了才计入限频额度，否则失败的那次也占额度
                                 SafetyGuard.recordSent()
                             } else {
@@ -3264,6 +3292,8 @@ class QQAccessibilityService : AccessibilityService() {
         sleepPilotRunning = false
         mainHandler.removeCallbacks(sleepPilotRunnable)
         stopMischiefMonitor()
+        cancelContentRefresh()
+        debounceHandler.removeCallbacks(sendBallRefreshRunnable)
         debounceHandler.removeCallbacks(debounceRunnable)
         debounceHandler.removeCallbacks(takeoverRefreshRunnable)
         FloatingWindow.hide(this)
