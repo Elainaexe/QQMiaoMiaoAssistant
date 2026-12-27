@@ -194,7 +194,7 @@ object AutoReplyEngine {
             onSent = {
                 GroupReplyRuntime.sent(cfg, chat, turn, System.currentTimeMillis())
                 markChatReplyTime(chat)
-                HistoryLog.add("AI 群队形[$chat]：原句复制发送已点击；三分钟内不再跟随、同文十分钟不重复")
+                HistoryLog.add("AI 群队形[$chat]：原句复制发送已点击；一分钟内不再跟随、同文三分钟不重复")
             }, onFinished = { synchronized(pendingReplyKeys) { pendingReplyKeys.remove(key) } })
         return true
     // COMMON-END: engine.local-formation

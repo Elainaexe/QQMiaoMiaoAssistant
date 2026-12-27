@@ -13,13 +13,13 @@ object GroupParticipationPolicy {
     fun interjectionReplyGapMs(cooldownSec: Int = 0, floodSec: Int = 0): Long =
         maxOf(60_000L, cooldownSec * 1000L, floodSec * 1000L)
 
-    const val FORMATION_GAP_MS = 180_000L
-    const val FORMATION_TEXT_GAP_MS = 600_000L
+    const val FORMATION_GAP_MS = 60_000L
+    const val FORMATION_TEXT_GAP_MS = 180_000L
     const val MAX_FORMATION_SEND_CHARS = 80
     fun formationBlock(text: String, sinceFormationMs: Long, sinceTextMs: Long): String? = when {
         text.codePointCount(0, text.length) > MAX_FORMATION_SEND_CHARS -> "原文超过 80 字，不截断队形"
-        sinceFormationMs < FORMATION_GAP_MS -> "距上次队形 ${sinceFormationMs / 1000}s < 180s"
-        sinceTextMs < FORMATION_TEXT_GAP_MS -> "同文十分钟内已跟"
+        sinceFormationMs < FORMATION_GAP_MS -> "距上次队形 ${sinceFormationMs / 1000}s < ${FORMATION_GAP_MS / 1000}s"
+        sinceTextMs < FORMATION_TEXT_GAP_MS -> "同文三分钟内已跟"
         else -> null
     }
 
@@ -287,10 +287,10 @@ class GroupConversationSamples {
     @Synchronized fun forget(chat: String) { entries.remove(com.miaomiao.assistant.util.ReplyIdentity.normalizeChat(chat)) }
 
     @Synchronized fun context(chat: String, now: Long): List<Message> = entries[com.miaomiao.assistant.util.ReplyIdentity.normalizeChat(chat)]?.context.orEmpty()
-        .filter { now - it.at in 0..120_000 }
+        .filter { now - it.at in -10_000..120_000 }
 
     @Synchronized fun recent(chat: String, now: Long): List<Message> = entries[com.miaomiao.assistant.util.ReplyIdentity.normalizeChat(chat)]?.messages.orEmpty()
-        .filter { now - it.at in 0..120_000 }
+        .filter { now - it.at in -10_000..120_000 }
 
     fun formation(chat: String, incoming: String, now: Long): String? {
         if (!GroupParticipationPolicy.canCopy(incoming)) return null

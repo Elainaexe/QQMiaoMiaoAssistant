@@ -14,7 +14,7 @@ object AiServiceHelp {
         "Claude 原生接口填 https://api.anthropic.com；Gemini 原生接口填 https://generativelanguage.googleapis.com；模型名称照服务商文档填喵。\n" +
         "自建网关按 OpenAI 兼容格式连接；Ollama / LM Studio 可填带 /v1 的地址。localhost 是手机自身，连接电脑请用局域网 HTTPS 地址喵。\n" +
         "原生 Claude / Gemini 当前支持文字对话；图片、文件和搜索仍使用官方 DeepSeek 对应接口喵。\n" +
-        "ds效果是最好的喵 其他的我不知道喵 你自己去试喵"
+        "新手就用ds模型是最省事的喵"
 
     fun bind(parent: LinearLayout, base: EditText, model: EditText, modes: RadioGroup? = null, efforts: RadioGroup? = null) {
         val status = TextView(parent.context).apply { textSize = 13f; setPadding(0, 12, 0, 12) }

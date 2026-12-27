@@ -73,10 +73,10 @@ class GroupAliasLogRegressionTest {
         assertEquals(Long.MAX_VALUE, restored.sinceLastSent("群乙\u0000怎么不理人", 31_000))
     }
 
-    @Test fun formationHasSeparateThreeMinuteAndTenMinuteGates() {
-        assertTrue(GroupParticipationPolicy.formationBlock("卡拉彼丘似了喵", 170_000, Long.MAX_VALUE)!!.contains("170s < 180s"))
-        assertNull(GroupParticipationPolicy.formationBlock("卡拉彼丘似了喵", 180_000, 600_000))
-        assertTrue(GroupParticipationPolicy.formationBlock("卡拉彼丘似了喵", 180_000, 599_999)!!.contains("同文"))
+    @Test fun formationHasSeparateOneMinuteAndThreeMinuteGates() {
+        assertTrue(GroupParticipationPolicy.formationBlock("卡拉彼丘似了喵", 50_000, Long.MAX_VALUE)!!.contains("50s < 60s"))
+        assertNull(GroupParticipationPolicy.formationBlock("卡拉彼丘似了喵", 60_000, 180_000))
+        assertTrue(GroupParticipationPolicy.formationBlock("卡拉彼丘似了喵", 60_000, 179_999)!!.contains("同文"))
     }
 
     @Test fun longFormationRemainsRecognizableButIsNotTruncatedForSending() {

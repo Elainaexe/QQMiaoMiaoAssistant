@@ -126,6 +126,14 @@ class GroupConversationReleaseTest {
         }
     }
 
+    @Test fun justObservedMessagesStillCountWhenTheTickClockIsSlightlyBehind() {
+        val samples = GroupConversationSamples()
+        val page = listOf(bubble("一起玩游戏", "甲"), bubble("一起玩游戏", "乙", 900), bubble("一起玩游戏", "丙", 1000))
+        samples.observe("群", page, 1080, 2344, 1000, 3)
+        assertEquals(3, samples.recent("群", 900).size)
+        assertEquals("一起玩游戏", samples.formation("群", "一起玩游戏", 900))
+    }
+
     @Test fun openingHistoryWithoutUnreadOrScrollingDisjointPagesDoesNotInventNewMessages() {
         val samples = GroupConversationSamples()
         samples.observe("群", listOf(bubble("旧消息", "甲")), 1080, 2344, 1000)

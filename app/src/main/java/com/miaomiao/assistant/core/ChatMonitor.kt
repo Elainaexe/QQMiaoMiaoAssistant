@@ -87,11 +87,11 @@ class ChatMonitor {
         /** seen 集合上限，防止长时间聊天占用内存 */
         const val SEEN_MAX = 200
         /** 点入会话后，等正文渲染出来的时间（毫秒） */
-        const val OPEN_RENDER_MS = 600L
+        const val OPEN_RENDER_MS = 400L
         /** 两次点入会话之间的最小间隔（毫秒） */
-        const val OPEN_COOLDOWN_MS = 900L
+        const val OPEN_COOLDOWN_MS = 600L
         /** 点入后多久还没进到聊天页，就判定这次点击无效（毫秒） */
-        const val OPEN_TIMEOUT_MS = 4500L
+        const val OPEN_TIMEOUT_MS = 3000L
 
         /**
          * QQ 会话长按菜单里的读态文案。
@@ -121,7 +121,7 @@ class ChatMonitor {
         const val BACK_GUARD_MS = 8000L
 
         /** 点击后这么久还没进入会话，就认为这种点法无效、立刻换下一种（毫秒） */
-        const val OPEN_RETRY_MS = 1500L
+        const val OPEN_RETRY_MS = 1000L
 
         /** 认不出读态文案时，列表基线最多等多久（毫秒）就强制采用当前快照 */
         const val LIST_BASELINE_TIMEOUT_MS = 8000L
@@ -130,10 +130,10 @@ class ChatMonitor {
         const val STARTUP_NAV_MS = 9000L
 
         /** 留出一轮心跳让列表完成渲染，点击前仍要刷新并校验行。 */
-        const val LIST_SETTLE_MS = 500L
+        const val LIST_SETTLE_MS = 300L
 
         /** 息屏挂机：在聊天页停留这么久还没有新消息，就强制回消息列表（毫秒） */
-        const val CHAT_IDLE_NAV_MS = 8000L
+        const val CHAT_IDLE_NAV_MS = 2500L
 
         /** 两个方向都确认未移动后才暂停翻页；扫描本身仍继续发现新消息。 */
         const val NO_CANDIDATE_BACKOFF_MS = 3_000L
@@ -144,7 +144,7 @@ class ChatMonitor {
         /** 分页扫描会话列表的最小间隔。 */
         // QQ 列表的无障碍滚动动作通常要等一秒以上才完成；过快连发会把同一页
         // 误判成“滚不动”，随后反复正反滑动而停在列表里空转。
-        const val LIST_SCROLL_COOLDOWN_MS = 1000L
+        const val LIST_SCROLL_COOLDOWN_MS = 700L
         /** 顶部一直有未读时，也定期向下扫一轮，别让下面的群永远轮不到。 */
         const val PERIODIC_SWEEP_INTERVAL_MS = 60_000L
         const val LIST_SCROLL_LOG_INTERVAL_MS = 8000L
@@ -3294,6 +3294,10 @@ class ChatMonitor {
             replyHandoff.reset()
             chatIdleSince = 0L
             backToList(svc)
+            return
+        }
+        if (svc.isReplyPending() || AutoReplyEngine.isAiPending()) {
+            chatIdleSince = now
             return
         }
         if (chatIdleSince == 0L) chatIdleSince = now
