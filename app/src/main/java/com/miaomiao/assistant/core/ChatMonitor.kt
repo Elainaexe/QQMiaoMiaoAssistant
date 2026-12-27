@@ -343,8 +343,12 @@ class ChatMonitor {
     /** 策略顺序：成功过的策略排最前（学到了就固定用它），其余按默认顺序 */
     private fun strategyOrder(): List<Int> {
         val all = (0 until STRATEGY_COUNT).toList()
+        // 行自身 ACTION_CLICK 在不少 QQ 版本上返回 true 却毫无反应；
+        // 默认先试行内容器，再依次回退其余点法。
+        val defaultOrder = listOf(3, 1, 2, 0, 4, 5, 6).filter { it in all } + all
         val p = preferredStrategy
-        return if (p in all) listOf(p) + all.filter { it != p } else all
+        val ordered = defaultOrder.distinct()
+        return if (p in all) listOf(p) + ordered.filter { it != p } else ordered
     }
 
     /**
@@ -449,7 +453,7 @@ class ChatMonitor {
             return false
         }
         openedFromList = true
-        openedFromListAt = now
+        openedFromListAt = System.currentTimeMillis()
         chatIdleSince = 0L
         return true
     }
@@ -1103,6 +1107,8 @@ class ChatMonitor {
 
     /** 息屏挂机：上一次点入的整行文本（点进去到不了聊天页时用它拉黑） */
     private var lastOpenedKey = ""
+    /** 点入失败后待重试的会话名；下一轮优先重试，别被列表扫描回顶冲掉。 */
+    private var retryRowKey = ""
 
     /** 息屏挂机：点进去到不了聊天页的行（按整行文本记），别再点 */
     private val badRows = mutableSetOf<String>()
@@ -1205,6 +1211,7 @@ class ChatMonitor {
         topSweepDisabledUntil = 0L
         lastStallRecoveryAt = 0L
         rowRetry.clear()
+        retryRowKey = ""
         badRows.clear()
         coolingRowLogAt.clear()
         loggedChannelKeys.clear()
@@ -2135,6 +2142,7 @@ class ChatMonitor {
         if (openedFromList && openedTargetSeen) {
             HistoryLog.add("自动回复：已从目标聊天回到列表，结束本次定位，等待列表稳定")
             openedFromList = false
+            retryRowKey = ""
             rowRetry.remove(lastOpenedKey)
             clearOpenedListContext()
             return
@@ -2147,20 +2155,30 @@ class ChatMonitor {
             // 结果把用户的真实会话（测试小号）永久拉黑，再也回不了。代价太大，已彻底去掉这条。
             // 现在只做"本次会话内按整行文本拉黑"，而且**QQ 不在前台时连拉黑都不做**。
             val qqForeground = QQAccessibilityService.isQQForeground()
+            val tries = rowRetry[lastOpenedKey] ?: 1
             if (qqForeground && lastOpenedKey.isNotEmpty()) {
-                badRows.add(lastOpenedKey)
-                if (!rowDumpedOnce) pendingRowDumpKey = lastOpenedKey
-                HistoryLog.add(
-                    "自动回复：这一行点进去没到聊天页（已试 ${rowRetry[lastOpenedKey] ?: 1} 种点击方式），" +
-                        "这次先跳过它：${lastOpenedKey.take(40)}"
-                )
+                if (tries >= MAX_ROW_TRIES) {
+                    badRows.add(lastOpenedKey)
+                    if (!rowDumpedOnce) pendingRowDumpKey = lastOpenedKey
+                    HistoryLog.add(
+                        "自动回复：这一行试了 $tries 种点击方式都没进聊天页，先跳过：" +
+                            lastOpenedKey.take(40)
+                    )
+                } else {
+                    retryRowKey = lastOpenedKey
+                    HistoryLog.add(
+                        "自动回复：这一行还停在列表（已试 $tries 种点击方式），" +
+                            "下一轮换一种方式重试：${lastOpenedKey.take(40)}"
+                    )
+                }
             } else {
+                retryRowKey = lastOpenedKey
                 HistoryLog.add(
                     "自动回复：这一行没点开，但当时 QQ 不在前台（多半是临时故障），" +
                         "先不处理，下次再试：${lastOpenedKey.take(40)}"
                 )
             }
-            backToList(svc)
+            if (retryRowKey.isEmpty()) backToList(svc)
             return
         }
         if (openedFromList) {
@@ -2169,6 +2187,7 @@ class ChatMonitor {
             if (now - openedFromListAt > OPEN_RETRY_MS && !lastStrategyFailed) {
                 lastStrategyFailed = true
                 openedFromList = false
+                retryRowKey = lastOpenedKey
                 HistoryLog.add("自动回复：点了 ${OPEN_RETRY_MS / 1000} 秒还没进会话，换下一种点击方式")
             }
             return
@@ -2215,6 +2234,22 @@ class ChatMonitor {
             // 动画未稳定时行节点正在复用，不在旧坐标上点聊天。
             rows.forEach { it.node.recycle() }
             return
+        }
+
+        // 点入失败的行优先重试，绝不能被回顶/下扫把这一行滚走。
+        if (retryRowKey.isNotEmpty()) {
+            val retryIdx = rows.indexOfFirst { it.name == retryRowKey }
+            if (retryIdx >= 0) {
+                val target = rows[retryIdx]
+                retryRowKey = ""
+                noCandidateBackoffUntil = 0L
+                pendingScrollViewportKey = ""
+                val opened = openRow(svc, rows, target, now, "重试打开「${target.name.take(16)}」")
+                rows.forEachIndexed { i, row -> if (i != retryIdx) row.node.recycle() }
+                if (opened) HistoryLog.add("自动回复：重试打开（${target.text.take(30)}），点进去自动回复")
+                return
+            }
+            retryRowKey = ""
         }
 
         val topSearchVisible = viewportKey.substringBefore('\u0001').substringBeforeLast('@').trim() == "搜索"
@@ -3223,6 +3258,7 @@ class ChatMonitor {
         listFirstRowAt = 0L
         listState.forget(lastOpenedKey)
         rowRetry.clear()
+        retryRowKey = ""
         noCandidateBackoffUntil = 0L
         pendingScrollViewportKey = ""
         scrollBoundary.reset()
