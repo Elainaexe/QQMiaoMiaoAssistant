@@ -28,3 +28,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "QQMiaomiaoAssistant"
 include(":app")
+
