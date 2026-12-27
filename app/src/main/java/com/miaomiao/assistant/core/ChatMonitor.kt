@@ -83,7 +83,7 @@ class ChatMonitor {
         /** 进入窗口后的"只吸收不回复"宽限期（毫秒） */
         const val GRACE_MS = 1500L
         /** 扫描限频（毫秒） */
-        const val SCAN_INTERVAL_MS = 250L
+        const val SCAN_INTERVAL_MS = 600L
         /** seen 集合上限，防止长时间聊天占用内存 */
         const val SEEN_MAX = 200
         /** 点入会话后，等正文渲染出来的时间（毫秒） */
@@ -1385,7 +1385,7 @@ class ChatMonitor {
             if (svc.isReplyPending() || AutoReplyEngine.isAiPending() ||
                 AutoReplyEngine.incomingReplyWaitMs(cfg, chat, true, System.currentTimeMillis()) > 0L) {
                 foregroundRetry = true
-                handler.postDelayed({ check() }, 300L)
+                handler.postDelayed({ check() }, 800L)
                 return
             }
             val page = svc.currentRoot() ?: return
@@ -1393,7 +1393,7 @@ class ChatMonitor {
                 onContentChanged(svc, cfg, page, chat)
             else page.recycle()
         }
-        handler.postDelayed({ check() }, 300L)
+        handler.postDelayed({ check() }, 800L)
     }
 
     /** 窗口内容变化时调用（内部限频） */
@@ -3315,8 +3315,10 @@ class ChatMonitor {
      */
     private fun maybeLeaveAfterSend(svc: QQAccessibilityService, now: Long): Boolean {
         if (!waitSendBeforeLeaving) return false
-        val busy = svc.isReplyPending() || AutoReplyEngine.isAiPending()
-        if (!postSendGate.ready(busy, now, POST_SEND_HOLD_MS)) return false
+        // 群选信/生成只是 AI 在忙，不代表真的发出了消息；这段期间先不启动“发完离场”计时，
+        // 否则模型选旁听时会带着刚观察到的待回复消息提前离开，列表又已读掉，后面就一条都不回。
+        if (AutoReplyEngine.isAiPending()) return false
+        if (!postSendGate.ready(svc.isReplyPending(), now, POST_SEND_HOLD_MS)) return false
         postSendGate.reset()
         waitSendBeforeLeaving = false
         replyHandoff.reset()

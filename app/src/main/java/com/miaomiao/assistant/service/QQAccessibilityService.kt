@@ -119,7 +119,7 @@ class QQAccessibilityService : AccessibilityService() {
         const val DEBOUNCE_MS = 500L
 
         /** 息屏挂机心跳间隔（毫秒） */
-        const val SLEEP_PILOT_MS = 400L
+        const val SLEEP_PILOT_MS = 700L
 
         /** 息屏挂机期间 QQ 不在前台超过这么久就重新拉起（毫秒，失败时按倍数退避） */
         const val SLEEP_RELAUNCH_MS = 6000L
