@@ -17,7 +17,7 @@ class RowEligibilityTest {
     }
 
     @Test fun notificationUsesSameScopeChecksAsEveryCandidate() {
-        val input = RowEligibility.Input("彳亍", false, null, null, false)
+        val input = RowEligibility.Input("阿宁", false, null, null, false)
         assertTrue(RowEligibility.isNotificationCandidate(input))
         assertFalse(RowEligibility.isNotificationCandidate(input.copy(scopeVerdict = scope)))
         assertTrue(RowEligibility.isNotificationCandidate(input.copy(scopeVerdict = scope, neverSkipped = true)))

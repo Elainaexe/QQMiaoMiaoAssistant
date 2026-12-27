@@ -29,8 +29,8 @@ class RowAnalyzerFixturesTest {
     private val fixtures = listOf(
         Fixture(
             "200505:94", RowAnalyzer.Input(
-                texts = emptyList(), descs = listOf("彳亍, ,2条未读,在干嘛,20:01")
-            ), "彳亍", 2
+                texts = emptyList(), descs = listOf("阿宁, ,2条未读,在干嘛,20:01")
+            ), "阿宁", 2
         ),
         Fixture(
             "213446:21", RowAnalyzer.Input(
@@ -83,7 +83,7 @@ class RowAnalyzerFixturesTest {
         val privateRow = RowAnalyzer.analyze(fixtures[0].input).row!!
         assertEquals("在干嘛", privateRow.preview)
         assertTrue(privateRow.nameFromDescription)
-        assertTrue(privateRow.identityText.startsWith("彳亍,"))
+        assertTrue(privateRow.identityText.startsWith("阿宁,"))
         assertEquals(VerdictSource.NAME, RowAnalyzer.analyze(fixtures.last().input).rejection?.source)
     }
 
@@ -106,7 +106,7 @@ class RowAnalyzerFixturesTest {
             listOf("取消消息免打扰"), listOf("测试群, ,3条未读,你好,20:00")
         )).row!!
         val unmuted = RowAnalyzer.analyze(RowAnalyzer.Input(
-            listOf("消息免打扰"), listOf("彳亍, ,2条未读,在干嘛,20:01")
+            listOf("消息免打扰"), listOf("阿宁, ,2条未读,在干嘛,20:01")
         )).row!!
         assertTrue(muted.hasMute)
         assertFalse(unmuted.hasMute)
@@ -122,7 +122,7 @@ class RowAnalyzerFixturesTest {
         assertEquals(ReplyScopePolicy.scopeVerdict(AppConfig.SCOPE_PRIVATE, true, "测试群", emptyList()), skipped)
         assertEquals(VerdictSource.SCOPE, skipped?.source)
         assertNull(RowAnalyzer.scopeSkipReason(AppConfig.SCOPE_PRIVATE, "测试群", true, listOf("测试群")))
-        assertNull(RowAnalyzer.scopeSkipReason(AppConfig.SCOPE_PRIVATE, "彳亍", null, emptyList()))
+        assertNull(RowAnalyzer.scopeSkipReason(AppConfig.SCOPE_PRIVATE, "阿宁", null, emptyList()))
     }
 
     @Test fun memberCountRequiresARealHeaderLabel() {
@@ -149,7 +149,7 @@ class RowAnalyzerFixturesTest {
     }
 
     @Test fun realPrivateTextWithFoldMarkerIsStillEligible() {
-        for (desc in listOf("彳亍, ,喵喵,14:03", "彳亍, ,3条未读,喵喵,14:03")) {
+        for (desc in listOf("阿宁, ,喵喵,14:03", "阿宁, ,3条未读,喵喵,14:03")) {
             val result = RowAnalyzer.analyze(RowAnalyzer.Input(listOf("折叠频道"), listOf(desc)))
             assertEquals("喵喵", result.row?.preview)
             assertNull(result.row?.channelVerdict)
@@ -159,7 +159,7 @@ class RowAnalyzerFixturesTest {
 
     @Test fun foldedMarkerWithoutChannelNodeShapeRemainsConservative() {
         val result = RowAnalyzer.analyze(RowAnalyzer.Input(
-            listOf("折叠频道"), listOf("彳亍, ,喵喵,14:03")
+            listOf("折叠频道"), listOf("阿宁, ,喵喵,14:03")
         ))
         assertNull(result.row?.channelVerdict)
         assertNull(result.rejection)

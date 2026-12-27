@@ -60,9 +60,9 @@ class MentionDetectorTest {
     }
 
     @Test fun listMarkerCountsAsMentionEvidence() {
-        assertTrue(MentionDetector.hasEvidence("[有人@我]彳亍: 你好", "喵喵"))
-        assertTrue(MentionDetector.hasEvidence("彳亍: @喵喵 你好", "喵喵"))
-        assertFalse(MentionDetector.hasEvidence("彳亍: @全体成员 你好", "喵喵"))
+        assertTrue(MentionDetector.hasEvidence("[有人@我]阿宁: 你好", "喵喵"))
+        assertTrue(MentionDetector.hasEvidence("阿宁: @喵喵 你好", "喵喵"))
+        assertFalse(MentionDetector.hasEvidence("阿宁: @全体成员 你好", "喵喵"))
     }
 
     @Test fun oldBubblesAreIgnoredWithoutUnreadCount() {

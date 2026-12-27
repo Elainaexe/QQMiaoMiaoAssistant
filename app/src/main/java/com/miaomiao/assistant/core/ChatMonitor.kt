@@ -1630,6 +1630,8 @@ class ChatMonitor {
                 // Current-page and notification replies can dispatch without tickInChat.
                 // Observe their page too, with the same sender/self/robot filters.
                 val observationTime = System.currentTimeMillis()
+                if (page.filteredSpeakerMetadata > 0 && GroupReplyRuntime.skipDiagnostics.shouldLog("speaker-metadata:$title", "excluded", observationTime))
+                    HistoryLog.add("AI 群过滤[$title]：昵称与头像元数据 ${page.filteredSpeakerMetadata} 处；不作为正文或队形样本")
                 if (page.filteredBadges > 0 && GroupReplyRuntime.skipDiagnostics.shouldLog("badges:$title", "level-title", observationTime))
                     HistoryLog.add("AI 群过滤[$title]：等级头衔 ${page.filteredBadges} 处；不当正文，图片仍是未识别的媒体")
                 if (mentionSearchPages == 0 && !mentionJump.attempted) {
@@ -3053,7 +3055,7 @@ class ChatMonitor {
             rebaselineAfterReply()
             // 【不要立刻回列表】发送是异步的：AutoReplyEngine 会先随机延迟几秒再写输入框并发出去。
             // 原来这里马上 backToList()，等发送线程去找输入框时聊天页已经没了 ——
-            // 实测日志就是「自动回复[彳亍]: 666 → …」紧跟「未找到底部「消息」标签，已点会话页「返回」箭头」，
+            // 实测日志就是「自动回复[阿宁]: 666 → …」紧跟「未找到底部「消息」标签，已点会话页「返回」箭头」，
             // 2 秒后「自动回复失败：找不到输入框」，回复直接丢掉。
             // 现在先留在会话页，等 isReplyPending() 变 false（= 发送结束）再由 noteChatIdle 回列表。
             //
@@ -3470,7 +3472,7 @@ class ChatMonitor {
         if (texts.size + descs.size < 2) return null
         val content = texts.filterNot(RowAnalyzer::isMenuText)
         // 优先用 contentDescription 里的会话名 + 未读数：实测真实会话行的文本节点是空的，
-        // 名字和未读数都在 desc 里（`彳亍, ,3条未读,预览`）。只看 text 会把"消息预览"误当会话名。
+        // 名字和未读数都在 desc 里（`阿宁, ,3条未读,预览`）。只看 text 会把"消息预览"误当会话名。
         val bestName = parsed.name
         val unread = parsed.unreadCount
         val name = parsed.name
@@ -4067,7 +4069,7 @@ class ChatMonitor {
     /** 收集一个节点子树里的全部文字（最多 40 个文本 + 40 个内容描述）
      *
      *  必须连 contentDescription 一起收：实测 QQ 真实会话行的 TextView 文本是**空的**，
-     *  会话名和未读数都在 contentDescription 里，形如 `desc="彳亍, ,3条未读,‘66666"`。
+     *  会话名和未读数都在 contentDescription 里，形如 `desc="阿宁, ,3条未读,‘66666"`。
      *  只看 text 会把"消息预览"误当成会话名（曾经因此把真实会话当成垃圾行永久过滤掉）。 */
     private fun collectRowParts(row: AccessibilityNodeInfo): Pair<List<String>, List<String>> {
         val texts = mutableListOf<String>()

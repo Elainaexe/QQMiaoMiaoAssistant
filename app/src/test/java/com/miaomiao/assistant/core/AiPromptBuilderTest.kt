@@ -42,7 +42,7 @@ class AiPromptBuilderTest {
     }
 
     private fun prompt(group: Boolean = false, history: List<ChatMemoryMessage> = emptyList(), recent: List<String> = emptyList()) =
-        AiPromptBuilder.system(AiPersonaCatalog.resolve("natural"), "小喵", false) + AiPromptBuilder.brief(AiPersonaCatalog.resolve("natural"), "彳亍", group,
+        AiPromptBuilder.system(AiPersonaCatalog.resolve("natural"), "小喵", false) + AiPromptBuilder.brief(AiPersonaCatalog.resolve("natural"), "阿宁", group,
             AiConversationPolicy.lengthPlan("medium").instruction,
             AiConversationPolicy.Context(history, false, "按需承接"), emptyList(), recent)
 
@@ -78,7 +78,7 @@ class AiPromptBuilderTest {
     @Test fun finalUserMessageIsOnlyTheActualIncomingTextAndNicknameIsMetadata() {
         val messages = AiPromptBuilder.messages(prompt(), listOf("user" to "旧来信", "assistant" to "旧回复"), " 在干嘛呀 ")
         assertEquals("system", messages.first().first)
-        assertTrue(messages.first().second.contains("当前私聊对象的昵称资料：\"彳亍\""))
+        assertTrue(messages.first().second.contains("当前私聊对象的昵称资料：\"阿宁\""))
         assertTrue(messages.first().second.contains("不要当成第三个人"))
         assertEquals("user" to "在干嘛呀", messages.last())
         assertEquals(listOf("system", "user", "assistant", "user"), messages.map { it.first })
@@ -106,7 +106,7 @@ class AiPromptBuilderTest {
 
     private fun styled(id: String, incoming: String, recent: List<String> = emptyList(), serious: Boolean = false): String {
         val persona = AiPersonaCatalog.resolve(id).let { if (serious) AiPersonaCatalog.forIncoming(it, "认真回答") else it }
-        return AiPromptBuilder.system(persona, "小喵", false) + AiPromptBuilder.brief(persona, "彳亍", false,
+        return AiPromptBuilder.system(persona, "小喵", false) + AiPromptBuilder.brief(persona, "阿宁", false,
             AiConversationPolicy.lengthPlan("medium").instruction, AiConversationPolicy.Context(emptyList(), false, "按需承接"),
             emptyList(), recent, incoming = incoming, localTime = "2026-10-16 17:30 星期五 GMT+08:00")
     }

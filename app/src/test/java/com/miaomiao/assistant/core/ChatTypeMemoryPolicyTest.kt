@@ -60,8 +60,8 @@ class ChatTypeMemoryPolicyTest {
     }
 
     @Test fun nameLookupRejectsShortPrefixesAndAmbiguousTruncation() {
-        assertNull(ChatTypeMemoryPolicy.lookupKey("彳", setOf("彳亍")))
-        assertNull(ChatTypeMemoryPolicy.lookupKey("彳亍", setOf("彳亍群")))
+        assertNull(ChatTypeMemoryPolicy.lookupKey("彳", setOf("阿宁")))
+        assertNull(ChatTypeMemoryPolicy.lookupKey("阿宁", setOf("阿宁群")))
         val prefix = "这是一个很长的群聊会话名称用于验证"
         assertEquals(prefix + "一", ChatTypeMemoryPolicy.lookupKey(prefix, setOf(prefix + "一")))
         assertNull(ChatTypeMemoryPolicy.lookupKey(prefix, setOf(prefix + "一", prefix + "二")))

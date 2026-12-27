@@ -13,20 +13,20 @@ class AssistantSentMessageCacheTest {
 
     @Test
     fun truncatedPreviewMatchesRecentAssistantMessage() {
-        AssistantSentMessageCache.record("彳亍", "刚忙完手头的事，正瘫着呢。你呢？", now = 1_000L)
+        AssistantSentMessageCache.record("阿宁", "刚忙完手头的事，正瘫着呢。你呢？", now = 1_000L)
 
-        assertTrue(AssistantSentMessageCache.isLikelyAssistantMessage("刚忙完手头的事", "彳亍", now = 2_000L))
-        assertFalse(AssistantSentMessageCache.isLikelyAssistantMessage("吃饭中", "彳亍", now = 2_000L))
+        assertTrue(AssistantSentMessageCache.isLikelyAssistantMessage("刚忙完手头的事", "阿宁", now = 2_000L))
+        assertFalse(AssistantSentMessageCache.isLikelyAssistantMessage("吃饭中", "阿宁", now = 2_000L))
     }
 
     @Test
     fun oldMessageExpiresAndDifferentChatDoesNotMatch() {
-        AssistantSentMessageCache.record("彳亍", "这句只属于一个聊天", now = 1_000L)
+        AssistantSentMessageCache.record("阿宁", "这句只属于一个聊天", now = 1_000L)
 
         assertFalse(AssistantSentMessageCache.isLikelyAssistantMessage("这句只属于一个聊天", "猫娘", now = 2_000L))
         assertFalse(
             AssistantSentMessageCache.isLikelyAssistantMessage(
-                "这句只属于一个聊天", "彳亍", now = 10 * 60_000L + 1_001L
+                "这句只属于一个聊天", "阿宁", now = 10 * 60_000L + 1_001L
             )
         )
     }

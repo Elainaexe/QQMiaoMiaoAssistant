@@ -21,8 +21,8 @@ class AiConversationPolicyTest {
     }
 
     @Test fun identityCorrectionAndExplicitNewTopicDiscardTheOldConversation() {
-        for (text in listOf("我就是彳亍啊", "你认错人了", "换个话题吧", "不聊这个了", "早上好")) {
-            assertTrue(text, AiConversationPolicy.context(text, old, true, now, contact = "彳亍").currentOnly)
+        for (text in listOf("我就是阿宁啊", "你认错人了", "换个话题吧", "不聊这个了", "早上好")) {
+            assertTrue(text, AiConversationPolicy.context(text, old, true, now, contact = "阿宁").currentOnly)
         }
     }
 

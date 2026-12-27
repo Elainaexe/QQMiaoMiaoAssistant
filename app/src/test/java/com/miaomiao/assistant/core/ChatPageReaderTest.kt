@@ -119,7 +119,7 @@ class ChatPageReaderTest {
         val cardText = "你们连续聊天7天，获得畅聊之火icon"
         val card = body(cardText).copy(bounds = ChatPageReader.Bounds(40, 1000, 1000, 1200), leaf = false)
         val icon = body("icon").copy(bounds = ChatPageReader.Bounds(700, 1100, 780, 1180))
-        val nodes = listOf(header("彳亍"), body("早先已经回复过的消息"), card, icon, input())
+        val nodes = listOf(header("阿宁"), body("早先已经回复过的消息"), card, icon, input())
         val page = read(nodes)
         assertEquals(cardText, page.latestText) // 保留位置证据给选择器拒绝，不能回退旧气泡。
         assertEquals(listOf("早先已经回复过的消息"), page.allTexts)
@@ -140,13 +140,13 @@ class ChatPageReaderTest {
 
     @Test fun restoresUniformNegativeScreenWidthOffset() {
         val nodes = listOf(
-            ChatPageReader.Node(ChatPageReader.Bounds(-1080, 100, -990, 160), text = "彳亍"),
+            ChatPageReader.Node(ChatPageReader.Bounds(-1080, 100, -990, 160), text = "阿宁"),
             ChatPageReader.Node(ChatPageReader.Bounds(-1040, 400, -700, 460), text = "你好")
         )
         val normalized = ChatPageReader.normalizeForWindow(nodes, 1080)
         assertEquals(0, normalized[0].bounds.left)
         assertEquals(90, normalized[0].bounds.right)
-        assertEquals("彳亍", normalized[0].text)
+        assertEquals("阿宁", normalized[0].text)
     }
     private val overlay = ChatPageReader.Environment(true, true, true)
     private fun header(text: String = "", desc: String = "", visible: Boolean = false) =
@@ -185,10 +185,10 @@ class ChatPageReaderTest {
     }
 
     @Test fun invisiblePrivateTitleStatusAndDescriptionBodyAreReadTogether() {
-        val nodes = listOf(back(), header(desc = "彳亍"), header(desc = "手机在线"),
-            body(desc = "彳亍, 16:55, 在干嘛, 已读", leaf = false), input())
+        val nodes = listOf(back(), header(desc = "阿宁"), header(desc = "手机在线"),
+            body(desc = "阿宁, 16:55, 在干嘛, 已读", leaf = false), input())
         val page = read(nodes)
-        assertEquals("彳亍", page.title)
+        assertEquals("阿宁", page.title)
         assertEquals("在干嘛", page.latestText)
         assertEquals(listOf("在干嘛"), page.allTexts)
         assertTrue(page.usedOverlayBounds)
@@ -202,27 +202,27 @@ class ChatPageReaderTest {
     }
 
     @Test fun recoveringBodyDoesNotManufacturePrivateEvidence() {
-        val page = read(listOf(header("彳亍"), body("在干嘛"), input()))
-        assertEquals("彳亍", page.title)
+        val page = read(listOf(header("阿宁"), body("在干嘛"), input()))
+        assertEquals("阿宁", page.title)
         assertEquals("在干嘛", page.latestText)
         assertNull(classify(page).isGroup)
         assertNotNull(ReplyScopePolicy.scopeVerdict("private", classify(page).isGroup, page.title, emptyList()))
     }
 
     @Test fun invisiblePageRequiresAllThreeVerifiedEnvironmentConditions() {
-        val nodes = listOf(header("彳亍"), header("手机在线"), body("在干嘛"), input())
+        val nodes = listOf(header("阿宁"), header("手机在线"), body("在干嘛"), input())
         for (env in listOf(ChatPageReader.Environment(), overlay.copy(ownOverlayAttached = false),
             overlay.copy(qqForeground = false), overlay.copy(qqRoot = false))) {
             val page = read(nodes, env)
             assertFalse(page.usedOverlayBounds)
             assertEquals("", page.title)
             assertTrue(page.allTexts.isEmpty())
-            assertNull(classify(page, "彳亍").isGroup)
+            assertNull(classify(page, "阿宁").isGroup)
         }
     }
 
     @Test fun hiddenLabelsWithValidBoundsStayHiddenOnMixedVisibilityPages() {
-        val page = read(listOf(header("彳亍", visible = true), header("手机在线", visible = true),
+        val page = read(listOf(header("阿宁", visible = true), header("手机在线", visible = true),
             header("(1818)"), body("甲: 喵喵", visible = true), body("乙: 隐藏消息"), input()))
         assertFalse(page.usedOverlayBounds)
         assertEquals(listOf("甲: 喵喵"), page.allTexts)
@@ -230,7 +230,7 @@ class ChatPageReaderTest {
     }
 
     @Test fun visibleInputPreventsRescuingHiddenPageContent() {
-        val page = read(listOf(header("彳亍"), header("手机在线"), body("喵喵"), input(visible = true)))
+        val page = read(listOf(header("阿宁"), header("手机在线"), body("喵喵"), input(visible = true)))
         assertFalse(page.usedOverlayBounds)
         assertTrue(page.allTexts.isEmpty())
         assertNull(classify(page).isGroup)
@@ -243,15 +243,15 @@ class ChatPageReaderTest {
             ChatPageReader.Bounds(0, 0, 1080, 2344))
         for (visible in listOf(false, true)) {
             val nodes = invalidBounds.map { ChatPageReader.Node(it, "群成员", "1818人", visible) }
-            val page = read(nodes + listOf(header("彳亍"), body("在干嘛"), input()))
-            assertEquals("彳亍", page.title)
+            val page = read(nodes + listOf(header("阿宁"), body("在干嘛"), input()))
+            assertEquals("阿宁", page.title)
             assertEquals(listOf("在干嘛"), page.allTexts)
             assertNull(classify(page).isGroup)
         }
     }
 
     @Test fun inputDraftsAndLabelsCrossingInputBoundaryDoNotBecomeMessagesOrSenders() {
-        val page = read(listOf(header("彳亍"), header("手机在线"), body("甲: 喵喵"), input(),
+        val page = read(listOf(header("阿宁"), header("手机在线"), body("甲: 喵喵"), input(),
             ChatPageReader.Node(ChatPageReader.Bounds(20, 1950, 800, 2050), "乙: 跨输入栏", visible = false),
             ChatPageReader.Node(ChatPageReader.Bounds(20, 2130, 800, 2200), "丙: 输入栏按钮", visible = false)))
         assertEquals(listOf("甲: 喵喵"), page.allTexts)
@@ -270,14 +270,14 @@ class ChatPageReaderTest {
     }
 
     @Test fun backDescriptionWithoutKnownResourceIdStillCannotBecomeChatTitle() {
-        val page = read(listOf(back().copy(resourceId = ""), header("彳亍"),
+        val page = read(listOf(back().copy(resourceId = ""), header("阿宁"),
             header("手机在线"), body("喵喵"), input()))
-        assertEquals("彳亍", page.title)
+        assertEquals("阿宁", page.title)
         assertEquals(false, classify(page).isGroup)
     }
 
     @Test fun missingZeroOrTopSearchInputCannotEnableChatReading() {
-        val content = listOf(header("彳亍"), header("手机在线"), body("在干嘛"))
+        val content = listOf(header("阿宁"), header("手机在线"), body("在干嘛"))
         assertNull(ChatPageReader.read(content, 1080, 2344, overlay))
         assertNull(ChatPageReader.read(content + input().copy(bounds = ChatPageReader.Bounds(0, 0, 0, 0)), 1080, 2344, overlay))
         assertNull(ChatPageReader.read(content + input().copy(bounds = ChatPageReader.Bounds(0, 70, 1080, 160)), 1080, 2344, overlay))

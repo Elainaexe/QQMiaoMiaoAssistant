@@ -19,14 +19,14 @@ class QqPendingMessagesTest {
         } finally { QqPendingMessages.clear(title) }
     }
     @Test fun shortNamesRequireExactMatch() {
-        QqPendingMessages.mark("彳亍", "在干嘛")
+        QqPendingMessages.mark("阿宁", "在干嘛")
         try {
-            assertTrue(QqPendingMessages.matches("彳亍"))
+            assertTrue(QqPendingMessages.matches("阿宁"))
             assertFalse(QqPendingMessages.matches("彳"))
-            assertFalse(QqPendingMessages.matches("彳亍群"))
-            assertEquals("在干嘛", QqPendingMessages.takeText("彳亍"))
+            assertFalse(QqPendingMessages.matches("阿宁群"))
+            assertEquals("在干嘛", QqPendingMessages.takeText("阿宁"))
         } finally {
-            QqPendingMessages.clear("彳亍")
+            QqPendingMessages.clear("阿宁")
         }
     }
 
@@ -87,11 +87,11 @@ class QqPendingMessagesTest {
     }
 
     @Test fun aggregateTitleSharesTheListConversationKey() {
-        QqPendingMessages.mark("彳亍(3条新消息)", "喵喵")
+        QqPendingMessages.mark("阿宁(3条新消息)", "喵喵")
         try {
-            assertEquals("喵喵", QqPendingMessages.takeText("彳亍"))
+            assertEquals("喵喵", QqPendingMessages.takeText("阿宁"))
         } finally {
-            QqPendingMessages.clear("彳亍")
+            QqPendingMessages.clear("阿宁")
         }
     }
 

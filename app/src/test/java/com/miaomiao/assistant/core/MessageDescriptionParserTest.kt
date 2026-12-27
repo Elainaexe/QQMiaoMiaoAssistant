@@ -27,10 +27,10 @@ class MessageDescriptionParserTest {
     }
     @Test fun latestLogAchievementCardIsFilteredWithoutHidingOrdinaryDiscussions() {
         for (card in listOf("你们连续聊天7天，获得畅聊之火", "你们连续聊天7天，获得畅聊之火icon",
-            " 你们连续聊天 7 天，获得畅聊之火 icon ", "你与彳亍已完成“摸摸头”，获得摸摸头icon，查看详情")) {
+            " 你们连续聊天 7 天，获得畅聊之火 icon ", "你与阿宁已完成“摸摸头”，获得摸摸头icon，查看详情")) {
             assertTrue(card, MessageDescriptionParser.isSystemCard(card))
             assertFalse(card, ChatMemoryPolicy.safeText(card))
-            assertNull(MessageDescriptionParser.trustedPrivatePreview("彳亍", "彳亍", card, false))
+            assertNull(MessageDescriptionParser.trustedPrivatePreview("阿宁", "阿宁", card, false))
             // 列表摘要可能过期，仍允许进页确认真正的新消息。
             assertNull(MessageDescriptionParser.nonTextPreviewReason(card))
         }
@@ -44,10 +44,10 @@ class MessageDescriptionParserTest {
     @Test fun transferReceiptsAreNotTrustedButOrdinaryFileDiscussionIsKept() {
         val receipt = "对方已成功接收文件\"miaomiao_history_20261015.txt\""
         assertTrue(MessageDescriptionParser.isFileTransferStatus(receipt))
-        assertNull(MessageDescriptionParser.trustedPrivatePreview("彳亍", "彳亍", receipt, false))
+        assertNull(MessageDescriptionParser.trustedPrivatePreview("阿宁", "阿宁", receipt, false))
         for (text in listOf("文件收到了吗", "文件里面写了什么", "你看一下 miaomiao_history_20261015.txt", "我已成功接收文件了，谢谢", "你已成功发送文件了吗？", "对方已成功接收文件这句话是什么意思", "对方已成功接收文件\"test.txt\"？")) {
             assertFalse(text, MessageDescriptionParser.isFileTransferStatus(text))
-            assertEquals(text, MessageDescriptionParser.trustedPrivatePreview("彳亍", "彳亍", text, false))
+            assertEquals(text, MessageDescriptionParser.trustedPrivatePreview("阿宁", "阿宁", text, false))
         }
         // 回执预览可能过时，列表仍应允许进页核对真正的新来信。
         assertNull(MessageDescriptionParser.nonTextPreviewReason(receipt))
@@ -61,7 +61,7 @@ class MessageDescriptionParserTest {
         )) {
             assertTrue(text, MessageDescriptionParser.isSystemNotice(text))
             assertTrue(text, MessageDescriptionParser.isAutomaticReceipt(text))
-            assertNull(MessageDescriptionParser.trustedPrivatePreview("彳亍", "彳亍", text, false))
+            assertNull(MessageDescriptionParser.trustedPrivatePreview("阿宁", "阿宁", text, false))
         }
         for (text in listOf(
             "畅聊之火怎么获得？",
@@ -94,14 +94,14 @@ class MessageDescriptionParserTest {
     }
 
     @Test fun interactionCardsAreRecognizedWithoutFilteringOrdinaryText() {
-        assertTrue(MessageDescriptionParser.isSystemInteraction("彳亍 戳了戳你"))
-        assertTrue(MessageDescriptionParser.isSystemInteraction("你与彳亍已完成“摸摸头”，获得摸摸头icon，查看详情"))
+        assertTrue(MessageDescriptionParser.isSystemInteraction("阿宁 戳了戳你"))
+        assertTrue(MessageDescriptionParser.isSystemInteraction("你与阿宁已完成“摸摸头”，获得摸摸头icon，查看详情"))
         assertFalse(MessageDescriptionParser.isSystemInteraction("你戳了戳我的伤心事"))
     }
 
     @Test fun unreadPreviewDropsDraftPrefix() {
-        assertEquals("你好", MessageDescriptionParser.unreadPreview("彳亍, ,2条未读,草稿 你好,10:39"))
-        assertEquals("你好", MessageDescriptionParser.unreadPreview("彳亍, ,草稿: 你好,10:39"))
+        assertEquals("你好", MessageDescriptionParser.unreadPreview("阿宁, ,2条未读,草稿 你好,10:39"))
+        assertEquals("你好", MessageDescriptionParser.unreadPreview("阿宁, ,草稿: 你好,10:39"))
     }
     @Test fun parsesPrivateMessageDescription() {
         assertEquals("下班了吗", MessageDescriptionParser.messageText("小明, 14:32, 下班了吗, 已读"))
@@ -121,32 +121,32 @@ class MessageDescriptionParserTest {
     }
 
     @Test fun extractsPrivateUnreadPreviewFromExportedLog() {
-        val preview = MessageDescriptionParser.unreadPreview("彳亍, ,2条未读,在干嘛,20:01")
+        val preview = MessageDescriptionParser.unreadPreview("阿宁, ,2条未读,在干嘛,20:01")
         assertEquals("在干嘛", preview)
-        assertEquals("在干嘛", MessageDescriptionParser.trustedPrivatePreview("彳亍", "彳亍", preview, false))
-        assertNull(MessageDescriptionParser.trustedPrivatePreview("其他人", "彳亍", preview, false))
-        assertNull(MessageDescriptionParser.trustedPrivatePreview("彳亍", "彳亍", preview, true))
+        assertEquals("在干嘛", MessageDescriptionParser.trustedPrivatePreview("阿宁", "阿宁", preview, false))
+        assertNull(MessageDescriptionParser.trustedPrivatePreview("其他人", "阿宁", preview, false))
+        assertNull(MessageDescriptionParser.trustedPrivatePreview("阿宁", "阿宁", preview, true))
     }
 
     @Test fun trustedPreviewCanRejectRecentlySentAssistantText() {
         assertNull(
             MessageDescriptionParser.trustedPrivatePreview(
-                "彳亍", "彳亍", "刚忙完手头的事", false,
+                "阿宁", "阿宁", "刚忙完手头的事", false,
                 isAssistantSent = { it.startsWith("刚忙完") }
             )
         )
     }
 
     @Test fun rejectsChatChromeAsMessageBody() {
-        assertTrue(MessageDescriptionParser.isChatUiText("彳亍的资料卡"))
+        assertTrue(MessageDescriptionParser.isChatUiText("阿宁的资料卡"))
         assertTrue(MessageDescriptionParser.isChatUiText("签到"))
-        assertEquals("", MessageDescriptionParser.messageText("彳亍的资料卡, 已读"))
-        assertEquals("", MessageDescriptionParser.unreadPreview("彳亍, ,2条未读,彳亍的资料卡,20:01"))
-        assertEquals("在干嘛", MessageDescriptionParser.unreadPreview("彳亍, ,在干嘛,20:01"))
+        assertEquals("", MessageDescriptionParser.messageText("阿宁的资料卡, 已读"))
+        assertEquals("", MessageDescriptionParser.unreadPreview("阿宁, ,2条未读,阿宁的资料卡,20:01"))
+        assertEquals("在干嘛", MessageDescriptionParser.unreadPreview("阿宁, ,在干嘛,20:01"))
     }
 
     @Test fun rejectsUnstableChatTitles() {
-        assertTrue(MessageDescriptionParser.isReliableChatTitle("彳亍"))
+        assertTrue(MessageDescriptionParser.isReliableChatTitle("阿宁"))
         assertTrue(!MessageDescriptionParser.isReliableChatTitle("10:52"))
         assertTrue(!MessageDescriptionParser.isReliableChatTitle("@衬你\n🎉 抓到一只新猪"))
         assertTrue(!MessageDescriptionParser.isReliableChatTitle("群名, ,1条未读,你好"))

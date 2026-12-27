@@ -86,10 +86,11 @@ object GroupParticipationPolicy {
     fun formationKey(text: String): String = Normalizer.normalize(text, Normalizer.Form.NFKC)
         .lowercase(Locale.ROOT).filter { it.isLetterOrDigit() }
 
-    fun canCopy(text: String): Boolean {
+    fun canCopy(text: String, memberNames: Collection<String> = emptyList()): Boolean {
         val body = text.trim()
         val key = formationKey(body)
         return body.length in 2..1000 && key.length >= 2 && key.any(Char::isLetter) &&
+            memberNames.none { formationKey(it) == key } &&
             !noise.matches(body) && !body.contains('@') && !body.contains('＠') &&
             !body.contains("[有人@我]") && MessageDescriptionParser.mediaPreview(body) == null &&
             ChatMemoryPolicy.safeText(body) && !quietScene(body)
@@ -293,7 +294,7 @@ class GroupConversationSamples {
         .filter { now - it.at in -10_000..120_000 }
 
     fun formation(chat: String, incoming: String, now: Long): String? {
-        if (!GroupParticipationPolicy.canCopy(incoming)) return null
+        if (!GroupParticipationPolicy.canCopy(incoming, memberNames(chat, now))) return null
         val key = GroupParticipationPolicy.formationKey(incoming)
         val same = recent(chat, now).takeLast(10).filter { GroupParticipationPolicy.formationKey(it.text) == key }
         val confirmed = same.filter { it.sender != null }
@@ -304,10 +305,16 @@ class GroupConversationSamples {
     fun formationCandidate(chat: String, now: Long): String? = recent(chat, now).takeLast(10)
         .asReversed().firstOrNull { formation(chat, it.text, now) != null }?.text
 
+    private fun memberNames(chat: String, now: Long): List<String> =
+        (recent(chat, now) + context(chat, now)).mapNotNull { it.sender }.distinct()
+
     fun formationSummary(chat: String, now: Long): String {
         val messages = recent(chat, now).takeLast(10)
-        val repeated = messages.filter { GroupParticipationPolicy.canCopy(it.text) }
+        val names = memberNames(chat, now)
+        val nameCopies = messages.count { GroupParticipationPolicy.canCopy(it.text) &&
+            !GroupParticipationPolicy.canCopy(it.text, names) }
+        val repeated = messages.filter { GroupParticipationPolicy.canCopy(it.text, names) }
             .groupBy { GroupParticipationPolicy.formationKey(it.text) }.values.maxByOrNull { it.size }.orEmpty()
-        return "样本=${messages.size}；可复制同文=${repeated.size}；已确认=${repeated.count { it.sender != null }}；不同成员=${repeated.mapNotNull { it.sender }.distinct().size}"
+        return "样本=${messages.size}；可复制同文=${repeated.size}；已确认=${repeated.count { it.sender != null }}；不同成员=${repeated.mapNotNull { it.sender }.distinct().size}；排除昵称同文=$nameCopies"
     }
 }

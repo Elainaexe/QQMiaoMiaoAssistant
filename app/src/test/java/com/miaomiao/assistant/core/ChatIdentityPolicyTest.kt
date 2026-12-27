@@ -5,12 +5,12 @@ import org.junit.Test
 
 class ChatIdentityPolicyTest {
     @Test fun selectedNameCannotHideTheWrongConversationOrAnUnrenderedTitle() {
-        assertNull(ChatIdentityPolicy.resolve("彳亍", "猫娘"))
+        assertNull(ChatIdentityPolicy.resolve("阿宁", "猫娘"))
         assertNull(ChatIdentityPolicy.resolve("", "猫娘"))
         assertNull(ChatIdentityPolicy.resolve("19:19", "猫娘"))
-        assertNull(ChatIdentityPolicy.resolve("在线-5G", "彳亍"))
+        assertNull(ChatIdentityPolicy.resolve("在线-5G", "阿宁"))
         assertEquals("猫娘", ChatIdentityPolicy.resolve("猫娘", "猫娘"))
-        assertEquals("彳亍", ChatIdentityPolicy.resolve("彳亍", null))
+        assertEquals("阿宁", ChatIdentityPolicy.resolve("阿宁", null))
     }
 
     @Test fun commaNamesAndNotificationAggregateDecorationKeepTheirIdentity() {

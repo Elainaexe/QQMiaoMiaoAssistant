@@ -38,7 +38,7 @@ class GroupSpeakerPolicyTest {
         val nodes = listOf(row, avatar, body)
         assertEquals("墨水", GroupSpeakerPolicy.pageSender(body, "5", nodes, 1080, 2344, false))
         assertNull(GroupSpeakerPolicy.pageSender(body, "5", listOf(row, avatar.copy(visible = false), body), 1080, 2344, false))
-        assertNull(GroupSpeakerPolicy.pageSender(body, "5", nodes + avatar.copy(description = "彳亍的头像"), 1080, 2344, false))
+        assertNull(GroupSpeakerPolicy.pageSender(body, "5", nodes + avatar.copy(description = "阿宁的头像"), 1080, 2344, false))
         assertNull(GroupSpeakerPolicy.pageSender(body.copy(parentIndex = -1, text = "甲: 你好"), "甲: 你好", nodes, 1080, 2344, false))
         assertEquals("墨水", GroupSpeakerPolicy.pageSender(body.copy(description = "墨水: 5"), "5", nodes, 1080, 2344, false))
     }

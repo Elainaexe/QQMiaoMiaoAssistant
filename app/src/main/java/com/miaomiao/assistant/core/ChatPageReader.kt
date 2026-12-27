@@ -36,7 +36,8 @@ object ChatPageReader {
         val usedOverlayBounds: Boolean,
         val visibleContentNodes: Int,
         val contentNodes: Int,
-        val filteredBadges: Int = 0
+        val filteredBadges: Int = 0,
+        val filteredSpeakerMetadata: Int = 0
     )
 
     private val uiLabels = setOf(
@@ -199,9 +200,26 @@ object ChatPageReader {
             }
             return false
         }
-        val bodyNodes = readable.filter { ((it.bounds.top >= bodyTop && it.bounds.bottom <= inputTop) || clippedBody(it)) && !quoted(it) && !insideMessage(it) &&
-            inMessageList(it) &&
-            it.resourceId != "com.tencent.mobileqq:id/mjq" && it.resourceId != "com.tencent.mobileqq:id/mjs" }
+        fun speakerMetadata(node: Node): Boolean {
+            var current = node
+            val visited = HashSet<Int>()
+            repeat(12) {
+                // Authored text keeps its own role even when it spells a member's name.
+                if (current.resourceId == "com.tencent.mobileqq:id/mjn") return false
+                if (current.resourceId == "com.tencent.mobileqq:id/mjq" ||
+                    current.resourceId == "com.tencent.mobileqq:id/mjs" ||
+                    current.description.trim().endsWith("的头像") ||
+                    current.description.trim().endsWith("的资料卡")) return true
+                val parent = current.parentIndex
+                if (parent !in nodes.indices || !visited.add(parent)) return false
+                current = nodes[parent]
+            }
+            return false
+        }
+        val bodyCandidates = readable.filter { ((it.bounds.top >= bodyTop && it.bounds.bottom <= inputTop) || clippedBody(it)) &&
+            !quoted(it) && !insideMessage(it) && inMessageList(it) }
+        val bodyNodes = bodyCandidates.filterNot(::speakerMetadata)
+        var speakerMetadataCount = bodyCandidates.size - bodyNodes.size
 
         val childrenByParent = nodes.groupBy { it.parentIndex }
         val speakerIndex = GroupSpeakerPolicy.PageIndex(nodes, width, height, bodyTop)
@@ -218,13 +236,18 @@ object ChatPageReader {
             (node.resourceId != "com.tencent.mobileqq:id/mjn" || node.text.isBlank()) && GroupBadgePolicy.isBadge(text)
         var badgeCount = 0
         for (node in bodyNodes) {
-            // Avatar accessibility names identify the speaker; they are never incoming message text.
-            if (node.text.isBlank() && node.description.trim().endsWith("的头像")) continue
             val rawText = bodyText(node)
             val badgeMetadata = badge(node, rawText)
             if (badgeMetadata) badgeCount++
             val sender = GroupSpeakerPolicy.pageSenderEvidence(node, rawText, nodes, width, height, overlayBounds, childrenByParent, speakerIndex)
             val knownBody = node.resourceId == "com.tencent.mobileqq:id/mjn"
+            // A renamed nickname label can lack the known ID. The same row's avatar
+            // still proves its role. Do not apply this fallback to an authored mjn body.
+            if (!knownBody && sender.source == "avatar" && sender.name != null &&
+                GroupSpeakerPolicy.sameBody(rawText, sender.name)) {
+                speakerMetadataCount++
+                continue
+            }
             // Unknown leaves under a page-sized row are chrome/card fragments, not
             // evidence of a message. Keep their position to prevent stale fallback.
             val invalidRow = !knownBody && sender.name == null && sender.source in setOf(
@@ -262,6 +285,6 @@ object ChatPageReader {
             }
         }
         return Result(title, latest, allTexts, bubbles, typeNodes, inputTop,
-            overlayBounds, visibleContent, content.size, badgeCount)
+            overlayBounds, visibleContent, content.size, badgeCount, speakerMetadataCount)
     }
 }

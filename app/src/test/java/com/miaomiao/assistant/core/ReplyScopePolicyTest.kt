@@ -9,8 +9,8 @@ class ReplyScopePolicyTest {
     @Test fun neverSkipOverridesOnlyConversationTypeScope() {
         assertTrue(ReplyScopePolicy.isExcluded(AppConfig.SCOPE_PRIVATE, true, "测试群", emptyList()))
         assertFalse(ReplyScopePolicy.isExcluded(AppConfig.SCOPE_PRIVATE, true, "测试群", listOf("测试")))
-        assertTrue(ReplyScopePolicy.isExcluded(AppConfig.SCOPE_GROUP, false, "彳亍", emptyList()))
-        assertFalse(ReplyScopePolicy.isExcluded(AppConfig.SCOPE_GROUP, false, "彳亍", listOf("彳亍")))
+        assertTrue(ReplyScopePolicy.isExcluded(AppConfig.SCOPE_GROUP, false, "阿宁", emptyList()))
+        assertFalse(ReplyScopePolicy.isExcluded(AppConfig.SCOPE_GROUP, false, "阿宁", listOf("阿宁")))
     }
 
     @Test fun emptyOrUnrelatedOverrideDoesNotReleaseOtherChats() {
@@ -34,7 +34,7 @@ class ReplyScopePolicyTest {
 
     @Test fun legacyPrivateLabelStillExcludesKnownGroups() {
         assertTrue(ReplyScopePolicy.isExcluded("只回复私聊", true, "测试群", emptyList()))
-        assertFalse(ReplyScopePolicy.isExcluded("只回复私聊", false, "彳亍", emptyList()))
+        assertFalse(ReplyScopePolicy.isExcluded("只回复私聊", false, "阿宁", emptyList()))
     }
 
     @Test fun restrictedScopesRejectUnknownUntilPageEvidenceIsAvailable() {
@@ -42,6 +42,6 @@ class ReplyScopePolicyTest {
         assertTrue(ReplyScopePolicy.isExcluded(AppConfig.SCOPE_GROUP, null, "测试会话", emptyList()))
         assertFalse(ReplyScopePolicy.isExcluded(AppConfig.SCOPE_ALL, null, "测试会话", emptyList()))
         assertFalse(ReplyScopePolicy.isExcluded(AppConfig.SCOPE_PRIVATE, null, "测试会话", listOf("测试会话")))
-        assertFalse(ReplyScopePolicy.isExcluded(AppConfig.SCOPE_PRIVATE, false, "彳亍", emptyList()))
+        assertFalse(ReplyScopePolicy.isExcluded(AppConfig.SCOPE_PRIVATE, false, "阿宁", emptyList()))
     }
 }

@@ -7,7 +7,7 @@ class ConversationRowGuardTest {
     private val selected = ConversationRowGuard.Snapshot("猫娘", "甲：你好", 2, 0, 578, 1080, 765)
 
     @Test fun reusedRowOrReorderedConversationMustBeRescanned() {
-        for (changed in listOf(selected.copy(name = "彳亍"), selected.copy(top = 765, bottom = 952),
+        for (changed in listOf(selected.copy(name = "阿宁"), selected.copy(top = 765, bottom = 952),
             selected.copy(preview = "甲：新的消息"), selected.copy(unread = 3))) {
             assertFalse(ConversationRowGuard.unchanged(selected, changed))
         }

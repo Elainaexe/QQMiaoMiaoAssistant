@@ -11,12 +11,12 @@ class ChatTypeClassifierTest {
     private fun body(text: String) = ChatTypeClassifier.Node(text, top = 700, bottom = 850)
 
     private fun classify(
-        nodes: List<ChatTypeClassifier.Node>, name: String = "彳亍",
+        nodes: List<ChatTypeClassifier.Node>, name: String = "阿宁",
         manual: Boolean? = null, remembered: Boolean? = null, preview: String = ""
     ) = ChatTypeClassifier.classify(nodes, 2400, 1900, name, manual, remembered, preview)
 
     @Test fun absentGroupEvidenceDoesNotProvePrivateChat() {
-        assertNull(classify(listOf(header("彳亍"), body("喵喵"))).isGroup)
+        assertNull(classify(listOf(header("阿宁"), body("喵喵"))).isGroup)
         assertNull(classify(emptyList()).isGroup)
     }
 
@@ -36,7 +36,7 @@ class ChatTypeClassifierTest {
     @Test fun combinedTitleMustMatchActualConversation() {
         assertEquals(true, classify(listOf(header("聊(302)")), "聊").isGroup)
         assertEquals(true, classify(listOf(header("测试会话（88人）")), "测试会话").isGroup)
-        assertNull(classify(listOf(header("另一个会话(302)")), "彳亍").isGroup)
+        assertNull(classify(listOf(header("另一个会话(302)")), "阿宁").isGroup)
         assertEquals("聊", ChatTypeClassifier.headerChatName("聊(302)"))
         assertEquals("名字(0)", ChatTypeClassifier.headerChatName("名字(0)"))
     }
@@ -74,7 +74,7 @@ class ChatTypeClassifierTest {
     }
 
     @Test fun forwardedPrivateTranscriptCannotOverrideVerifiedType() {
-        val transcript = listOf(header("彳亍"), body("甲: 在干嘛\n乙: 在吃饭"), body("发出[聊天记录]"))
+        val transcript = listOf(header("阿宁"), body("甲: 在干嘛\n乙: 在吃饭"), body("发出[聊天记录]"))
         assertNull(classify(transcript).isGroup)
         assertEquals(false, classify(transcript, remembered = false).isGroup)
         assertEquals(false, classify(transcript + header("在线"), remembered = true).isGroup)
@@ -96,14 +96,14 @@ class ChatTypeClassifierTest {
     }
 
     @Test fun concretePrivateStatusRepairsRememberedGroup() {
-        val result = classify(listOf(header("彳亍"), header(desc = "手机在线")), remembered = true)
+        val result = classify(listOf(header("阿宁"), header(desc = "手机在线")), remembered = true)
         assertEquals(false, result.isGroup)
         assertEquals("page:private:status:v3", result.evidence)
     }
 
     @Test fun networkStatusIsPrivateEvidenceOnlyInHeaderAndCannotBecomeTheChatTitle() {
         for (status in listOf("在线-5G", "在线 - Wi-Fi", "手机在线－4G")) {
-            val result = classify(listOf(header("彳亍"), header(desc = status)), remembered = true)
+            val result = classify(listOf(header("阿宁"), header(desc = status)), remembered = true)
             assertEquals(status, false, result.isGroup)
             assertEquals("page:private:status:v3", result.evidence)
             assertEquals("", ChatTypeClassifier.headerChatName(status))
@@ -127,7 +127,7 @@ class ChatTypeClassifierTest {
     }
 
     @Test fun validMemoryCanBeUsedButIsNotNewPageEvidence() {
-        val result = classify(listOf(header("彳亍")), remembered = false)
+        val result = classify(listOf(header("阿宁")), remembered = false)
         assertEquals(false, result.isGroup)
         assertNull(result.evidence)
         assertEquals(true, classify(emptyList(), remembered = true).isGroup)

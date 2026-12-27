@@ -8,10 +8,10 @@ import org.junit.Test
 
 class ReplyIdentityTest {
     @Test fun distinctUnreadOccurrencesCanShareTheSameText() {
-        val first = ReplyIdentity.key("彳亍", "你好", "unread:100:0")
-        val second = ReplyIdentity.key("彳亍", "你好", "unread:100:1")
+        val first = ReplyIdentity.key("阿宁", "你好", "unread:100:0")
+        val second = ReplyIdentity.key("阿宁", "你好", "unread:100:1")
         assertNotEquals(first, second)
-        assertEquals(first, ReplyIdentity.key("彳亍", "你好", "unread:100:0"))
+        assertEquals(first, ReplyIdentity.key("阿宁", "你好", "unread:100:0"))
     }
 
     @Test fun ambiguousTextEvidenceExpires() {
@@ -22,8 +22,8 @@ class ReplyIdentityTest {
     }
 
     @Test fun aggregateNotificationAndRowUseSameChatKey() {
-        assertEquals("彳亍", ReplyIdentity.normalizeChat("彳亍（2条新消息）"))
-        assertEquals("彳亍", ReplyIdentity.normalizeChat("彳亍(1条通知)"))
+        assertEquals("阿宁", ReplyIdentity.normalizeChat("阿宁（2条新消息）"))
+        assertEquals("阿宁", ReplyIdentity.normalizeChat("阿宁(1条通知)"))
     }
 
     @Test fun whitespaceAndZeroWidthVariantsShareOneChatKey() {
