@@ -31,3 +31,4 @@ redistributed unmodified under the terms of the Apache License 2.0.
 本应用改动：将透明 VP9 动画转为 Android 7 起可用的 H.264 视频，保留原始 640×360、24fps，将颜色和透明度并排存储，通过 GPU 还原全彩与柔和透明边缘；适配原生悬浮窗、触摸交互、睡眠和设置。原动画内容未重绘。转换后的素材沿用 CC BY-NC-SA 4.0。本功能免费，不绑定赞赏或付费权益。本应用不销售、不出售授权、不以宠物功能收费；赞赏不换取任何宠物相关权益。
 
 Original MIT license: `app/src/main/assets/dsh_pet/LICENSE-MIT.txt`. Converted animation assets remain under CC BY-NC-SA 4.0.
+
