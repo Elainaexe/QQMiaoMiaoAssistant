@@ -1275,6 +1275,20 @@ class MainActivity : Activity() {
         }
         p.addView(aiBanterGroup)
         p.addView(hint("档位是可数的反击动作，不是语气：轻微被冒犯才拆一句；中等必须否认标签再拆一个具体漏洞；大量要否认+拆漏洞+冷收尾，必要时追击一次。认真求助、明确叫停或对方示弱时收火，收火不等于认错。"))
+    // COMMON-BEGIN: ui.ai-profile-sync
+        p.addView(sectionTitle("正式版 / 测试版 AI 配置对齐"))
+        p.addView(hint("只同步人格、思考方式、模型和群聊表达设置，不改 API 密钥、名单、记忆和额度（密钥仍需各自填写）。两个版本都装时：先在一边复制，再在另一边粘贴对齐。"))
+        val aiProfileSyncRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        aiProfileSyncRow.addView(Button(this).apply {
+            text = "复制 AI 表达配置"; textSize = 15f
+            setOnClickListener { com.miaomiao.assistant.ui.AiProfileAlignmentDialogs.copy(this@MainActivity) }
+        }, lp(LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        aiProfileSyncRow.addView(Button(this).apply {
+            text = "粘贴对齐 AI 配置"; textSize = 15f
+            setOnClickListener { com.miaomiao.assistant.ui.AiProfileAlignmentDialogs.paste(this@MainActivity) }
+        }, lp(LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        p.addView(aiProfileSyncRow)
+    // COMMON-END: ui.ai-profile-sync
     // COMMON-BEGIN: ui.tsundere
         cbAiTsundere = checkBox("傲娇模式 · 只对蓝色大肥鱼生效（默认关）")
         tsundereHint = hint("开了以后先嘴硬再找补：被说关心就否认，吃醋骂狐狸鱼，收尾哼一声；结巴一轮最多两处，不会每句都结巴。叠加在吐槽档位上，审稿保留傲娇表达，不再强求脏话与动作数。")
@@ -2286,6 +2300,7 @@ class MainActivity : Activity() {
         HistoryLog.add("一键启动：组合＝${startupSummary()}")
         val replyPersona = PersonaProvider.reply(cfg)
         HistoryLog.add("AI 启动状态：自然分条=${if (cfg.aiMultiBubble) "开" else "关"}；可调用=${if (AiReply.ready(cfg)) "是" else "否"}；人格=${replyPersona.name}；" +
+            "思考=${cfg.aiThinkingMode}/${cfg.aiThinkingEffort}；模型=${cfg.aiModel}；服务=${cfg.aiBaseUrl}；" +
             "吐槽档位=${com.miaomiao.assistant.core.BanterPolicy.label(cfg.aiBanterLevel)}(${cfg.aiBanterLevel})；" +
             "继承改写人格=${if (cfg.aiPersonaInheritMain) "开" else "关"}；AI 群聊=${GroupReplyPolicy.modeLabel(cfg.aiGroupMode)}；" +
             "通用白/黑=${cfg.replyLists.white}/${cfg.replyLists.black}；群白/黑=${cfg.groupLists.white}/${cfg.groupLists.black}；群规则策略=${cfg.replyRulesInGroupMode}")
