@@ -1,5 +1,7 @@
 package com.miaomiao.assistant.util
 
+import com.miaomiao.assistant.core.MessageDescriptionParser
+
 /**
  * 最近由助手真正发送成功的消息。
  *
@@ -39,7 +41,8 @@ object AssistantSentMessageCache {
     /** candidate 可以是 QQ 列表里的截断预览；预览通常是完整消息的开头。 */
     @Synchronized
     fun isLikelyAssistantMessage(candidate: String, chat: String? = null, now: Long = System.currentTimeMillis()): Boolean {
-        val value = compact(candidate)
+        // 自己刚发的气泡有时会被页面解析成“非正文节点”并带上前缀；识别自己时先剥掉前缀。
+        val value = compact(candidate.removePrefix(MessageDescriptionParser.NON_MESSAGE_PREFIX))
         if (value.isBlank()) return false
         purge(now)
         return entries.any { entry ->

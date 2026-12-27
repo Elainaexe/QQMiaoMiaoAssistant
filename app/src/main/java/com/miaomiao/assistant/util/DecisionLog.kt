@@ -8,30 +8,44 @@ import java.io.File
 /** Local replay metadata only: no prompts, message bodies, credentials or media URLs. */
 object DecisionLog {
     private var dir: File? = null
+    /** 结构化回放同样异步落盘，避免主线程在每条来信/决策/发送事件上做 append 与文件轮转。 */
+    private val writer = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "miaomiao-decision-writer").apply { isDaemon = true }
+    }
     @Synchronized fun init(context: Context) { dir = File(context.noBackupFilesDir, "decisions").apply { mkdirs() } }
     @Synchronized fun event(source: String, conversation: String, action: String, state: String,
                             durationMs: Long = 0, tokens: Long = 0, trace: String = "") {
         if (!HistoryLog.isDebugEnabled()) return
-        runCatching {
-            val folder = dir ?: return
-            val file = File(folder, "events.jsonl")
-            if (file.length() > 2 * 1024 * 1024) {
-                val old = File(folder, "events.previous.jsonl")
-                check(!old.exists() || old.delete()); check(file.renameTo(old))
+        val folder = dir ?: return
+        val line = StructuredJson.encode(mapOf("time" to System.currentTimeMillis(), "source" to source,
+            "conversation" to conversation.take(200), "action" to action.take(100), "state" to state.take(160),
+            "durationMs" to durationMs, "tokens" to tokens, "trace" to trace.take(100))) + "\n"
+        writer.execute {
+            runCatching {
+                val file = File(folder, "events.jsonl")
+                if (file.length() > 2 * 1024 * 1024) {
+                    val old = File(folder, "events.previous.jsonl")
+                    check(!old.exists() || old.delete()); check(file.renameTo(old))
+                }
+                file.appendText(line)
             }
-            file.appendText(StructuredJson.encode(mapOf("time" to System.currentTimeMillis(), "source" to source,
-                "conversation" to conversation.take(200), "action" to action.take(100), "state" to state.take(160),
-                "durationMs" to durationMs, "tokens" to tokens, "trace" to trace.take(100))) + "\n")
         }
     }
+    private fun flushWrites() {
+        runCatching { writer.submit {}.get(500, java.util.concurrent.TimeUnit.MILLISECONDS) }
+    }
     @Synchronized fun replay(conversation: String? = null): String {
+        flushWrites()
         val folder = dir ?: return ""
         return listOf("events.previous.jsonl", "events.jsonl").flatMap { name ->
             File(folder, name).takeIf { it.isFile }?.readLines().orEmpty()
         }.filter { line -> conversation == null || runCatching { StructuredJson.obj(line)["conversation"] == conversation }.getOrDefault(false) }
             .joinToString("\n")
     }
-    @Synchronized fun clear() { dir?.listFiles()?.forEach { it.delete() } }
+    @Synchronized fun clear() {
+        val folder = dir
+        writer.execute { folder?.listFiles()?.forEach { it.delete() } }
+    }
 }
 
 object ActionJournal {

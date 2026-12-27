@@ -65,4 +65,26 @@ class ReplyHandoffPolicyTest {
         q.clear()
         assertNull(q.peekBatch("测试", null, 62_001))
     }
+
+    @Test fun postSendGateLeavesAfterHoldEvenWhenNewIncomingKeepsArriving() {
+        val gate = PostSendLeaveGate()
+        assertFalse(gate.ready(false, 1_000L, 1_200L))
+        assertFalse(gate.ready(true, 1_100L, 1_200L))
+        assertFalse(gate.ready(false, 1_200L, 1_200L))
+        assertFalse(gate.ready(false, 1_800L, 1_200L))
+        assertTrue(gate.ready(false, 2_400L, 1_200L))
+        gate.reset()
+        assertFalse(gate.ready(false, 2_500L, 1_200L))
+        assertFalse(gate.hasSeenBusy)
+    }
+
+    @Test fun postSendGateStaysOpenWhileAnotherReplyIsStillSending() {
+        val gate = PostSendLeaveGate()
+        assertFalse(gate.ready(true, 1_000L, 1_500L))
+        assertFalse(gate.ready(false, 2_000L, 1_500L))
+        assertFalse(gate.ready(true, 3_000L, 1_500L))
+        assertFalse(gate.ready(false, 3_200L, 1_500L))
+        assertFalse(gate.ready(false, 4_600L, 1_500L))
+        assertTrue(gate.ready(false, 4_700L, 1_500L))
+    }
 }

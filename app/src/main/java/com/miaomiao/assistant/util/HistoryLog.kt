@@ -26,6 +26,10 @@ object HistoryLog {
     private val fmt = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
 
     private var ctx: Context? = null
+    /** 落盘单独走一条守护线程，避免每行日志都在无障碍主线程做文件 append / 滚动裁剪。 */
+    private val fileWriter = java.util.concurrent.Executors.newSingleThreadExecutor { r ->
+        Thread(r, "miaomiao-log-writer").apply { isDaemon = true }
+    }
 
     /** 诊断日志开关：由 AppConfig.debugLogs 同步；关闭时 debug() 直接丢弃，保持历史干净 */
     @Volatile
@@ -90,7 +94,8 @@ object HistoryLog {
         entries.clear()
         receipts.clear()
         DecisionLog.clear()
-        ctx?.let { logFile(it).delete() }
+        val c = ctx
+        if (c != null) fileWriter.execute { logFile(c).delete() }
     }
 
     /** 日志文件绝对路径（排查用，可 adb pull） */
@@ -99,6 +104,7 @@ object HistoryLog {
     /** 读取日志文件的全部行（跨重启排查用） */
     @Synchronized fun persisted(): List<String> {
         val c = ctx ?: return emptyList()
+        flushFileWrites()
         val f = logFile(c)
         if (!f.exists()) return emptyList()
         return runCatching {
@@ -147,10 +153,17 @@ object HistoryLog {
     private fun appendToFile(line: String) {
         val c = ctx ?: return
         val f = logFile(c)
-        runCatching {
-            f.appendText(line + "\n")
-            if (f.length() > MAX_FILE_BYTES) trimFile(f)
+        fileWriter.execute {
+            runCatching {
+                f.appendText(line + "\n")
+                if (f.length() > MAX_FILE_BYTES) trimFile(f)
+            }
         }
+    }
+
+    /** 导出/读取前等排队中的日志写完（最多 500ms），避免导出漏掉最后几行。 */
+    private fun flushFileWrites() {
+        runCatching { fileWriter.submit {}.get(500, java.util.concurrent.TimeUnit.MILLISECONDS) }
     }
 
     private fun trimFile(f: File) {
