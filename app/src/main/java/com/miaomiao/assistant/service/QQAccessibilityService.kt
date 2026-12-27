@@ -2370,7 +2370,7 @@ class QQAccessibilityService : AccessibilityService() {
         }
         sleepPilotRunning = true
         sleepPilotLastTickAt = now
-        HistoryLog.add("一键启动：后台定时检查已启动（每 ${SLEEP_PILOT_MS / 1000} 秒一次）")
+        HistoryLog.add("一键启动：后台定时检查已启动（间隔 ${SLEEP_PILOT_MS} 毫秒）")
         val pilotCfg = config()
         HistoryLog.add(
             "一键启动开关：消息改写=${if (pilotCfg.masterEnabled) "开" else "关"}；" +
