@@ -135,6 +135,9 @@ class ChatMonitor {
         /** 息屏挂机：在聊天页停留这么久还没有新消息，就强制回消息列表（毫秒） */
         const val CHAT_IDLE_NAV_MS = 2500L
 
+        /** 发完消息后最多再等这么久就回列表；新来信由下一轮列表扫描重新点进来。 */
+        const val POST_SEND_HOLD_MS = 2_000L
+
         /** 两个方向都确认未移动后才暂停翻页；扫描本身仍继续发现新消息。 */
         const val NO_CANDIDATE_BACKOFF_MS = 3_000L
 
@@ -645,6 +648,8 @@ class ChatMonitor {
 
     /** 息屏挂机：点入会话回复后，是否正在等发送结束（发送完才回列表，否则输入框会被提前带走） */
     private var waitSendBeforeLeaving = false
+    private var sendBusySeen = false
+    private var sendIdleSince = 0L
     private val replyHandoff = ReplyHandoffPolicy()
     private val deferredIncoming = DeferredIncoming()
     private val incomingTimeline = ChatIncomingTimeline()
@@ -1249,6 +1254,8 @@ class ChatMonitor {
         // preferredStrategy **不重置**：它是"这台设备上哪种点击方式有效"的事实，
         // 与本次挂机无关。重置的话每次开挂机都要从策略 0 重新试一遍，白费一轮点击和时间。
         waitSendBeforeLeaving = false
+        sendBusySeen = false
+        sendIdleSince = 0L
         deferredIncoming.clear()
         incomingTimeline.reset("", emptyList())
         activeIncomingText = ""
@@ -3286,8 +3293,25 @@ class ChatMonitor {
         // 刚点入会话并决定回复：等发送真正结束再回列表。
         // 发送（含人为延迟）是异步的，提前回去会把输入框一起带走，回复就丢了。
         if (waitSendBeforeLeaving) {
-            if (!replyHandoff.canLeave(
-                    svc.isReplyPending() || AutoReplyEngine.isAiPending(),
+            val busy = svc.isReplyPending() || AutoReplyEngine.isAiPending()
+            if (busy) {
+                sendBusySeen = true
+                sendIdleSince = 0L
+                return
+            }
+            if (sendBusySeen) {
+                if (sendIdleSince == 0L) sendIdleSince = now
+                if (now - sendIdleSince < POST_SEND_HOLD_MS) return
+                sendBusySeen = false
+                sendIdleSince = 0L
+                waitSendBeforeLeaving = false
+                replyHandoff.reset()
+                chatIdleSince = 0L
+                HistoryLog.add("自动回复：发完了，等 ${POST_SEND_HOLD_MS / 1000} 秒就回列表；新来信下一轮再点回来")
+                backToList(svc)
+                return
+            }
+            if (!replyHandoff.canLeave(false,
                     deferredIncoming.hasBatch(chatName, isGroup, now) || QqPendingMessages.matches(chatName),
                     now)) return
             waitSendBeforeLeaving = false
