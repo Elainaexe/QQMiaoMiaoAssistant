@@ -295,8 +295,6 @@
     "app/src/test/java/com/miaomiao/assistant/core/RepeatedCorrectionTest.kt",
     "app/src/test/java/com/miaomiao/assistant/core/GroupAddressingRegressionTest.kt",
     "app/src/test/java/com/miaomiao/assistant/core/ChatPageReaderTest.kt",
-    "app/src/test/java/com/miaomiao/assistant/core/GroupOptimizationTest.kt",
-    "docs/group-chat-optimization-20261225.md",
-    "docs/ai-identity-disclosure-20261225.md"
+    "app/src/test/java/com/miaomiao/assistant/core/GroupOptimizationTest.kt"
   ]
 }
