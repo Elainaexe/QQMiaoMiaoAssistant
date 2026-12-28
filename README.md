@@ -1,11 +1,5 @@
 # QQMiaoMiaoAssistant
 
-2026-12-27 最新昵称误发修复见 [队形过滤与验证记录](docs/nickname-formation-fix-20261227.md)。
-
-2026-12-27 回复诊断、发送后待办修复与页面解析优化见 [验证与改动记录](docs/reply-recovery-20261227.md)。
-
-
-
 编译过了喵。  
 运行挂了喵。  
 所有权说这变量归我喵。  
